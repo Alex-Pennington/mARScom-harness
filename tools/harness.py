@@ -6,8 +6,8 @@ tools/harness_targets.json; nothing here names a test.
     harness.py list                        every target, component and system
     harness.py plan NAME... [--chain] [--stations] [--remote]
     harness.py plan [--remote] [--stations] (--base REF [--head REF] | --paths FILE...)
-    harness.py preflight NAME... [--chain] [--stations] [--slot gate|worker|choice6] [--remote]
-    harness.py run NAME... [--unit-workers N] [--no-reuse] [--no-table] [--chain] [--stations] [--slot gate|worker|choice6] [--remote]
+    harness.py preflight NAME... [--chain] [--stations] [--slot gate|worker|choice6] [--remote|--on-test-host]
+    harness.py run NAME... [--unit-workers N] [--no-reuse] [--no-table] [--chain] [--stations] [--slot gate|worker|choice6] [--remote|--on-test-host]
     harness.py select (--base REF [--head REF] | --paths FILE...) [--stations]
     harness.py gate [--unit-workers N] [--no-reuse] (--base REF [--head REF] | --paths FILE...) [--stations] [--slot gate|worker|choice6] [--remote]
 
@@ -26,6 +26,11 @@ With --remote, T0, units and T1 run on a fresh host except for station tables, w
 Both parts must pass for t1 to pass. One test slot (tools/test_slot.py) is held for
 the local run when any local bench target needs it. Station targets never take the test slot: scripts/test-menu.sh steps holds the
 station lock for them. The summary is local/test-results/harness/last.json and last.txt.
+
+With --on-test-host (scripts/test-menu.sh choice 6 and mode-matrix), the same bench targets run on one computer
+that stays (GALE_TEST_HOST, a folder of its own there: GALE_TEST_DIR), from the exact clean commit of this
+checkout and of ../station-core/P. The station tables run here afterwards, on the core that computer built. A lost
+connection, a timeout, a missing row, a skipped phase or a tree that changed is not a pass.
 
 select maps each changed path to the targets that test it (a target's paths in the manifest, and the files it
 runs). A run_everything match runs t0, t1 and all unit targets. Unmapped paths add t0 and t1.
@@ -755,6 +760,8 @@ def write_summary(m, plan, results, wanted, seconds, out_dir=None, *, commit=Non
 
 class RemoteT1(Runner):
     """One host per plan, with a stable job name for recovery in this worktree."""
+    walk_inputs = ['--core', '/scratch/build/appliance-core',
+                   '--services-from', '/scratch/src/appliance-core/tests/fixtures/services']
     # Keep the original job tag so an interrupted T1-only run can still be recovered.
     job = 'greybeard-ale T1 gate ' + hashlib.sha256(os.fsencode(REPO)).hexdigest()[:10]
 
@@ -957,9 +964,7 @@ done""")
         args = [self.m['by_id'][tid]['run']] if kind == 't1' else []
         directory = '/scratch/walks/' + tid.replace(':', '-')
         cmd = ['python3', '-I', 'tools/agent_walk.py', 't1', '--skip-station-tables', *args,
-               '--core', '/scratch/build/appliance-core',
-               '--services-from', '/scratch/src/appliance-core/tests/fixtures/services',
-               '--summary-dir', directory]
+               *self.walk_inputs, '--summary-dir', directory]
         started = time.monotonic()
         self.out(f'remote: running {tid} on {self.name}')
         try:
@@ -977,6 +982,7 @@ done""")
                     summary = json.load(f)
                     if summary['result'] != result.lower():
                         raise ValueError('inconsistent remote T1 summary')
+                    self.check_walk(summary)
                 if tid == 't1:110d-channel':
                     report = Path(dest, 'result.md')
                     report.write_text(summary['channel_report'])
@@ -989,9 +995,15 @@ done""")
                             if isinstance(row.get('cause'), str) and row['cause']:
                                 row['cause'] = run.public_cause(row['cause'])
                             run.rows.append(row)
-        except (OSError, subprocess.CalledProcessError, ValueError, KeyError) as e:
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError) as e:
             result, note = HARNESS, str(e)
         return {tid: (result, round(time.monotonic() - started, 1), note)}
+
+    def check_walk(self, summary):
+        """A droplet walk is judged by its result alone."""
+
+    def is_walk(self, tid):
+        return tid == 't1' or self.m['by_id'][tid]['kind'] == 't1'
 
     def bench(self, tids):
         """The host harness owns preflight, builds, slot, batching and the one retry."""
@@ -1034,19 +1046,16 @@ done""")
         return got
 
     def execute(self, plan):
-        def is_t1(t):
-            return t == 't1' or self.m['by_id'][t]['kind'] == 't1'
-
         web = any(t == 't0' or (t.startswith('t0:') and self.m['by_id'][t]['run'] not in preflight.NO_WEB)
                   for t in plan)
-        self.setup_kind = 't1' if any(map(is_t1, plan)) else 'web' if web else 'bench'
+        self.setup_kind = 't1' if any(map(self.is_walk, plan)) else 'web' if web else 'bench'
         self.firmware = 'unit:scan-clock' in plan
         self.ui_audit = any(t == 't0' or t.startswith('t0:ui-audit') for t in plan)
         try:
             with self.host():
                 self.prepare()
                 results = {}
-                for walk, group in itertools.groupby(plan, is_t1):
+                for walk, group in itertools.groupby(plan, self.is_walk):
                     tids = list(group)
                     if walk:
                         results.update(self.run(tids, deferred=('t1',)))
@@ -1062,6 +1071,161 @@ done""")
         except (OSError, subprocess.SubprocessError) as e:
             self.out(f'remote: {e}')
             return {t: (HARNESS if i == 0 else NOT_RUN, 0, str(e)) for i, t in enumerate(plan)}
+
+
+class TestHost(RemoteT1):
+    """The remote path on a computer that stays, over ssh: RemoteT1's /scratch is a folder of its own there.
+    It runs what a hosted job runs (tools/remote_t1_host.sh stay): every target through harness.py, the whole T1
+    tier through agent_walk.py without the station tables. Nothing secret is sent: two git bundles of clean commits."""
+    HOST = 'munin.internal'
+    DIR = 'marscom-tests-1226/t6-run'       # under that computer's home
+    TIMEOUT_S = 12 * 3600                   # one command there; t1:110d-full alone may take 6 hours
+    SSH = ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=15',
+           '-o', 'ServerAliveCountMax=4']
+    # The command runs in a process group of its own, stopped when this side's stdin closes: a lost connection
+    # or a stopped run leaves nothing running there.
+    WATCHED = ('exec 3<&0; set -m; bash -c "$1" </dev/null & j=$!; '
+               '(read -r _ <&3; kill -TERM -- -$j; sleep 20; kill -KILL -- -$j) >/dev/null 2>&1 & w=$!; '
+               'wait $j; rc=$?; kill -- -$w 2>/dev/null; exit $rc')
+    walk_inputs = ['--slot', 'gate']        # the core, the services and the modems are made there, as hosted
+    name = 'test-host'
+    root = None
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.host_name = self.env.get('GALE_TEST_HOST') or self.HOST
+        self.folder = self.env.get('GALE_TEST_DIR') or self.DIR
+        self.core_repo = os.path.join(os.path.dirname(REPO), 'station-core', 'P')
+
+    def is_walk(self, tid):
+        return tid == 't1'
+
+    def check_walk(self, summary):
+        skipped = [x.get('name') or x.get('label') for p in summary.get('phases', [])
+                   for x in (p, *p.get('steps', [])) if x.get('result') == 'skip']
+        if skipped:
+            raise ValueError(f'skipped in the T1 walk, so not a pass: {skipped[0]}')
+
+    def commits(self):
+        return test_slot.clean_commit(REPO), test_slot.clean_commit(self.core_repo)
+
+    def preflight(self):
+        if not all(self.commits()):
+            raise preflight.Refusal('test host', 'the station or the core checkout is not a clean commit',
+                                    'run from a clean assembled tree')
+        if not re.fullmatch(r'[\w.][\w./-]*', self.folder) or '..' in self.folder.split('/'):
+            raise preflight.Refusal('test host', 'GALE_TEST_DIR is not a folder under the home there', 'correct it')
+        try:
+            home = subprocess.run([*self.SSH, self.host_name, 'printf %s "$HOME"'], stdin=subprocess.DEVNULL,
+                                  capture_output=True, text=True, check=True, timeout=30).stdout
+        except (OSError, subprocess.SubprocessError):
+            raise preflight.Refusal('test host', f'{self.host_name} does not answer ssh', 'check GALE_TEST_HOST')
+        self.root = f'{home}/{self.folder}'
+
+    def compute(self, verb, name, *args, check=True, probe=False):
+        here = lambda text: text.replace('/scratch', self.root)
+        if verb == 'run':
+            remote = shlex.join(['bash', '-c', self.WATCHED, '_', here(args[0])])
+            stdin, held = os.pipe()
+            try:
+                with self.progress(f'{verb} on {self.host_name}'):
+                    return subprocess.run([*self.SSH, self.host_name, remote], stdin=stdin, capture_output=True,
+                                          text=True, errors='replace', check=check, timeout=self.TIMEOUT_S)
+            finally:
+                os.close(held)
+                os.close(stdin)
+        source, dest = args
+        ends = [source, f'{self.host_name}:{here(dest)}'] if verb == 'push' else [f'{self.host_name}:{here(source)}', dest]
+        return subprocess.run(['rsync', '-a', '--mkpath', '-e', shlex.join(self.SSH), *ends], stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, check=True, timeout=1800)
+
+    @contextlib.contextmanager
+    def host(self):
+        """One run at a time in the folder there: a lock held by an ssh session for as long as this one lives."""
+        lock = shlex.quote(self.root + '/lock')
+        holder = subprocess.Popen([*self.SSH, self.host_name,
+                                   f'mkdir -p {shlex.quote(self.root)} && flock -n {lock} sh -c "echo held; cat >/dev/null"'],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        try:
+            if holder.stdout.readline().strip() != 'held':
+                raise OSError(f'another run holds {self.folder} on {self.host_name}')
+            try:
+                yield
+            finally:
+                try:
+                    self.collect_logs(self.name)
+                except (OSError, subprocess.SubprocessError) as exc:
+                    self.out(f'remote: logs not collected: {exc}')
+        finally:
+            holder.stdin.close()
+            try:
+                holder.wait(30)
+            except subprocess.TimeoutExpired:
+                holder.kill()
+                holder.wait()
+            holder.stdout.close()
+
+    def prepare(self):
+        sha, core = self.commits()
+        with tempfile.TemporaryDirectory() as tmp:
+            for repo, bundle in ((REPO, 'station.bundle'), (self.core_repo, 'core.bundle')):
+                subprocess.run(['git', 'bundle', 'create', os.path.join(tmp, bundle), 'HEAD'], cwd=repo,
+                               capture_output=True, check=True)
+                self.compute('push', self.name, os.path.join(tmp, bundle), '/scratch/in/' + bundle)
+        self.compute('push', self.name, os.path.join(TOOLS, 'remote_t1_host.sh'), '/scratch/in/setup.sh')
+        self.out(f'remote: setting up {self.host_name}:{self.folder} for {sha}')
+        self.sent = [sha, core]
+        self.compute('run', self.name, 'bash /scratch/in/setup.sh stay /scratch')
+
+    def unchanged(self):
+        """Both sides still hold, clean, the commits that were sent."""
+        if list(self.commits()) != self.sent:
+            return 'the checkout changed during the run'
+        p = self.compute('run', self.name, 'for r in /scratch/ale /scratch/station-core/P; do git -C $r rev-parse HEAD '
+                         '&& git -C $r status --porcelain --untracked-files=no || exit 1; done')
+        if p.stdout.split('\n')[:-1] != self.sent:
+            return 'the tree on the test host is not the commit that was sent'
+
+    def execute(self, plan):
+        self.sent = None
+        results = super().execute(plan)
+        if self.sent is None:
+            return results
+        try:
+            changed = self.unchanged()
+            if not changed and 't1' in results and results['t1'][0] == PASS:
+                # The core and the services the walk made: the station tables run on them here, with no build.
+                dest = os.path.join(REPO, '.t', 't1', 'core')
+                self.compute('pull', self.name, '/scratch/ale/.t/t1/core/', dest + '/')
+            if not changed and all(r[0] == PASS for r in results.values()):
+                self.compute('run', self.name, 'rm -rf /scratch/ale /scratch/station-core /scratch/tmp /scratch/walks '
+                             '/scratch/in')
+        except (OSError, subprocess.SubprocessError) as exc:
+            changed = f'the test host could not be read after the run: {exc}'
+        if changed:
+            self.out(f'remote: {changed}')
+            results = {t: (HARNESS, r[1], changed) for t, r in results.items()}
+        return results
+
+
+def case_counts(results):
+    """(passed, failed, did not run). The t0 tier counts as its checks, from the walk summary it left."""
+    counts = [0, 0, 0]
+    for tid, (result, _, _) in results.items():
+        steps = []
+        if tid == 't0':
+            try:
+                doc = json.loads((Path(SUMMARY_DIR).parent / 'T0' / 'last.json').read_text())
+                steps = [s['result'] for p in doc['phases'] for s in p['steps']]
+            except (OSError, ValueError, KeyError, TypeError):
+                steps = []
+        if steps and result in (PASS, FAIL):
+            counts[0] += steps.count('pass')
+            counts[1] += steps.count('fail')
+            counts[2] += len(steps) - steps.count('pass') - steps.count('fail')
+        else:
+            counts[0 if result == PASS else 1 if result == FAIL else 2] += 1
+    return tuple(counts)
 
 
 @contextlib.contextmanager
@@ -1099,8 +1263,8 @@ def run_local(m, plan, wanted, slot_kind, out, runner):
 FULL_CHANNEL_PRIORITY = ('nice', '-n', '19', 'ionice', '-c3')
 
 
-def split_plan(m, plan, remote):
-    if remote and 't1:110d-full' in plan:
+def split_plan(m, plan, remote, test_host=False):
+    if remote and not test_host and 't1:110d-full' in plan:
         raise UsageError('t1:110d-full runs locally only. Omit --remote')
     tables = 't1:station-tables'
     distant = [t for t in plan if remote and t != tables
@@ -1200,7 +1364,7 @@ def build_units(programs, env, out=print):
 
 
 def do_run(m, plan, wanted, slot_kind, out=print, runner=None, remote=False, reuse=True, notices=(),
-           check_only=False, no_table=False, workers=None):
+           check_only=False, no_table=False, workers=None, test_host=False):
     steps = [m['by_id'][t]['run'] for t in plan if is_station(m, t)]
     if steps and station_read.ready(steps, out, check_prekey=True):
         return 2
@@ -1210,14 +1374,14 @@ def do_run(m, plan, wanted, slot_kind, out=print, runner=None, remote=False, reu
     if no_table:
         runner.env['GALE_NO_TABLE'] = '1'
     started = time.time()
-    head = test_slot.clean_commit(REPO) if reusable_targets(m, plan) else None
+    head = test_slot.clean_commit(REPO) if reusable_targets(m, plan) or test_host else None
     reused = reusable_tiers(m, plan, head) if head and reuse else {}
     passed = {tid: (PASS, 0, note) for tid, (_, note) in reused.items()}
     full_plan = plan
     plan = [t for t in plan if t not in reused]
     tables = 't1:station-tables'
-    local, distant = split_plan(m, plan, remote)
-    cloud_runner = RemoteT1(m, slot_kind, out, env=runner.env) if distant else None
+    local, distant = split_plan(m, plan, remote or test_host, test_host)
+    cloud_runner = (TestHost if test_host else RemoteT1)(m, slot_kind, out, env=runner.env) if distant else None
     try:
         programs = plan_preflight(m, local, cloud_runner)
         if needs_slot(m, local, slot_kind):
@@ -1246,10 +1410,19 @@ def do_run(m, plan, wanted, slot_kind, out=print, runner=None, remote=False, reu
     if tables in local and tables not in plan:
         full_plan = [tables, *full_plan]
     if distant:
-        with run_signals(runner), ThreadPoolExecutor(max_workers=1) as pool:
-            future = pool.submit(run_local, m, local, wanted, slot_kind, out, runner)
+        if test_host:
+            # In order: the local station tables run on the core the test host built.
             results = cloud_runner.execute(distant)
-            results.update(future.result())
+            if local and results.get('t1', (PASS,))[0] != PASS:
+                results.update({t: (NOT_RUN, None, 't1 did not pass on the test host') for t in local})
+            else:
+                with run_signals(runner):
+                    results.update(run_local(m, local, wanted, slot_kind, out, runner))
+        else:
+            with run_signals(runner), ThreadPoolExecutor(max_workers=1) as pool:
+                future = pool.submit(run_local, m, local, wanted, slot_kind, out, runner)
+                results = cloud_runner.execute(distant)
+                results.update(future.result())
         if 't1' in distant:
             # Match exit_code precedence, retaining the station phase's own row and diagnostics.
             cloud, local_tables = results['t1'], results[tables]
@@ -1265,8 +1438,15 @@ def do_run(m, plan, wanted, slot_kind, out=print, runner=None, remote=False, reu
         with run_signals(runner):
             results = run_local(m, local, wanted, slot_kind, out, runner)
     results.update(passed)
+    if test_host and test_slot.clean_commit(REPO) != head:
+        results = {t: (HARNESS, r[1], 'the checkout changed during the run') for t, r in results.items()}
     rc = write_summary(m, full_plan, results, wanted, time.time() - started, commit=head,
                        reused=reused, remote_t1='t1' in distant)
+    if test_host:
+        line = 'cases: {} passed, {} failed, {} did not run'.format(*case_counts(results))
+        with open(os.path.join(SUMMARY_DIR, 'last.txt'), 'a') as f:
+            f.write(line + '\n')
+        out(line)
     out(f'harness: exit {rc} in {time.time() - started:.0f} s ({os.path.join(SUMMARY_DIR, "last.txt")})')
     return rc
 
@@ -1285,6 +1465,11 @@ def parse(argv):
         if cmd not in ('plan', 'run', 'gate', 'preflight'):
             raise UsageError('--remote requires plan, preflight, run or gate')
         rest.remove('--remote')
+    opt['test_host'] = '--on-test-host' in rest
+    if opt['test_host']:
+        if cmd not in ('run', 'preflight') or opt['remote']:
+            raise UsageError('--on-test-host requires run or preflight, without --remote')
+        rest.remove('--on-test-host')
     while rest:
         a = rest.pop(0)
         if a == '--chain':
@@ -1383,7 +1568,8 @@ def main(argv=None, out=None):
                 show_plan(m, plan, opt['remote'], out, opt['workers'])
                 return 0
             return do_run(m, plan, opt['names'], opt['slot'], out, remote=opt['remote'], reuse=not opt['no_reuse'],
-                          notices=notices, check_only=cmd == 'preflight', no_table=opt['no_table'], workers=opt['workers'])
+                          notices=notices, check_only=cmd == 'preflight', no_table=opt['no_table'], workers=opt['workers'],
+                          test_host=opt['test_host'])
         if cmd in ('select', 'gate') or gate_plan:
             if opt['paths'] is not None:
                 changed = opt['paths']

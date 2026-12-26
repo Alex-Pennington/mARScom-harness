@@ -39,6 +39,10 @@ Direct runs and a gate running `unit:ale` on a do-compute host (`ondemand-N`) us
 full stress. With `--remote`, units run on that host, so they get full stress too.
 An explicit `ALE_GAP_LOAD_PROCS` overrides the count everywhere.
 
+`run ... --on-test-host` sends them to a computer that stays instead (`GALE_TEST_HOST`, folder
+`GALE_TEST_DIR`), over ssh, from the exact clean commit; choice 6 uses it (`docs/test-procedure.md`). The system
+`t1-cases` names every T1 case but the station tables, which run locally after it on the core that host built.
+
 Add `--remote` to `run` or `gate` to send all selected T0 checks, units and T1 cases to that host.
 For example, `python3 -I tools/harness.py run t0:mode-table unit:harness --remote` runs both there.
 Commit changes before running. The host uses Git HEAD, local `third_party/melpe` and Saga’s

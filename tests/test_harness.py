@@ -2323,5 +2323,147 @@ time.sleep(60)
         self.assertIn(f'holder pid {pid} is dead; the slot is held by an orphan: {orphan}', out)
 
 
+class TestHostRoute(unittest.TestCase):
+    """--on-test-host (choice 6): the remote path on a computer that stays. Only every case passing on the commit
+    that was sent is a pass."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name, 'harness')
+        self.dir.mkdir()
+        self.calls, self.output, self.local = [], [], mock.Mock(return_value=(0, '', 1))
+        self.commit, self.core = 'a' * 40, 'c' * 40
+        self.there = None                # the commits the host answers with after the run; None: what was sent
+        self.lost = self.walk_skip = None
+        self.rows = {}                   # target: result other than PASS
+        for patch in (mock.patch.dict(os.environ, XDG_STATE_HOME=tmp.name),
+                      mock.patch.object(harness, 'SUMMARY_DIR', str(self.dir)),
+                      mock.patch.object(harness.preflight, 't0'), mock.patch.object(harness.preflight, 't1'),
+                      mock.patch.object(harness.preflight, 'unit'),
+                      mock.patch.object(harness.Runner, 'call', self.local),
+                      mock.patch.object(harness.TestHost, 'compute', autospec=True, side_effect=self.compute),
+                      mock.patch.object(harness.TestHost, 'host', lambda runner: contextlib.nullcontext()),
+                      mock.patch.object(harness.TestHost, 'preflight'),
+                      mock.patch.object(harness.TestHost, 'commits', lambda runner: (self.commit, self.core)),
+                      mock.patch.object(harness.test_slot, 'clean_commit', lambda repo: self.commit),
+                      mock.patch.object(harness.test_slot, 'commit_tree', return_value='b' * 40),
+                      mock.patch.object(harness.subprocess, 'run'),
+                      mock.patch.object(harness.test_slot, 'acquire')):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def compute(self, runner, verb, name, *args, check=True, probe=False):
+        self.calls.append((verb, *args))
+        done = lambda rc=0, out='': subprocess.CompletedProcess(args, rc, out, '')
+        cmd = args[0]
+        if verb == 'run' and self.lost and self.lost in cmd:
+            if check:
+                raise subprocess.CalledProcessError(255, 'ssh')
+            return done(255)
+        if verb == 'run' and 'tools/harness.py run' in cmd:
+            self.sent_targets = cmd.split('--slot choice6 ')[1].split()
+            code = 1 if 'FAIL' in [self.rows.get(t) for t in self.sent_targets] else 0
+            return done(code)
+        if verb == 'run' and 'rev-parse HEAD' in cmd:
+            return done(out=''.join(x + '\n' for x in (self.there or [self.commit, self.core])))
+        if verb == 'pull' and cmd.endswith('/harness/last.json'):
+            rows = [{'target': t, 'result': self.rows.get(t, 'PASS'), 'seconds': 1, 'note': ''}
+                    for t in self.sent_targets]
+            rc = 1 if any(r['result'] == 'FAIL' for r in rows) else 0
+            Path(args[1], 'last.json').write_text(json.dumps({'targets': rows, 'exit': rc}))
+        elif verb == 'pull' and '/T0/' in cmd:
+            steps = [{'result': 'pass'}, {'result': 'pass'}]
+            Path(args[1], cmd.rsplit('/', 1)[1]).write_text(json.dumps(
+                {'tier': 'T0', 'result': 'pass', 'phases': [{'steps': steps}]}))
+        elif verb == 'pull' and '/walks/' in cmd:
+            phases = [{'name': 'x', 'result': 'skip' if self.walk_skip else 'pass', 'steps': []}]
+            Path(args[1], cmd.rsplit('/', 1)[1]).write_text(json.dumps({'result': 'pass', 'phases': phases}))
+        return done()
+
+    def run_it(self, *names):
+        return harness.main(['run', *(names or ('t0', 't1', 't1-cases')), '--on-test-host', '--no-reuse',
+                             '--no-table', '--slot', 'choice6'], out=self.output.append)
+
+    def doc(self):
+        return {r['target']: r['result'] for r in json.loads((self.dir / 'last.json').read_text())['targets']}
+
+    def test_every_case_runs_there_and_the_station_tables_after_it_here(self):
+        self.assertEqual(self.run_it(), 0, self.output)
+        m = harness.load()
+        cases = [t['id'] for t in m['targets'] if t['id'].startswith('t1:') and t['id'] != 't1:station-tables']
+        self.assertEqual(sorted(m['systems']['t1-cases']), sorted(cases), 'every T1 case but the station tables')
+        self.assertEqual(sorted(self.sent_targets), sorted(['t0', *cases]))
+        walks = [c[1] for c in self.calls if c[0] == 'run' and 'agent_walk.py' in c[1]]
+        self.assertEqual(len(walks), 1)
+        self.assertIn('t1 --skip-station-tables --slot gate', walks[0])
+        self.assertNotIn('--core', walks[0])
+        self.assertEqual(self.local.call_args.args[0][-1], '--station-tables')
+        # two T0 checks, the T1 tier, each T1 case and the station tables
+        self.assertIn(f'cases: {len(cases) + 4} passed, 0 failed, 0 did not run', self.output)
+        self.assertTrue(any(c[0] == 'run' and c[1].startswith('rm -rf') for c in self.calls), 'cleaned after a pass')
+
+    def test_a_red_case_is_counted_stops_and_keeps_the_trees(self):
+        self.rows = {'t0': 'FAIL', 't1:emcon': 'NOT RUN'}
+        self.assertEqual(self.run_it('t0', 't1:emcon'), 1, self.output)
+        self.assertIn('cases: 0 passed, 1 failed, 1 did not run', self.output)
+        self.assertFalse(any(c[0] == 'run' and c[1].startswith('rm -rf') for c in self.calls))
+
+    def test_a_lost_connection_is_not_a_pass(self):
+        for where in ('setup.sh', 'tools/harness.py run', 'agent_walk.py', 'rev-parse HEAD'):
+            with self.subTest(lost=where):
+                self.lost = where
+                self.assertNotEqual(self.run_it(), 0, self.output)
+                rows = self.doc()
+                lost = [t for t in rows if where in ('setup.sh', 'rev-parse HEAD') or
+                        (t == 't1') == (where == 'agent_walk.py') and t != 't1:station-tables']
+                self.assertNotIn('PASS', [rows[t] for t in lost], rows)
+
+    def test_a_timeout_is_not_a_pass(self):
+        with mock.patch.object(harness.TestHost, 'compute', autospec=True,
+                               side_effect=subprocess.TimeoutExpired('ssh', 1)):
+            self.assertNotEqual(self.run_it(), 0, self.output)
+
+    def test_another_commit_there_or_a_changed_tree_here_is_not_a_pass(self):
+        self.there = ['d' * 40, self.core]
+        self.assertEqual(self.run_it('t0', 't1:emcon'), 5, self.output)
+        self.assertEqual(set(self.doc().values()), {'HARNESS'})
+        self.there = None
+        real = self.compute
+
+        def moved(runner, verb, name, *args, **kwargs):
+            got = real(runner, verb, name, *args, **kwargs)
+            if 'tools/harness.py run' in args[0]:
+                self.commit = 'e' * 40
+            return got
+        with mock.patch.object(harness.TestHost, 'compute', autospec=True, side_effect=moved):
+            self.assertEqual(self.run_it('t0', 't1:emcon'), 5, self.output)
+        self.assertEqual(set(self.doc().values()), {'HARNESS'})
+
+    def test_a_skipped_phase_of_the_walk_is_not_a_pass(self):
+        self.walk_skip = True
+        self.assertEqual(self.run_it('t1'), 5, self.output)
+        self.assertEqual(self.doc()['t1:station-tables'], 'NOT RUN')
+
+    def test_the_command_there_stops_when_the_connection_closes(self):
+        """The watcher alone, on this computer: its stdin is the ssh session's."""
+        with tempfile.TemporaryDirectory() as tmp:
+            pid = Path(tmp, 'pid')
+            stdin, held = os.pipe()
+            process = subprocess.Popen(['bash', '-c', harness.TestHost.WATCHED, '_',
+                                        f'echo $$ >{pid}; sleep 60 & wait'], stdin=stdin)
+            os.close(stdin)
+            try:
+                deadline = time.monotonic() + 10
+                while not (pid.exists() and pid.read_text().strip()) and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                os.close(held)
+                self.assertNotEqual(process.wait(15), 0)
+                with self.assertRaises(ProcessLookupError):
+                    os.killpg(int(pid.read_text()), 0)
+            finally:
+                process.kill()
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -29,8 +29,6 @@
                                      A station that a fresh step among STEPS sets up first need not be fit.
   station_read.py --route STATION    which fresh setup the station takes: "installed" or "deployed"; exit 2 with
                                      "REFUSED: ..." when it cannot be asked.
-  station_read.py --hosted-suite     is T0/T1 of the published index pins proven by a hosted suite run? Exit 0 when
-                                     every T0 and T1 case of one ran and passed, else 2 ("NOT PROVEN: ...").
 
 An installed station is judged by its own means (install_state), never by a deploy manifest or a ~/greybeard-ale
 checkout, and the old --fresh deploy is never sent to it (fresh_station.py sets it up with install.sh --fresh).
@@ -75,7 +73,6 @@ RECORD = "$HOME/.local/state/marscom-install/installed.record"
 OWNS_CORE = "$HOME/.local/state/marscom-install/owns-core"
 INDEX_REPO = "Alex-Pennington/mARScom"
 INDEX_RAW = f"https://raw.githubusercontent.com/{INDEX_REPO}/"
-SUITE_WORKFLOW = "station pin suite"
 # Paths whose difference from the pin changes nothing a station runs: install.sh copies no tests, documents or
 # workflows, and the harness's test map is read by no station service.
 TEST_ONLY_DIRS = ("tests/", "docs/", ".github/")
@@ -262,64 +259,6 @@ def layout(stations=STATIONS, run=None, replaced=()):
         got = dict(zip(stations, pool.map(lambda st: install_state(st, run), stations)))
     return ("installed", {st: s["reason"] for st, s in got.items()},
             all(s["ok"] for st, s in got.items() if st not in replaced))
-
-
-def gh(path):
-    """The GitHub API through saga's gh: job logs need a signed-in reader, also on a public repository."""
-    for flags in (["--allow-escape-sequences"], []):
-        p = subprocess.run(["gh", "api", *flags, path], capture_output=True, text=True, errors="replace", timeout=60)
-        if p.returncode == 0:
-            return p.stdout
-    raise ValueError("gh api failed")
-
-
-def hosted_suite():
-    """(proven, line): T0 and T1 of the published index pins by a hosted suite run of the index. A run's conclusion
-    proves nothing (its wrapper exits 0 over failed cases), so every T0 and T1 case its job list names must be in its
-    logs with rc=0."""
-    try:
-        receipt, _ = index_release()
-        for page in (1, 2, 3):
-            runs = json.loads(gh(f"repos/{INDEX_REPO}/actions/runs?event=push&per_page=100&page={page}"))
-            for r in runs["workflow_runs"]:
-                if (r["name"] != SUITE_WORKFLOW or r["conclusion"] != "success"
-                        or r["head_repository"]["full_name"] != INDEX_REPO):
-                    continue
-                sha = r["head_sha"]
-                if any(hashlib.sha256(fetch(f"{INDEX_RAW}{sha}/{name}")).hexdigest() != receipt[name]
-                       for name in ("station-pins.txt", "station-files.txt")):
-                    continue
-                return suite_cases(r["id"], sha)
-            if len(runs["workflow_runs"]) < 100:
-                break
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as ex:
-        return False, f"NOT PROVEN: the hosted suite of the index cannot be read ({type(ex).__name__})"
-    return False, "NOT PROVEN: no successful hosted suite run of the index has the published station pins and files"
-
-
-def suite_cases(run_id, sha):
-    """hosted_suite's verdict on one run of the published pins."""
-    named = f"hosted suite run {run_id} of {INDEX_REPO}, commit {sha[:12]}"
-    wanted = {}
-    for job in json.loads(fetch(f"{INDEX_RAW}{sha}/ci/jobs.json")):
-        cases = [c for c in job["cases"].split() if c.startswith(("t0:", "t1:"))]
-        if cases:
-            wanted[f"{job['side']} {job['name']}"] = cases
-    every = [c for cases in wanted.values() for c in cases]
-    if not all(any(c.startswith(tier) for c in every) for tier in ("t0:", "t1:")):
-        return False, f"NOT PROVEN: {named}: its job list names no T0 or no T1 case"
-    jobs = {j["name"]: j["id"] for j in
-            json.loads(gh(f"repos/{INDEX_REPO}/actions/runs/{run_id}/jobs?per_page=100"))["jobs"]}
-    bad = []
-    for name, cases in wanted.items():
-        log = gh(f"repos/{INDEX_REPO}/actions/jobs/{jobs[name]}/logs") if name in jobs else ""
-        results = {}
-        for case, rc in re.findall(r"CASE (t[01]:\S+) rc=(\d+)", log):
-            results[case] = results.get(case, True) and rc == "0"
-        bad += [f"{c} {'failed' if c in results else 'did not report'}" for c in cases if not results.get(c)]
-    if bad:
-        return False, f"NOT PROVEN: {named}: {', '.join(bad)}"
-    return True, f"PROVEN by {named}: all {len(every)} T0 and T1 cases passed on the published pins"
 
 
 def eng(station):
@@ -812,17 +751,12 @@ def main(argv=None):
     ap.add_argument("--layout", action="store_true")
     ap.add_argument("--layout-for", metavar="STEPS", help="--layout: the run's steps, to leave out what they replace")
     ap.add_argument("--route", choices=STATIONS, help="installed or deployed: which fresh setup the station takes")
-    ap.add_argument("--hosted-suite", action="store_true")
     ap.add_argument("stations", nargs="*")
     # Keep --fresh in step order. Parsing it as a flag would also exempt earlier steps.
     argv = sys.argv[1:] if argv is None else argv
     if "--fresh" in argv and ("--deploy" in argv or "--ready" in argv):
         argv = [step for arg in argv for step in (FRESH_STEPS if arg == "--fresh" else (arg,))]
     a = ap.parse_args(argv)
-    if a.hosted_suite:
-        proven, line = hosted_suite()
-        print(line)
-        return 0 if proven else 2
     if a.pin:
         try:
             print(deploy_pin(os.environ["GALE_DEPLOY_COMMIT"]))
