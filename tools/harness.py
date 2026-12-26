@@ -1219,7 +1219,8 @@ def case_counts(results):
                 steps = [s['result'] for p in doc['phases'] for s in p['steps']]
             except (OSError, ValueError, KeyError, TypeError):
                 steps = []
-        if steps and result in (PASS, FAIL):
+        # A summary that says otherwise than the row is not counted: the row is one case.
+        if steps and result in (PASS, FAIL) and (result == FAIL) == ('fail' in steps):
             counts[0] += steps.count('pass')
             counts[1] += steps.count('fail')
             counts[2] += len(steps) - steps.count('pass') - steps.count('fail')

@@ -2380,7 +2380,7 @@ class TestHostRoute(unittest.TestCase):
             rc = 1 if any(r['result'] == 'FAIL' for r in rows) else 0
             Path(args[1], 'last.json').write_text(json.dumps({'targets': rows, 'exit': rc}))
         elif verb == 'pull' and '/T0/' in cmd:
-            steps = [{'result': 'pass'}, {'result': 'pass'}]
+            steps = [{'result': 'pass'}, {'result': 'fail' if self.rows.get('t0') == 'FAIL' else 'pass'}]
             Path(args[1], cmd.rsplit('/', 1)[1]).write_text(json.dumps(
                 {'tier': 'T0', 'result': 'fail' if self.rows.get('t0') == 'FAIL' else 'pass', 'phases': [{'steps': steps}]}))
         elif verb == 'pull' and '/walks/' in cmd:
@@ -2413,7 +2413,7 @@ class TestHostRoute(unittest.TestCase):
     def test_a_red_case_is_counted_stops_and_keeps_the_trees(self):
         self.rows = {'t0': 'FAIL', 't1:emcon': 'NOT RUN'}
         self.assertEqual(self.run_it('t0', 't1:emcon'), 1, self.output)
-        self.assertIn('cases: 0 passed, 1 failed, 1 did not run', self.output)
+        self.assertIn('cases: 1 passed, 1 failed, 1 did not run', self.output)
         self.assertFalse(any(c[0] == 'run' and c[1].startswith('rm -rf') for c in self.calls))
 
     def test_a_lost_connection_is_not_a_pass(self):
