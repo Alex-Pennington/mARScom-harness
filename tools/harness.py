@@ -30,7 +30,7 @@ station lock for them. The summary is local/test-results/harness/last.json and l
 With --on-test-host (scripts/test-menu.sh choice 6 and mode-matrix), the same bench targets run on one computer
 that stays (GALE_TEST_HOST, a folder of its own there: GALE_TEST_DIR), from the exact clean commit of this
 checkout and of ../station-core/P. The station tables run here afterwards, on the core that computer built. A lost
-connection, a timeout, a missing row, a skipped phase or a tree that changed is not a pass.
+connection, a step's timeout, a missing row, a skipped phase or a tree that changed is not a pass.
 
 select maps each changed path to the targets that test it (a target's paths in the manifest, and the files it
 runs). A run_everything match runs t0, t1 and all unit targets. Unmapped paths add t0 and t1.
@@ -1079,7 +1079,6 @@ class TestHost(RemoteT1):
     tier through agent_walk.py without the station tables. Nothing secret is sent: two git bundles of clean commits."""
     HOST = 'munin.internal'
     DIR = 'marscom-tests-1226/t6-run'       # under that computer's home
-    TIMEOUT_S = 12 * 3600                   # one command there; t1:110d-full alone may take 6 hours
     SSH = ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=15',
            '-o', 'ServerAliveCountMax=4']
     # The command runs in a process group of its own, stopped when this side's stdin closes: a lost connection
@@ -1130,14 +1129,14 @@ class TestHost(RemoteT1):
             try:
                 with self.progress(f'{verb} on {self.host_name}'):
                     return subprocess.run([*self.SSH, self.host_name, remote], stdin=stdin, capture_output=True,
-                                          text=True, errors='replace', check=check, timeout=self.TIMEOUT_S)
+                                          text=True, errors='replace', check=check)
             finally:
                 os.close(held)
                 os.close(stdin)
         source, dest = args
         ends = [source, f'{self.host_name}:{here(dest)}'] if verb == 'push' else [f'{self.host_name}:{here(source)}', dest]
-        return subprocess.run(['rsync', '-a', '--mkpath', '-e', shlex.join(self.SSH), *ends], stdin=subprocess.DEVNULL,
-                              capture_output=True, text=True, check=True, timeout=1800)
+        return subprocess.run(['rsync', '-a', '--mkpath', '--timeout=60', '-e', shlex.join(self.SSH), *ends],
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True)
 
     @contextlib.contextmanager
     def host(self):
@@ -1162,7 +1161,7 @@ class TestHost(RemoteT1):
                 holder.wait(30)
             except subprocess.TimeoutExpired:
                 holder.kill()
-                holder.wait()
+                holder.wait(30)
             holder.stdout.close()
 
     def prepare(self):
