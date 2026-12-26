@@ -30,7 +30,8 @@ and always clears it (arq_test_drop; Alex, 2026-12-01: only choice 6 sets it). N
      read ALE answers ON (--fresh granted it), nothing is pressed. For the reverse --reply-windows call, grant
      the caller as well (--arq-only does this in arq_matrix_case).
   2b. With --scanning, the called station's controller, read only: its scan plan's automatic-control channels and
-     its transceiver's park; the channel to call on is the first of those that is not the park.
+     its transceiver's park; the channel to call on is the next of those after the park, in the plan's order
+     (wrapping), skipping 18AALE (scan_pick).
   3. The caller's kiosk places the ALE call to the called station's address: SETTINGS > BOOK, the called station's
      row, l, the pick of channel (BOOK picks the channel: the row of 2b's channel, else the first row, the radio's
      channel as now; Enter), the question, then y; BOOK's line for the call is read until it is linked (pass) or failed (fail, with
@@ -305,19 +306,27 @@ def scan_plan(io):
     return auto, park, svc, "" if auto else f"its scanner names no automatic-control {svc} channel"
 
 
+# The owner's order (Alex, 2026-12-26): "use a different ale channel". Reason, measured that day: on 18AALE Gangleri's
+# receiver hears a steady tone about as strong as Har's signal, so the busy check of the ALE step fails. The pick skips
+# it; the LQA sweep (scan_plan) still calls it.
+SCAN_PICK_SKIP = "18AALE"
+
+
 def scan_pick(io):
     """The channel the caller calls the scanning station on (Alex, 2026-12-01: "BOOK picks the channel"): one of
-    its scan plan's automatic-control channels that is not the channel its transceiver is parked on, read from its
-    station controller (status and scan_status, read only). (channel, park, service, why): channel None with why."""
+    its scan plan's automatic-control channels that is neither the channel its transceiver is parked on nor
+    SCAN_PICK_SKIP, read from its station controller (status and scan_status, read only).
+    (channel, park, service, why): channel None with why."""
     auto, park, svc, refusal = scan_plan(io)
     if auto is None:
         return None, park, svc, refusal
     # The next automatic-control channel after the park, in the plan's order (wrapping), so a park on a higher band
     # puts the call on the next band up (Alex, 2026-12-11: "lets setup on some higher frews and see if that helps")
     at = auto.index(park) if park in auto else -1
-    pick = next((c for c in auto[at + 1:] + auto[:at + 1] if c != park), None)
+    pick = next((c for c in auto[at + 1:] + auto[:at + 1] if c not in (park, SCAN_PICK_SKIP)), None)
+    skipped = f" and {SCAN_PICK_SKIP}, which the pick skips" if SCAN_PICK_SKIP in auto and SCAN_PICK_SKIP != park else ""
     return pick, park, svc, "" if pick else (
-        f"its scanner names no automatic-control {svc} channel but its park (trim_channels: {len(auto)})")
+        f"its scanner names no automatic-control {svc} channel but its park{skipped} (trim_channels: {len(auto)})")
 
 
 SCAN_WAIT_S = 60   # ROADMAP 4.1 rule 5; the restart that leads here skips the opening WWV block (lqa_conf_script)
