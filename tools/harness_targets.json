@@ -1,5 +1,6 @@
 {
  "about": "Harness targets (docs/harness.md). Run with tools/harness.py.",
+ "about_t1_cases": "t1-cases leaves out t1:110d-full by name: a measurement run by hand, not part of whole T1 (docs/harness.md, Appendix D receiver gate).",
  "no_tests": [
   "third_party/melpe/README.md",
   "PROGRESS.md",
@@ -366,7 +367,7 @@
   "harness": ["bare-plans", "t0:runner-tests", "t0:t2-and-t3-tests", "t0:test-menu-tests", "t0:harness-waits", "t0:jitc-coverage", "t0:path-map", "t0:harness-tests", "t0:deploy-station-tests", "unit:harness", "t1:groundzero", "t1:idle-cpu", "st:prekey", "st:fresh-gangleri", "st:fresh-har", "st:t2-both", "st:air-steps", "t0:mode-table"]
  },
  "systems": {
-  "t1-cases": ["t1:appa-tx", "t1:wid0-poor", "t1:110d-channel", "t1:110d-full", "t1:power", "t1:tuner", "t1:pair", "t1:stand", "t1:aqc", "t1:groundzero", "t1:payload-modes", "t1:wwv-clock", "t1:standing-routing", "t1:emcon", "t1:frontend", "t1:lqa", "t1:idle-cpu"],
+  "t1-cases": ["t1:appa-tx", "t1:wid0-poor", "t1:110d-channel", "t1:power", "t1:tuner", "t1:pair", "t1:stand", "t1:aqc", "t1:groundzero", "t1:payload-modes", "t1:wwv-clock", "t1:standing-routing", "t1:emcon", "t1:frontend", "t1:lqa", "t1:idle-cpu"],
   "daily": ["t0", "t1"],
   "roundtrip": ["t0:build", "t1:pair", "t1:stand"],
   "ale-to-5066": ["unit:ale", "unit:modem", "unit:5066", "t0:appendix-a-transmit", "t1:appa-tx", "t1:wid0-poor", "t1:aqc"],

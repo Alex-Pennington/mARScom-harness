@@ -41,7 +41,8 @@ An explicit `ALE_GAP_LOAD_PROCS` overrides the count everywhere.
 
 `run ... --on-test-host` sends them to a computer that stays instead (`GALE_TEST_HOST`, folder
 `GALE_TEST_DIR`), over ssh, from the exact clean commit; choice 6 uses it (`docs/test-procedure.md`). The system
-`t1-cases` names every T1 case but the station tables, which run locally after it on the core that host built.
+`t1-cases` names every T1 case but the station tables, which run locally after it on the core that host built,
+and the full 110D measurement, `t1:110d-full`, which is run by hand (Appendix D receiver gate).
 
 Add `--remote` to `run` or `gate` to send all selected T0 checks, units and T1 cases to that host.
 For example, `python3 -I tools/harness.py run t0:mode-table unit:harness --remote` runs both there.

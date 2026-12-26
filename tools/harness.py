@@ -1264,7 +1264,7 @@ FULL_CHANNEL_PRIORITY = ('nice', '-n', '19', 'ionice', '-c3')
 
 
 def split_plan(m, plan, remote, test_host=False):
-    if remote and not test_host and 't1:110d-full' in plan:
+    if remote and 't1:110d-full' in plan:
         raise UsageError('t1:110d-full runs locally only. Omit --remote')
     tables = 't1:station-tables'
     distant = [t for t in plan if remote and t != tables

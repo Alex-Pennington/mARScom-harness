@@ -2398,8 +2398,10 @@ class TestHostRoute(unittest.TestCase):
     def test_every_case_runs_there_and_the_station_tables_after_it_here(self):
         self.assertEqual(self.run_it(), 0, self.output)
         m = harness.load()
-        cases = [t['id'] for t in m['targets'] if t['id'].startswith('t1:') and t['id'] != 't1:station-tables']
-        self.assertEqual(sorted(m['systems']['t1-cases']), sorted(cases), 'every T1 case but the station tables')
+        # t1:110d-full is a measurement run by hand (docs/harness.md, Appendix D receiver gate).
+        by_hand = ('t1:station-tables', 't1:110d-full')
+        cases = [t['id'] for t in m['targets'] if t['id'].startswith('t1:') and t['id'] not in by_hand]
+        self.assertEqual(sorted(m['systems']['t1-cases']), sorted(cases), 'every T1 case but the station tables and the full measurement')
         self.assertEqual(sorted(self.ran), sorted(['t0', *cases]))
         walks = [c[1] for c in self.calls if c[0] == 'run' and 'agent_walk.py' in c[1]]
         self.assertEqual(len(walks), 1)
