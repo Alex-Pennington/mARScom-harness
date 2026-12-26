@@ -1,0 +1,93 @@
+# The checks of each pull request to the harness (RULES.md; mARScom-contracts v1/harness.md). No station or secret.
+name: harness
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+permissions:
+  contents: read
+jobs:
+  layers:
+    name: layer check on the assembled tree
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: harness
+      - uses: actions/checkout@v4
+        with:
+          repository: Alex-Pennington/mARScom
+          persist-credentials: false
+          path: index
+      - uses: actions/checkout@v4
+        with:
+          repository: Alex-Pennington/mARScom-contracts
+          ref: main
+          persist-credentials: false
+          path: contracts
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # The index's pins, then the files of this pull request on top: they are at their assembled paths.
+      - name: Assemble the station tree
+        run: |
+          base() {
+            git init -q "$2"
+            git -C "$2" fetch -q --depth=1 "https://github.com/Alex-Pennington/$1.git" "$3"
+            git -C "$2" checkout -q --detach FETCH_HEAD
+          }
+          mkdir suite
+          base greybeard-ale-public suite/greybeard-ale-public 76d5c2b940365713f88582571730d332f2f2e8e6
+          base phoenix_nest_mars suite/phoenix_nest_mars f1e2d4024907cf46389875acc77d6846b5e70cc2
+          while read -r repo sha; do base "$repo" "suite/$repo" "$sha"; done < index/station-pins.txt
+          (cd suite && python3 -B ../index/station-tree.py .)
+          git -C harness ls-files -z -- tools tests scripts docs apps |
+            (cd harness && xargs -0 -r cp --parents --preserve=mode -t ../suite/station)
+      - name: check_harness.py
+        run: python3 -IB contracts/check_harness.py suite/station
+  syntax:
+    name: bash -n and Python compile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Shell
+        run: |
+          rc=0
+          while IFS= read -r f; do bash -n "$f" || rc=1; done < <(git ls-files '*.sh')
+          exit "$rc"
+      - name: Python
+        run: |
+          git ls-files -z '*.py' | xargs -0 python3 -I -c 'import sys
+          for path in sys.argv[1:]:
+              with open(path, "rb") as f:
+                  compile(f.read(), path, "exec")'
+  owner:
+    # This marks a change that only the owner decides. It cannot prove that the owner agreed: anyone who can
+    # edit the text of the pull request can add the line.
+    name: owner line for STEP and MENU files (a mark, not a proof)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: Alex-Pennington/mARScom-contracts
+          ref: main
+          persist-credentials: false
+          path: .contracts
+      - name: A STEP or MENU file needs the line that says the owner agreed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: python3 -I .github/scripts/owner_line.py .contracts/v1/H.layers.json
