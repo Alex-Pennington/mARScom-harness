@@ -2334,6 +2334,7 @@ class TestHostRoute(unittest.TestCase):
         self.dir.mkdir()
         self.calls, self.output, self.local = [], [], mock.Mock(return_value=(0, '', 1))
         self.commit, self.core = 'a' * 40, 'c' * 40
+        self.ran = []
         self.there = None                # the commits the host answers with after the run; None: what was sent
         self.lost = self.walk_skip = self.expired = self.moves = None
         self.rows = {}                   # target: result other than PASS
@@ -2361,12 +2362,14 @@ class TestHostRoute(unittest.TestCase):
             raise subprocess.TimeoutExpired('ssh', 1)
         if self.moves and 'tools/harness.py run' in cmd:
             self.commit = 'e' * 40
+        if verb == 'run' and 'tools/harness.py run' in cmd:
+            self.sent_targets = [t for t in cmd.split('--slot choice6 ')[1].split() if not t.startswith('--')]
+            self.ran += self.sent_targets
         if verb == 'run' and self.lost and self.lost in cmd:
             if check:
                 raise subprocess.CalledProcessError(255, 'ssh')
             return done(255)
         if verb == 'run' and 'tools/harness.py run' in cmd:
-            self.sent_targets = [t for t in cmd.split('--slot choice6 ')[1].split() if not t.startswith('--')]
             code = 1 if 'FAIL' in [self.rows.get(t) for t in self.sent_targets] else 0
             return done(code)
         if verb == 'run' and 'rev-parse HEAD' in cmd:
@@ -2379,7 +2382,7 @@ class TestHostRoute(unittest.TestCase):
         elif verb == 'pull' and '/T0/' in cmd:
             steps = [{'result': 'pass'}, {'result': 'pass'}]
             Path(args[1], cmd.rsplit('/', 1)[1]).write_text(json.dumps(
-                {'tier': 'T0', 'result': 'pass', 'phases': [{'steps': steps}]}))
+                {'tier': 'T0', 'result': 'fail' if self.rows.get('t0') == 'FAIL' else 'pass', 'phases': [{'steps': steps}]}))
         elif verb == 'pull' and '/walks/' in cmd:
             phases = [{'name': 'x', 'result': 'skip' if self.walk_skip else 'pass', 'steps': []}]
             Path(args[1], cmd.rsplit('/', 1)[1]).write_text(json.dumps({'result': 'pass', 'phases': phases}))
@@ -2397,7 +2400,7 @@ class TestHostRoute(unittest.TestCase):
         m = harness.load()
         cases = [t['id'] for t in m['targets'] if t['id'].startswith('t1:') and t['id'] != 't1:station-tables']
         self.assertEqual(sorted(m['systems']['t1-cases']), sorted(cases), 'every T1 case but the station tables')
-        self.assertEqual(sorted(self.sent_targets), sorted(['t0', *cases]))
+        self.assertEqual(sorted(self.ran), sorted(['t0', *cases]))
         walks = [c[1] for c in self.calls if c[0] == 'run' and 'agent_walk.py' in c[1]]
         self.assertEqual(len(walks), 1)
         self.assertIn('t1 --skip-station-tables --slot gate', walks[0])
