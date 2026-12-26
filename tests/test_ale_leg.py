@@ -1621,22 +1621,41 @@ def database(rx, conf, read):
 
 class ScanPickFollowsThePark(unittest.TestCase):
     """The call goes on the next automatic-control channel after the park, in the plan's order (Alex, 2026-12-11:
-    "lets setup on some higher frews"): a park on 14BALE calls on 18AALE, not on the plan's first channel."""
+    "lets setup on some higher frews"), skipping 18AALE (Alex, 2026-12-26: "use a different ale channel"): a park
+    on 14BALE calls on 21BALE, not on the plan's first channel."""
     AUTO = ["03DALE", "07DALE", "10DALE", "14BALE", "18AALE", "21BALE", "24BALE", "28BALE"]
 
-    def pick(self, park):
+    def pick(self, park, auto=None):
+        return self.result(park, auto)[0]
+
+    def result(self, park, auto=None, full_plan=False):
+        auto = self.AUTO if auto is None else auto
         io = type("IO", (), {"ctl": None, "ctl_status": lambda self: {
             "radios": [{"transmit": True, "radioChannel": park}]}})()
         keep = aw.line_call
         aw.line_call = lambda addr, req, timeout=20: {"receivers": [{"services": ["svc"], "scanner": {
-            "state": "scan", "trim_channels": self.AUTO}}]}
+            "state": "scan", "trim_channels": auto}}]}
         try:
-            return ale_leg.scan_pick(io)[0]
+            return (ale_leg.scan_plan if full_plan else ale_leg.scan_pick)(io)
         finally:
             aw.line_call = keep
 
-    def test_a_higher_park_calls_on_the_next_band_up(self):
-        self.assertEqual(self.pick("14BALE"), "18AALE")
+    def test_a_park_on_14bale_skips_18aale_to_21bale(self):
+        self.assertEqual(self.pick("14BALE"), "21BALE")
+
+    def test_a_park_on_the_skipped_channel_still_calls_the_next(self):
+        self.assertEqual(self.pick("18AALE"), "21BALE")
+
+    def test_the_wrap_skips_18aale(self):
+        self.assertEqual(self.pick("28BALE", ["18AALE", "21BALE", "28BALE"]), "21BALE")
+
+    def test_only_the_skipped_channel_left_gives_no_channel_and_names_it(self):
+        pick, park, svc, why = self.result("14BALE", ["14BALE", "18AALE"])
+        self.assertEqual((pick, park, svc), (None, "14BALE", "svc"))
+        self.assertIn("18AALE, which the pick skips", why)
+
+    def test_the_full_sweep_still_holds_18aale(self):
+        self.assertEqual(self.result("14BALE", full_plan=True)[0], self.AUTO)
 
     def test_the_low_park_still_calls_on_07dale(self):
         self.assertEqual(self.pick("03DALE"), "07DALE")
