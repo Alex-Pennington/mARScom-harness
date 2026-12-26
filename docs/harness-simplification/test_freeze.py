@@ -6,9 +6,11 @@ import io
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
+sys.dont_write_bytecode = True      # this directory is not a build directory
 SPEC = importlib.util.spec_from_file_location('freeze', Path(__file__).with_name('freeze.py'))
 freeze = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(freeze)

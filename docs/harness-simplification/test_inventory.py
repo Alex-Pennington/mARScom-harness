@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 
+sys.dont_write_bytecode = True      # this directory is not a build directory
 SPEC = importlib.util.spec_from_file_location('inventory', Path(__file__).with_name('inventory.py'))
 inventory = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(inventory)
