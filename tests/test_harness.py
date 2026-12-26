@@ -2335,7 +2335,7 @@ class TestHostRoute(unittest.TestCase):
         self.calls, self.output, self.local = [], [], mock.Mock(return_value=(0, '', 1))
         self.commit, self.core = 'a' * 40, 'c' * 40
         self.there = None                # the commits the host answers with after the run; None: what was sent
-        self.lost = self.walk_skip = None
+        self.lost = self.walk_skip = self.expired = self.moves = None
         self.rows = {}                   # target: result other than PASS
         for patch in (mock.patch.dict(os.environ, XDG_STATE_HOME=tmp.name),
                       mock.patch.object(harness, 'SUMMARY_DIR', str(self.dir)),
@@ -2357,12 +2357,16 @@ class TestHostRoute(unittest.TestCase):
         self.calls.append((verb, *args))
         done = lambda rc=0, out='': subprocess.CompletedProcess(args, rc, out, '')
         cmd = args[0]
+        if self.expired:
+            raise subprocess.TimeoutExpired('ssh', 1)
+        if self.moves and 'tools/harness.py run' in cmd:
+            self.commit = 'e' * 40
         if verb == 'run' and self.lost and self.lost in cmd:
             if check:
                 raise subprocess.CalledProcessError(255, 'ssh')
             return done(255)
         if verb == 'run' and 'tools/harness.py run' in cmd:
-            self.sent_targets = cmd.split('--slot choice6 ')[1].split()
+            self.sent_targets = [t for t in cmd.split('--slot choice6 ')[1].split() if not t.startswith('--')]
             code = 1 if 'FAIL' in [self.rows.get(t) for t in self.sent_targets] else 0
             return done(code)
         if verb == 'run' and 'rev-parse HEAD' in cmd:
@@ -2420,24 +2424,15 @@ class TestHostRoute(unittest.TestCase):
                 self.assertNotIn('PASS', [rows[t] for t in lost], rows)
 
     def test_a_timeout_is_not_a_pass(self):
-        with mock.patch.object(harness.TestHost, 'compute', autospec=True,
-                               side_effect=subprocess.TimeoutExpired('ssh', 1)):
-            self.assertNotEqual(self.run_it(), 0, self.output)
+        self.expired = True
+        self.assertNotEqual(self.run_it(), 0, self.output)
 
     def test_another_commit_there_or_a_changed_tree_here_is_not_a_pass(self):
         self.there = ['d' * 40, self.core]
         self.assertEqual(self.run_it('t0', 't1:emcon'), 5, self.output)
         self.assertEqual(set(self.doc().values()), {'HARNESS'})
-        self.there = None
-        real = self.compute
-
-        def moved(runner, verb, name, *args, **kwargs):
-            got = real(runner, verb, name, *args, **kwargs)
-            if 'tools/harness.py run' in args[0]:
-                self.commit = 'e' * 40
-            return got
-        with mock.patch.object(harness.TestHost, 'compute', autospec=True, side_effect=moved):
-            self.assertEqual(self.run_it('t0', 't1:emcon'), 5, self.output)
+        self.there, self.moves = None, True
+        self.assertEqual(self.run_it('t0', 't1:emcon'), 5, self.output)
         self.assertEqual(set(self.doc().values()), {'HARNESS'})
 
     def test_a_skipped_phase_of_the_walk_is_not_a_pass(self):
