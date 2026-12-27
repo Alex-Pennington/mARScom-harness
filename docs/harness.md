@@ -301,6 +301,41 @@ An unusable slot or queue path refuses before work. A blocked test slot, queue, 
 the resource and elapsed time at least once a minute. The remote runner reports long waits
 for the host lock, startup, setup, execution and shutdown the same way.
 
+## Run records
+
+Each run of `harness.py run` or `gate`, and each menu run of choices 6, 9 and 10, `steps`, `mode-matrix` and
+`mode-steps`, sends one small file to one git repository. All test computers send to the same place.
+
+```sh
+python3 -I tools/run_record.py show        # the newest 20 runs, and each step that did not pass
+python3 -I tools/run_record.py where       # the results repository that this computer uses
+python3 -I tools/run_record.py send        # send the records that wait here
+```
+
+To start, make the repository one time on Saga, beside the other bare repositories:
+
+```sh
+git init --bare -b main /opt/repos/mARScom-results.git
+```
+
+| Computer | Address |
+|---|---|
+| Saga | Found without a setting: `mARScom-results.git` in `MARSCOM_BARE_REPOS` (default `/opt/repos`) |
+| Another test computer | Set `MARSCOM_RESULTS` to the git address of that repository |
+| No sending | Set `MARSCOM_RESULTS=off` |
+
+- **What a record holds:** the kind of run, the times, the exit code, the suite commit, and the id, exit code and
+  seconds of each step. The stations are `a` and `b`.
+- **What it never holds:** free text, thus no call, frequency, address or failure reason. Those stay in the log.
+- **When it is sent:** after the run ended and the stations are safe. A send takes at most 20 seconds.
+- **No answer from the repository:** the record waits in `local/test-results/runs/`, and the next run sends it. A send
+  that fails prints a line. It does not change the exit code of the run.
+- **A run that died:** the next run from the same checkout sends it as `UNKNOWN`, exit 3, with the steps that it ended.
+- **A run inside a run:** its record names its `parent`. The outer run sends both.
+
+The steps of a menu run are read from the last `== steps` list of its log. A run with no such list, for example
+`mode-matrix`, shows `steps not known`. A remote host does not send. Its results come back to the run that started it.
+
 ## Last run by mode
 
 [The mode table](mode-table.md) shows the recorded result for each mode and direction.

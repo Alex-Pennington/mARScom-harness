@@ -56,6 +56,7 @@ REPO = os.path.dirname(TOOLS)
 sys.path.insert(0, TOOLS)
 from harness_paths import MANIFEST, glob_re, load, run_files, target_paths  # noqa: E402,F401
 import harness_preflight as preflight  # noqa: E402
+import run_record  # noqa: E402
 import station_read  # noqa: E402
 import test_slot  # noqa: E402
 
@@ -350,6 +351,7 @@ class Runner:
         self.env = dict(os.environ if env is None else env)
         self.fds = ()
         self.interrupted = False
+        self.record = None     # this run's record (tools/run_record.py)
 
     def check_interrupt(self):
         if self.interrupted:
@@ -639,6 +641,9 @@ class Runner:
 
     def report(self, t, result):
         r, secs, note = result
+        if self.record:
+            with run_record.quiet(self.out):
+                self.record.step(t, r, secs)
         self.out(f'{r:8} {t}' + (f' ({secs:g} s)' if secs is not None else '') + (f': {note}' if note else ''))
 
 
@@ -1201,10 +1206,29 @@ def build_units(programs, env, out=print):
 
 def do_run(m, plan, wanted, slot_kind, out=print, runner=None, remote=False, reuse=True, notices=(),
            check_only=False, no_table=False, workers=None):
+    """Run the plan with its run record, which also shows a run that was refused, stopped or broken."""
+    runner = runner or Runner(m, slot_kind, out)
+    record = None if check_only else run_record.start('harness', station_read.STATIONS, out)
+    if record:
+        runner.record = record
+        runner.env[run_record.PARENT] = record.id
+    rc = 5
+    try:
+        rc = run_plan(m, plan, wanted, slot_kind, out, runner, remote, reuse, notices, check_only, no_table, workers)
+        return rc
+    except KeyboardInterrupt as exc:
+        rc = 128 + (exc.args[0] if exc.args else signal.SIGINT)
+        raise
+    finally:
+        if record:
+            with run_record.quiet(out):
+                record.end(rc)
+
+
+def run_plan(m, plan, wanted, slot_kind, out, runner, remote, reuse, notices, check_only, no_table, workers):
     steps = [m['by_id'][t]['run'] for t in plan if is_station(m, t)]
     if steps and station_read.ready(steps, out, check_prekey=True):
         return 2
-    runner = runner or Runner(m, slot_kind, out)
     if workers is not None:
         runner.env['GALE_UNIT_WORKERS'] = str(workers)
     if no_table:
@@ -1218,6 +1242,8 @@ def do_run(m, plan, wanted, slot_kind, out=print, runner=None, remote=False, reu
     tables = 't1:station-tables'
     local, distant = split_plan(m, plan, remote)
     cloud_runner = RemoteT1(m, slot_kind, out, env=runner.env) if distant else None
+    if cloud_runner:
+        cloud_runner.record = runner.record
     try:
         programs = plan_preflight(m, local, cloud_runner)
         if needs_slot(m, local, slot_kind):
@@ -1265,6 +1291,10 @@ def do_run(m, plan, wanted, slot_kind, out=print, runner=None, remote=False, reu
         with run_signals(runner):
             results = run_local(m, local, wanted, slot_kind, out, runner)
     results.update(passed)
+    for tid, (result, seconds, _) in results.items():
+        if runner.record and result == NOT_RUN:     # a target that never started is not reported
+            with run_record.quiet(out):
+                runner.record.step(tid, result, seconds)
     rc = write_summary(m, full_plan, results, wanted, time.time() - started, commit=head,
                        reused=reused, remote_t1='t1' in distant)
     out(f'harness: exit {rc} in {time.time() - started:.0f} s ({os.path.join(SUMMARY_DIR, "last.txt")})')
@@ -1448,4 +1478,10 @@ def terminate(signum, frame):
 if __name__ == '__main__':
     signal.signal(signal.SIGTERM, terminate)
     signal.signal(signal.SIGINT, terminate)
-    sys.exit(main())
+    run_record.enabled = True
+    code = main()
+    try:
+        run_record.send()
+    except KeyboardInterrupt:
+        pass    # the record waits for the next run
+    sys.exit(code)
