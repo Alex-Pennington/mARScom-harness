@@ -309,17 +309,16 @@ Each run of `harness.py run` or `gate`, and each menu run of choices 6, 9 and 10
 ```sh
 python3 -I tools/run_record.py show        # the newest 20 runs, and each step that did not pass
 python3 -I tools/run_record.py show --json             # the same records, for a program
-python3 -I tools/run_record.py show --running          # the runs that gave no result yet
+python3 -I tools/run_record.py show --open             # the runs that started and sent no result
+python3 -I tools/run_record.py verify RUN              # release, pins and evidence of a run of this checkout
 python3 -I tools/run_record.py show --suite COMMIT     # the runs of one suite commit
 python3 -I tools/run_record.py where       # the results repository that this computer uses
 python3 -I tools/run_record.py send        # send the records that wait here
 ```
 
-To start, make the repository one time on Saga, beside the other bare repositories:
-
-```sh
-git init --bare -b main /opt/repos/mARScom-results.git
-```
+The estate authority makes the repository one time on Saga: an empty bare repository `mARScom-results.git` with the
+branch `main`, beside the other bare repositories. The users that run tests can push to it. Until it is there, each
+record stays on its own computer.
 
 | Computer | Address |
 |---|---|
@@ -331,10 +330,17 @@ git init --bare -b main /opt/repos/mARScom-results.git
 - **What a record holds:** the kind of run, the times, the exit code, the suite commit, and the id, exit code and
   seconds of each step. The stations are `a` and `b`.
 - **What it never holds:** free text, thus no call, frequency, address or failure reason. Those stay in the log.
-- **When it is sent:** at the start, as `RUNNING` (at most 5 seconds), and again after the run ended and the stations
+- **When it is sent:** at the start, as `STARTED` (at most 5 seconds), and again after the run ended and the stations
   are safe (at most 20 seconds). The second send replaces the first.
-- **`RUNNING` is not a lock.** Two agents can read it at the same time and both start. Only the station lock decides
-  who can use a station. A computer that stopped can leave a run at `RUNNING` until its next run.
+- **`STARTED` says only that a run began.** The computer can have stopped since. It does not say that a test runs now, and
+  it reserves nothing. Only the station lock decides who can use a station, and no program reads the records to decide.
+- **Which release was tested:** the record has the commits and trees of the paired release and the nine component pins,
+  from the receipt that `prepare-suite.sh` puts beside the station checkout. `tied` is true only when the checkout was
+  exactly that release at the start and at the end.
+- **The original evidence stays on the test computer,** in `local/test-results`, because a log can hold calls and
+  frequencies. `local/test-results/runs/RUN/evidence.sha256` lists each file that the run wrote. The files that the next
+  run replaces (`last.*`) are copied there. The record has the sha256 of the list. When two separate runs of one
+  checkout overlap, the evidence is `null`, because it cannot be known which run wrote a file.
 - **No answer from the repository:** the record waits in `local/test-results/runs/`, and the next run sends it. A send
   that fails prints a line. It does not change the exit code of the run.
 - **A run that died:** the next run from the same checkout sends it as `UNKNOWN`, exit 3, with the steps that it ended.

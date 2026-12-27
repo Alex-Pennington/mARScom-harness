@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 """tools/run_record.py: the record of a run, its place in the results repository, and what is never in it."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -60,6 +61,163 @@ class Case(unittest.TestCase):
                 for f in self.files()]
 
 
+class Release(Case):
+    """A run of an assembled pair: which release it tested, and its evidence."""
+
+    def git(self, root, *args):
+        env = {**os.environ, **{f'GIT_{w}_{k}': 't' for w in ('AUTHOR', 'COMMITTER') for k in ('NAME', 'EMAIL')}}
+        return subprocess.check_output(['git', '-c', 'commit.gpgsign=false', '-C', root, *args], text=True, env=env).strip()
+
+    def setUp(self):
+        super().setUp()
+        self.station = self.tmp / 'suite/station'
+        receipt = {'format': 'marscom-pair-1'}
+        for root, prefix in ((self.station, ''), (self.tmp / 'suite/station-core/P', 'core_')):
+            root.mkdir(parents=True)
+            self.git(root, 'init', '-q')
+            (root / '.gitignore').write_text('/local/\n')
+            for text in ('base', 'release'):
+                (root / 'file').write_text(text)
+                self.git(root, 'add', '-A')
+                self.git(root, 'commit', '-qm', text)
+            receipt.update({prefix + 'commit': self.git(root, 'rev-parse', 'HEAD'),
+                            prefix + 'tree': self.git(root, 'rev-parse', 'HEAD^{tree}'),
+                            prefix + 'base': self.git(root, 'rev-parse', 'HEAD^')})
+        self.pins = self.tmp / 'suite/station-pins.txt'
+        self.pins.write_text(f'mARScom-station {"1" * 40}\nmARScom-harness {"2" * 40}\n')
+        receipt['station-pins.txt'] = hashlib.sha256(self.pins.read_bytes()).hexdigest()
+        self.receipt = receipt
+        (self.tmp / 'suite/station-candidate.json').write_text(json.dumps(receipt))
+        self.results = self.station / 'local/test-results'
+        self.spool = self.results / 'runs'
+
+    def begin(self, env=None):
+        return rr.Run('harness', (), self.spool, env or {}, self.station)
+
+    def log(self, name, text='log'):
+        path = self.results / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        return path
+
+    def verify(self, run):
+        self.lines.clear()
+        with mock.patch.dict(os.environ, self.env):
+            return rr.verify(run.id, self.spool, self.station, self.lines.append)
+
+    def test_a_run_names_its_release_its_pins_and_its_evidence(self):
+        old = self.log('T0/runs/old/x.log')
+        os.utime(old, (1, 1))
+        run = self.begin()
+        self.log('T0/runs/new/x.log')
+        self.log('harness/last.json', 'mine')
+        run.end(0)
+        self.assertTrue(rr.send(self.lines.append, self.spool, self.env))
+        doc, = self.docs()
+        self.assertIs(doc['tied'], True)
+        self.assertEqual({k: doc['receipt'][k] for k in rr.RELEASE}, {k: self.receipt[k] for k in rr.RELEASE})
+        self.assertEqual(doc['receipt']['pins_sha256'], self.receipt['station-pins.txt'])
+        self.assertEqual(doc['pins'], {'mARScom-station': '1' * 40, 'mARScom-harness': '2' * 40})
+        self.assertEqual(doc['evidence']['files'], 2)
+        self.log('harness/last.json', 'of the next run')
+        self.assertEqual(self.verify(run), 0, self.lines)
+        self.assertEqual((self.spool / run.id / 'test-results/harness/last.json').read_text(), 'mine')
+
+    def test_a_checkout_behind_a_link_gives_the_same_evidence(self):
+        link = self.tmp / 'link'
+        link.symlink_to(self.tmp / 'suite')
+        self.station, self.spool = link / 'station', link / 'station/local/test-results/runs'
+        self.results = self.station / 'local/test-results'
+        for _ in range(2):
+            run = self.begin()
+            self.log('harness/last.json')
+            run.end(0)
+            self.assertTrue(rr.send(self.lines.append, self.spool, self.env))
+            self.assertEqual((run.doc['tied'], run.doc['evidence']['files']), (True, 1))
+            self.assertEqual(self.verify(run), 0, self.lines)
+
+    def test_verify_finds_evidence_that_changed_or_is_gone(self):
+        run = self.begin()
+        one, two = self.log('T0/runs/new/x.log'), self.log('T0/runs/new/y.log')
+        run.end(0)
+        rr.send(self.lines.append, self.spool, self.env)
+        one.write_text('other')
+        two.unlink()
+        self.assertEqual(self.verify(run), 1)
+        self.assertIn('FAIL  0 of 2 evidence files', self.lines)
+        manifest = self.spool / run.id / 'evidence.sha256'
+        manifest.write_text(''.join(f'{hashlib.sha256(b"other").hexdigest()}  {os.path.relpath(one, self.station)}\n'))
+        self.assertEqual(self.verify(run), 1)
+        self.assertIn('FAIL  list of the evidence', self.lines)
+
+    def test_verify_finds_a_record_that_is_not_the_sent_one(self):
+        run = self.begin()
+        self.log('harness/last.json')
+        run.end(1)
+        rr.send(self.lines.append, self.spool, self.env)
+        kept = self.spool / run.id / 'run.json'
+        kept.write_text(json.dumps({**json.loads(kept.read_text()), 'exit': 0, 'result': 'PASS'}))
+        self.assertEqual(self.verify(run), 1)
+        self.assertIn('FAIL  record in the results repository', self.lines)
+
+    def test_a_checkout_that_is_not_the_release_is_not_tied(self):
+        core = self.tmp / 'suite/station-core/P'
+        for change, undo in (
+                (lambda: (self.station / 'file').write_text('edit'), lambda: (self.station / 'file').write_text('release')),
+                (lambda: (core / 'new').write_text(''), (core / 'new').unlink),
+                (lambda: self.git(core, 'checkout', '-q', '--detach', 'HEAD^'), lambda: self.git(core, 'checkout', '-q', '-')),
+                (lambda: self.pins.write_text('mARScom-station ' + '3' * 40), None)):
+            during = self.begin()
+            change()
+            during.end(0)
+            from_start = self.begin()
+            if undo:
+                undo()
+            from_start.end(0)
+            self.assertIs(during.doc['tied'], False)
+            self.assertIs(from_start.doc['tied'], False)
+
+    def test_without_a_receipt_nothing_is_claimed(self):
+        self.pins.unlink()
+        run = self.begin()
+        self.log('harness/last.json')
+        run.end(0)
+        self.assertEqual((run.doc['receipt'], run.doc['pins'], run.doc['tied']), (None, None, None))
+        self.assertEqual(self.verify(run), 1)
+
+    def test_runs_that_overlap_do_not_share_evidence(self):
+        long, short = self.begin(), self.begin()
+        self.log('harness/last.json')
+        short.end(0)
+        rr.send(self.lines.append, self.spool, self.env)
+        long.end(0)
+        self.assertEqual((short.doc['evidence'], long.doc['evidence']), (None, None))
+        after = self.begin()
+        self.log('harness/last.json')
+        after.end(0)
+        self.assertEqual(after.doc['evidence']['files'], 1)     # one after the other is not an overlap
+
+    def test_a_run_and_the_runs_that_it_starts_are_one_test(self):
+        menu = self.begin()
+        child = self.begin({rr.PARENT: menu.id})
+        grandchild = self.begin({rr.PARENT: child.id})
+        self.log('harness/last.json')
+        for run in (grandchild, child, menu):
+            run.end(0)
+            self.assertEqual(run.doc['evidence']['files'], 1)
+
+    def test_a_started_record_of_a_dead_computer_claims_and_reserves_nothing(self):
+        stale = rr.Run('harness', (), self.tmp / 'other', self.env)
+        rr.send(self.lines.append, self.tmp / 'other', self.env, running=True)
+        said = rr.line_of(self.docs()[0])
+        self.assertIn('does not say that it runs now', said)
+        self.assertNotIn('RUNNING', json.dumps(self.docs()) + said)
+        run = self.begin()
+        run.end(0)
+        self.assertTrue(rr.send(self.lines.append, self.spool, self.env))
+        self.assertEqual({d['run']: d['result'] for d in self.docs()}, {stale.id: 'STARTED', run.id: 'PASS'})
+
+
 class Record(Case):
     def test_a_run_arrives_with_its_steps_and_leaves_the_spool(self):
         run = self.run_()
@@ -95,7 +253,7 @@ class Record(Case):
         self.assertEqual(self.files(), [])
         self.assertTrue(rr.send(self.lines.append, self.tmp / 'spool', self.env, running=True))
         doc, = self.docs()
-        self.assertEqual((doc['result'], doc['ended'], doc['exit'], doc['agent']), ('RUNNING', None, None, 'agent-2-a'))
+        self.assertEqual((doc['result'], doc['ended'], doc['exit'], doc['agent']), ('STARTED', None, None, 'agent-2-a'))
         self.assertTrue(run.path.exists())
         self.assertEqual(self.lines, [])
         run.end(0)
@@ -205,7 +363,7 @@ class Send(Case):
         ended.end(0)
         rr.send(self.lines.append, self.tmp / 'spool', self.env, running=True)
         self.assertEqual({d['run'] for d in json.loads(self.cli('--json').stdout)}, {ended.id, live.id})
-        self.assertEqual([d['run'] for d in json.loads(self.cli('--json', '--running').stdout)], [live.id])
+        self.assertEqual([d['run'] for d in json.loads(self.cli('--json', '--open').stdout)], [live.id])
         suite = live.doc['suite']
         self.assertEqual(len(json.loads(self.cli('--json', '--suite', suite[:9]).stdout)), 2)
         self.assertEqual(json.loads(self.cli('--json', '--suite', '0' * 40).stdout), [])
@@ -253,7 +411,7 @@ class MenuLog(Case):
             (self.tmp / 'local/test-menu').mkdir(parents=True, exist_ok=True)
             (self.tmp / 'local/test-menu/before.log').write_text('== steps\nold: exit 1\n')
             menu = rr.Menu(['bash', '/x/test-menu.sh', '6'], ('one', 'two'), self.lines.append)
-            self.assertEqual(self.docs()[0]['result'], 'RUNNING')
+            self.assertEqual(self.docs()[0]['result'], 'STARTED')
             for i, text in enumerate(logs):
                 (self.tmp / f'local/test-menu/{i}.log').write_text(text)
             self.assertEqual(menu.end(code), code)

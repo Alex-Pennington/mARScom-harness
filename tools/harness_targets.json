@@ -86,6 +86,7 @@
   "tools/t1_inputs.py",
   "tools/test_slot.py",
   "tools/leg_stop.py",
+  "tools/run_record.py",
   "tools/remote_t1_host.sh",
   "scripts/test-menu.sh",
   "sources/external/wave-owl__ale-core/vectors/*.ref.txt",
