@@ -15,14 +15,19 @@ again. --check reads and reports what it would write, and writes nothing (T2 rea
 Exit 0 pass (the front end is as the station sets it, after the writes it needed), 1 fail (a pair still differs after its
 write, so the radio did not take it), 2 refused (a read failed, the radio is in memory mode or keyed, or gale-rx did not
 answer: nothing was written), 3 driver error (a station that cannot be reached). It asks nothing (ROADMAP 4.1 rule 13).
+
+In choice 6 alone, this step is the last one before a step that can transmit. After it passes, it starts the transmit
+services that a station has installed and does not run (station_read.start_keyers, issue #30): 2 when one does not
+start.
 """
 import argparse
 import json
+import os
 import socket
 import subprocess
 import sys
 
-HERE = __import__("os").path.dirname(__import__("os").path.abspath(__file__))
+HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 PAIR = ("gangleri", "har")
@@ -110,6 +115,24 @@ def run(stations=PAIR, report=on_station, out=print, check=False):
     return rc
 
 
+def under_t6(pid=None, proc="/proc"):
+    """True when the menu's choice 6 runs this process: an ancestor is `test-menu.sh 6`. Named steps and the matrix run
+    this step too, and they start nothing."""
+    pid = pid or os.getppid()
+    while pid > 1:
+        try:
+            with open(f"{proc}/{pid}/cmdline", "rb") as fh:
+                args = fh.read().split(b"\0")
+            with open(f"{proc}/{pid}/stat", "rb") as fh:
+                parent = int(fh.read().rpartition(b")")[2].split()[1])
+        except (OSError, ValueError, IndexError):
+            return False
+        if any(a.endswith(b"test-menu.sh") and after == b"6" for a, after in zip(args, args[1:])):
+            return True
+        pid = parent
+    return False
+
+
 def step_line(value):
     """The menu's step line for this step's exit (scripts/test-menu.sh leg_step reads the same words)."""
     return {0: "exit 0", 1: "exit 1", 2: "refused (exit 2)", 3: "driver error (exit 3)"}.get(value, f"exit {value}")
@@ -125,6 +148,9 @@ def main(argv=None):
         return station_side(a.check, a.control_socket)
     try:
         rc = run(check=a.check)
+        if rc == 0 and not a.check and under_t6():
+            import station_read
+            rc = station_read.start_keyers()
     except DriverError as e:
         print(f"driver error: {e}")
         rc = 3
