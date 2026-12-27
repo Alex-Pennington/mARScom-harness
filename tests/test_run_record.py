@@ -195,6 +195,58 @@ class Release(Case):
         self.assertEqual(self.verify(run), 1)
         self.assertIn('FAIL  list of the evidence', self.lines)
 
+    def shared(self, *rows, name='modes/rows.jsonl'):
+        return self.log(name, ''.join(json.dumps({'mode': row}) + '\n' for row in rows))
+
+    def test_rows_that_a_later_run_adds_to_the_shared_table_keep_the_evidence(self):
+        first = self.begin()
+        self.log('T1/runs/new/x.log')
+        self.shared('a', 'b')
+        first.end(0)
+        later = self.begin()
+        self.shared('a', 'b', 'c', 'd', 'e')
+        later.end(0)
+        rr.send(self.lines.append, self.spool, self.env)
+        self.assertEqual(self.verify(first), 0, self.lines)
+        self.assertIn('PASS  2 of 2 evidence files', self.lines)
+        self.assertIn('3 rows added after this run, its own rows not changed: local/test-results/modes/rows.jsonl',
+                      self.lines)
+        self.assertEqual(self.verify(later), 0, self.lines)
+        self.assertFalse([line for line in self.lines if 'added' in line])
+
+    def test_a_row_of_the_run_that_changed_moved_or_is_gone_is_found_also_with_later_rows(self):
+        run = self.begin()
+        self.shared('a', 'b', 'c')
+        run.end(0)
+        rr.send(self.lines.append, self.spool, self.env)
+        for rows in (['x', 'b', 'c', 'd'], ['a', 'x', 'c', 'd'], ['a', 'b', 'x', 'd'], ['b', 'c', 'd'], ['a', 'c', 'd'],
+                     ['a', 'b', 'd'], ['b', 'a', 'c', 'd'], ['x', 'a', 'b', 'c'], ['a', 'x', 'b', 'c'], ['a', 'b'], []):
+            with self.subTest(rows=rows):
+                self.shared(*rows)
+                self.assertEqual(self.verify(run), 1)
+                self.assertIn('FAIL  0 of 1 evidence files', self.lines)
+                self.assertIn('missing or changed: local/test-results/modes/rows.jsonl', self.lines)
+        path = self.shared('a', 'b', 'c')
+        self.assertEqual(self.verify(run), 0, self.lines)
+        with open(path, 'r+b') as f:        # the last row of the run is made longer: not a row that was added
+            f.seek(-1, os.SEEK_END)
+            f.write(b' \n')
+        self.assertEqual(self.verify(run), 1)
+        path.unlink()
+        self.assertEqual(self.verify(run), 1)
+
+    def test_only_the_shared_table_can_have_later_rows(self):
+        run = self.begin()
+        names = ['T1/rows.jsonl', 'modes/other.jsonl', 'T1/x.log']
+        for name in names:
+            self.shared('a', name=name)
+        run.end(0)
+        rr.send(self.lines.append, self.spool, self.env)
+        for name in names:
+            self.shared('a', 'b', name=name)
+        self.assertEqual(self.verify(run), 1)
+        self.assertIn('FAIL  0 of 3 evidence files', self.lines)
+
     def test_verify_finds_a_record_that_is_not_the_sent_one(self):
         run = self.begin()
         self.log('harness/last.json')
