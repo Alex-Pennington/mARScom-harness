@@ -120,8 +120,14 @@ def supervise(command):
     and this process holds no lock."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import run_record
-    menu = run_record.Menu(command, STATIONS, out=lambda line: print(line, file=sys.stderr))
-    return menu.end(supervise_menu(command, menu.env()))
+    menu = run_record.Menu(command, STATIONS, out=run_record.note)
+    previous = {sig: signal.getsignal(sig) for sig in SIGNALS}
+    try:
+        code = supervise_menu(command, menu.env())
+    finally:                    # supervise_menu takes the signals for the menu only
+        for sig, handler in previous.items():
+            signal.signal(sig, signal.SIG_DFL if handler is None else handler)
+    return menu.end(code)
 
 
 def supervise_menu(command, extra):

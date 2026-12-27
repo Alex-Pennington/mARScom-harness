@@ -28,8 +28,9 @@ prepare-suite.sh puts beside the station checkout. "tied" is true only when the 
 the start and at the end of the run, false when it was not, and null with no receipt.
 
 The evidence stays on this computer, because a log can hold calls and frequencies: local/test-results/runs/RUN/ has
-the record, a list of the sha256 of each result file and log that the run wrote, and a copy of the files that the next
-run replaces. The record has the sha256 of that list.
+the record, a list of each result file and log that the run wrote, and a copy of the text files that the next run
+replaces. The list has the sha256 of a text result only. Each other file, so each recording, is listed by size and time
+and is never opened. The record has the sha256 of that list.
 
 A record that cannot be written or sent prints a line. It never changes the result of a run.
 """
@@ -55,8 +56,13 @@ import uuid
 REPO = Path(__file__).resolve().parents[1]
 SPOOL = REPO / 'local/test-results/runs'
 PARENT = 'MARSCOM_RUN'      # the run that started this one. Only a run without a parent sends
-SEND_S = 20                 # the most time that the send of a result can take
-START_S = 5                 # and the send at the start, which the run waits for
+SEND_S = 6                  # the most time that the send of a result can take
+START_S = 3                 # and the send at the start, which the run waits for. Both together: 10 s or less
+# The only files whose content is read for the evidence. A recording must never be hashed (Alex), also one that lies in
+# a result folder by accident, so each other file is known by its name, size and time of change and is never opened.
+TEXT = {'.log', '.txt', '.json', '.jsonl', '.md', '.out', '.err'}
+# The folders in local/ that a run writes: the results, the menu logs and the folders of the T6 steps.
+EVIDENCE = ('test-results', 'test-menu', 'fresh', 'prekey', '*-leg')
 RESULTS = {0: 'PASS', 1: 'FAIL', 2: 'REFUSED', 3: 'UNKNOWN', 4: 'NOT APPLICABLE', 5: 'HARNESS', 130: 'STOPPED',
            129: 'STOPPED', 143: 'STOPPED'}
 STEP_RESULTS = {'PASS', 'FAIL', 'REFUSED', 'UNKNOWN', 'NOT APPLICABLE', 'HARNESS', 'NOT RUN', 'STOPPED'}
@@ -68,10 +74,14 @@ FIELDS = {'version', 'run', 'parent', 'kind', 'started', 'ended', 'seconds', 'ex
 STEP_FIELDS = {'id', 'result', 'exit', 'seconds'}
 RELEASE = ('commit', 'tree', 'base', 'core_commit', 'core_tree', 'core_base')
 SHA1, SHA256 = re.compile(r'[0-9a-f]{40}'), re.compile(r'[0-9a-f]{64}')
-# The forms of a call sign and a frequency. A step name read from a log can only be a fixed label, and this is the
-# second guard on it.
+# The forms of a call sign, a frequency and a network address. A step name read from a log can only be a fixed label,
+# and this is the second guard on it. A value that matches is withheld; it never changes the run.
 UNSAFE = re.compile(r'(?<![a-z0-9])(?:[a-z]{1,4}\d{1,4}[a-z]{1,4}|[a-z]{2,4}\d{2,4}|\d[a-z]{1,4}\d{1,4}[a-z]{0,4}|'
-                    r'\d{4,}[.-]\d+|\d+-?[mk]?hz)(?![a-z0-9])')
+                    r'\d{4,}[.-]\d+|\d{1,3}\.\d{3,}|\d{6,}|\d+(?:\.\d+)?[ _-]*[mkg]?hz|'
+                    r'\d{1,3}(?:[._-]\d{1,3}){3})(?![a-z0-9])|'
+                    r'(?<![a-z0-9:])(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}(?![a-z0-9:])')
+# An agent name is free text of a person, so a mail or host address in it is withheld also.
+HOST = re.compile(r'@|[a-z0-9-]+\.(?:[a-z0-9-]+\.)*[a-z]{2,}')
 
 
 def utc():
@@ -150,6 +160,30 @@ def sha256(path):
         return hashlib.file_digest(f, 'sha256').hexdigest()
 
 
+def stamp(path):
+    """What the evidence keeps of a file that must not be opened."""
+    st = path.stat()
+    return f'stat:{st.st_size}:{st.st_mtime_ns}'
+
+
+@contextlib.contextmanager
+def interruptible():
+    """A Ctrl-C, SIGTERM or SIGHUP ends the record work here, and not the program: the run has its result, and its exit
+    code stays. The handlers of the caller come back."""
+    def stop(sig, frame):
+        raise KeyboardInterrupt(sig)
+
+    previous = {}
+    if threading.current_thread() is threading.main_thread():
+        previous = {sig: signal.signal(sig, stop) for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+    try:
+        with contextlib.suppress(KeyboardInterrupt):
+            yield
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, signal.SIG_DFL if handler is None else handler)
+
+
 def receipt(repo):
     """(receipt, pins) of the paired release beside the station checkout; (None, None) when there is none."""
     at = Path(repo).parent
@@ -183,7 +217,7 @@ class Run:
 
     def __init__(self, kind, names=(), spool=None, env=None, repo=None, logs=None):
         self.repo, self.span = Path(repo or REPO).resolve(), [time.time(), None]
-        self.logs = [Path(p).resolve() for p in logs or (self.repo / 'local/test-results', self.repo / 'local/test-menu')]
+        self.logs = [Path(p).resolve() for p in logs] if logs else None
         env = os.environ if env is None else env
         self.names = [(re.compile(rf'(?<![a-z0-9]){re.escape(n.lower())}(?![a-z0-9])'), chr(ord('a') + i))
                       for i, n in enumerate(names)]
@@ -222,8 +256,10 @@ class Run:
         return text if NAME.fullmatch(text) else 'unnamed'
 
     def agent(self, text):
-        name = self.name(text) if text else None
-        return 'withheld' if name and UNSAFE.search(name) else name
+        if not text:
+            return None
+        name, raw = self.name(text), str(text).lower()
+        return 'withheld' if UNSAFE.search(raw) or HOST.search(raw) or UNSAFE.search(name) else name
 
     def tied(self):
         if self.doc['receipt'] is None:
@@ -259,23 +295,26 @@ class Run:
         return not any(root(run) != mine and overlaps(doc) for run, doc in docs.items())
 
     def keep(self):
-        """Keep the evidence of this run: the list with the sha256 of each file, and a copy of each last.* file."""
+        """Keep the evidence of this run: the list of its files, and a copy of each last.* text file. A text result is
+        listed with its sha256, each other file with its size and time of change, and is never opened."""
         if not self.alone():
             return None
         home = self.path.with_suffix('')
         home.mkdir(parents=True, exist_ok=True)
         lines, size = [], 0
-        for base in self.logs:
+        local = self.repo / 'local'
+        for base in self.logs or [p for pattern in EVIDENCE for p in sorted(local.glob(pattern))]:
             for path in sorted(base.rglob('*')):
                 if (self.path.parent in path.parents or path.is_symlink() or not path.is_file()
                         or path.stat().st_mtime < self.span[0] - .02 or path.suffix == '.lock'):
                     continue
-                if path.name.startswith('last.'):       # the next run replaces it
+                text = path.suffix.lower() in TEXT
+                if text and path.name.startswith('last.'):      # the next run replaces it
                     copy = home / path.relative_to(base.parent)
                     copy.parent.mkdir(parents=True, exist_ok=True)
                     path = Path(shutil.copy2(path, copy))
                 size += path.stat().st_size
-                lines.append(f'{sha256(path)}  {os.path.relpath(path, self.repo)}\n')
+                lines.append(f'{sha256(path) if text else stamp(path)}  {os.path.relpath(path, self.repo)}\n')
         manifest = home / 'evidence.sha256'
         manifest.write_text(''.join(lines))
         return dict(files=len(lines), bytes=size, sha256=sha256(manifest))
@@ -297,7 +336,7 @@ class Run:
 
     def end(self, code, steps=None, known=True):
         """The run ended. steps replaces the list. known=False: the steps cannot be read, which is not "no steps"."""
-        with self.lock:
+        with interruptible(), self.lock:
             code = 128 - code if code < 0 else code
             self.span[1] = time.time()
             self.doc.update(ended=utc(), seconds=round(time.monotonic() - self.began, 1), exit=code,
@@ -318,6 +357,12 @@ class Run:
 
 # Nothing is recorded until a runner is started as a program. A test that imports a runner writes and sends nothing.
 enabled = False
+started = False     # this process started a run or a gate, so it sends at its end
+
+
+def note(line):
+    """A line of the record. Never on stdout: a program reads that."""
+    print(line, file=sys.stderr, flush=True)
 
 
 @contextlib.contextmanager
@@ -331,7 +376,9 @@ def quiet(out):
 
 
 def start(kind, names=(), out=print):
+    global started
     if enabled:
+        started = True
         with quiet(out):
             run = Run(kind, names)
             send(out, running=True)
@@ -353,7 +400,7 @@ def menu_steps(text):
     parts = re.split(r'(?m)^(?:soak )?== steps.*\n', text)
     if len(parts) < 2:
         return None
-    rows = {}
+    rows, seen = [], {}
     for line in parts[-1].splitlines():
         m = OUTCOME.fullmatch(line.rstrip())
         if not m:
@@ -369,11 +416,14 @@ def menu_steps(text):
             code = 2
         if not label or UNSAFE.search(label.lower()):
             label = 'withheld'
+        seen[label] = seen.get(label, 0) + 1     # one row for each line: a later PASS must not replace a FAIL
+        if seen[label] > 1:
+            label = f'{label} {seen[label]}'
         if m['outcome'] in ('not run', 'NOT RUN', 'no hold attempted'):
-            rows[label] = (label, 'NOT RUN', None, None)
+            rows.append((label, 'NOT RUN', None, None))
         else:
-            rows[label] = (label, result_of(code), code if code is None or code <= 255 else 255, None)
-    return list(rows.values())
+            rows.append((label, result_of(code), code if code is None or code <= 255 else 255, None))
+    return rows
 
 
 class Menu:
@@ -401,7 +451,8 @@ class Menu:
             # Two new logs: another menu of this checkout ran, and a guess could give this run its steps.
             steps = menu_steps(new[0].read_text(errors='replace')) if len(new) == 1 else None
             self.run.end(code, steps, known=steps is not None)
-        send(self.out)
+        with interruptible():
+            send(self.out)
         return code
 
 
@@ -454,9 +505,15 @@ def tip(tree, where, deadline):
     return True
 
 
-def push(where, docs, deadline):
+def scratch(spool):
+    """A folder for a git tree under the run spool, so that nothing is made in the temp folder."""
+    Path(spool).mkdir(parents=True, exist_ok=True)
+    return tempfile.TemporaryDirectory(prefix='run-record-', dir=spool)
+
+
+def push(where, docs, deadline, spool):
     """Add the records in one commit on the tip of main. Each has its own name, so two computers never conflict."""
-    with tempfile.TemporaryDirectory(prefix='run-record-') as tree:
+    with scratch(spool) as tree:
         git('init', '-q', tree, deadline=deadline)
         pause = .2
         while True:
@@ -513,7 +570,7 @@ def send(out=print, spool=None, env=None, running=False):
                     return False        # said one time, at the end
                 out(f'run record: {len(ready)} kept in {spool}: no results repository on this computer')
                 return False
-            push(where, list(ready.values()), deadline)
+            push(where, list(ready.values()), deadline, spool.resolve())
             for path, doc in ready.items():
                 if doc['result'] != 'STARTED':
                     path.unlink(missing_ok=True)
@@ -527,10 +584,10 @@ def send(out=print, spool=None, env=None, running=False):
 
 # --- reading -----------------------------------------------------------------------------------------------------
 
-def read(where, out):
+def read(where, out, spool=None):
     """(the records, newest first; False when a file could not be read)."""
     whole, docs = True, []
-    with tempfile.TemporaryDirectory(prefix='run-record-') as tree:
+    with scratch(Path(spool or SPOOL).resolve()) as tree:
         deadline = time.monotonic() + 60
         git('init', '-q', tree, deadline=deadline)
         if tip(tree, where, deadline):
@@ -598,7 +655,7 @@ def verify(run, spool=None, repo=None, out=print):
         doc.pop('span', None)
         validate(doc)
         where = address()
-        sent = next((d for d in read(where, out)[0] if d['run'] == run), None) if where else None
+        sent = next((d for d in read(where, out, home.parent)[0] if d['run'] == run), None) if where else None
         rows.append(('record in the results repository', sent == doc))
         here, pins = receipt(repo)
         same = here is not None and (here, pins) == (doc['receipt'], doc['pins'])
@@ -611,7 +668,8 @@ def verify(run, spool=None, repo=None, out=print):
         for line in (home / 'evidence.sha256').read_text().splitlines() if kept else ():
             digest, _, name = line.partition('  ')
             files += 1
-            if not (repo / name).is_file() or sha256(repo / name) != digest:
+            now = stamp if digest.startswith('stat:') else sha256      # a file that was not opened stays not opened
+            if not (repo / name).is_file() or now(repo / name) != digest:
                 out(f'missing or changed: {name}')
                 bad += 1
         rows.append((f'{files - bad} of {files} evidence files', files > 0 and not bad))

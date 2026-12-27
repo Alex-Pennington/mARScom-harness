@@ -642,7 +642,7 @@ class Runner:
     def report(self, t, result):
         r, secs, note = result
         if self.record:
-            with run_record.quiet(self.out):
+            with run_record.quiet(run_record.note):
                 self.record.step(t, r, secs)
         self.out(f'{r:8} {t}' + (f' ({secs:g} s)' if secs is not None else '') + (f': {note}' if note else ''))
 
@@ -1208,7 +1208,7 @@ def do_run(m, plan, wanted, slot_kind, out=print, runner=None, remote=False, reu
            check_only=False, no_table=False, workers=None):
     """Run the plan with its run record, which also shows a run that was refused, stopped or broken."""
     runner = runner or Runner(m, slot_kind, out)
-    record = None if check_only else run_record.start('harness', station_read.STATIONS, out)
+    record = None if check_only else run_record.start('harness', station_read.STATIONS, run_record.note)
     if record:
         runner.record = record
         runner.env[run_record.PARENT] = record.id
@@ -1216,12 +1216,21 @@ def do_run(m, plan, wanted, slot_kind, out=print, runner=None, remote=False, reu
     try:
         rc = run_plan(m, plan, wanted, slot_kind, out, runner, remote, reuse, notices, check_only, no_table, workers)
         return rc
-    except KeyboardInterrupt as exc:
+    except KeyboardInterrupt as exc:       # each except gives the exit code that main() or Python then gives
         rc = 128 + (exc.args[0] if exc.args else signal.SIGINT)
+        raise
+    except (preflight.Refusal, UsageError):
+        rc = 2
+        raise
+    except SystemExit as exc:
+        rc = exc.code if type(exc.code) is int else int(exc.code is not None)
+        raise
+    except BaseException:
+        rc = 1
         raise
     finally:
         if record:
-            with run_record.quiet(out):
+            with run_record.quiet(run_record.note):
                 record.end(rc)
 
 
@@ -1293,7 +1302,7 @@ def run_plan(m, plan, wanted, slot_kind, out, runner, remote, reuse, notices, ch
     results.update(passed)
     for tid, (result, seconds, _) in results.items():
         if runner.record and result == NOT_RUN:     # a target that never started is not reported
-            with run_record.quiet(out):
+            with run_record.quiet(run_record.note):
                 runner.record.step(tid, result, seconds)
     rc = write_summary(m, full_plan, results, wanted, time.time() - started, commit=head,
                        reused=reused, remote_t1='t1' in distant)
@@ -1480,8 +1489,7 @@ if __name__ == '__main__':
     signal.signal(signal.SIGINT, terminate)
     run_record.enabled = True
     code = main()
-    try:
-        run_record.send()
-    except KeyboardInterrupt:
-        pass    # the record waits for the next run
+    if run_record.started:      # list, select and plan send nothing and print nothing of the record
+        with run_record.interruptible():
+            run_record.send(run_record.note)
     sys.exit(code)

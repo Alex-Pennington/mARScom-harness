@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 """tools/run_record.py: the record of a run, its place in the results repository, and what is never in it."""
+import builtins
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import tempfile
@@ -16,6 +19,8 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import run_record as rr  # noqa: E402
+import harness  # noqa: E402
+import leg_stop  # noqa: E402
 
 LOG = """== step x
 == steps (name: exit code, or - when not run: outcome)
@@ -122,6 +127,46 @@ class Release(Case):
         self.log('harness/last.json', 'of the next run')
         self.assertEqual(self.verify(run), 0, self.lines)
         self.assertEqual((self.spool / run.id / 'test-results/harness/last.json').read_text(), 'mine')
+
+    def test_a_recording_is_listed_and_never_opened(self):
+        run = self.begin()
+        self.log('harness/last.json')
+        names = ['T1/a.wav', 'T1/b.flac', 'T1/c.iq', 'T1/d.unknown', 'T1/no-suffix', 'T1/last.wav']
+        files = [self.log(name, 'dummy') for name in names]
+        for path in files:
+            path.chmod(0)
+        real = io.open
+
+        def guarded(file, *args, **kwargs):
+            if isinstance(file, (str, os.PathLike)) and Path(file) in files:
+                raise AssertionError(f'opened {Path(file).name}')
+            return real(file, *args, **kwargs)
+        with mock.patch.object(io, 'open', guarded), mock.patch.object(builtins, 'open', guarded):
+            run.end(0)
+            self.assertTrue(rr.send(self.lines.append, self.spool, self.env))
+            self.assertEqual(self.verify(run), 0, self.lines)
+        self.assertEqual(run.doc['evidence']['files'], 7)
+        listed = (self.spool / run.id / 'evidence.sha256').read_text().splitlines()
+        self.assertEqual(sum(line.startswith('stat:5:') for line in listed), 6)
+        self.assertFalse((self.spool / run.id / 'test-results/T1/last.wav').exists())
+        files[0].chmod(0o600)
+        files[0].write_text('longer dummy')
+        self.assertEqual(self.verify(run), 1)
+        self.assertIn('missing or changed: local/test-results/T1/a.wav', self.lines)
+
+    def test_the_folders_of_the_t6_steps_are_evidence(self):
+        local = self.station / 'local'
+        old = self.log('../fresh/before.log')
+        os.utime(old, (1, 1))
+        run = self.begin()
+        folders = ['ale-leg', 'rlsu-leg', 'emcon-leg', 'voice-leg', 'fresh', 'prekey', 'test-menu', 'test-results']
+        for folder in folders:
+            self.log(f'../{folder}/new/x.log')
+        self.log('../scan/x.log')       # not a folder of a T6 step
+        run.end(0)
+        listed = [line.split('  ')[1] for line in (self.spool / run.id / 'evidence.sha256').read_text().splitlines()]
+        self.assertEqual(sorted(listed), sorted(f'local/{folder}/new/x.log' for folder in folders))
+        self.assertTrue((local / 'fresh/before.log').exists())
 
     def test_a_checkout_behind_a_link_gives_the_same_evidence(self):
         link = self.tmp / 'link'
@@ -317,6 +362,19 @@ class Send(Case):
             self.assertFalse(self.send(env={'MARSCOM_RESULTS': 'ssh://nowhere.invalid/x.git'}))
         self.assertLess(time.monotonic() - begun, 5)
 
+    def test_an_unreachable_repository_costs_10_seconds_at_most(self):
+        slow = self.tmp / 'ssh'
+        slow.write_text('#!/bin/sh\nsleep 60\n')
+        slow.chmod(0o755)
+        env = {'MARSCOM_RESULTS': 'ssh://nowhere.invalid/x.git'}
+        run = self.run_()
+        with mock.patch.dict(os.environ, GIT_SSH_COMMAND=str(slow)):
+            begun = time.monotonic()
+            self.assertFalse(rr.send(self.lines.append, self.tmp / 'spool', env, running=True))
+            run.end(0)
+            self.assertFalse(rr.send(self.lines.append, self.tmp / 'spool', env))
+        self.assertLessEqual(time.monotonic() - begun, 10)
+
     def test_a_broken_file_does_not_hold_up_the_others(self):
         run = self.run_()
         run.end(0)
@@ -386,6 +444,135 @@ class Send(Case):
         subprocess.run(['rm', '-rf', self.bare])
         result = self.cli('--json')
         self.assertEqual((result.returncode, result.stdout), (3, ''))
+
+
+class Corrections(Case):
+    def test_the_send_makes_its_tree_under_the_spool(self):
+        self.run_().end(0)
+        trees, real = [], rr.git
+
+        def git(*args, **kwargs):
+            if args[0] == 'init':
+                trees.append(Path(args[-1]))
+            return real(*args, **kwargs)
+        with mock.patch.dict(os.environ), mock.patch.object(tempfile, 'tempdir', None), mock.patch.object(rr, 'git', git):
+            os.environ.pop('TMPDIR', None)
+            self.assertTrue(self.send(), self.lines)
+            rr.read(str(self.bare), self.lines.append, self.tmp / 'spool')
+        self.assertEqual([tree.parent for tree in trees], [(self.tmp / 'spool').resolve()] * 2)
+
+    def test_list_and_select_print_no_record_line(self):
+        waiting = rr.Run('harness', (), rr.SPOOL, {})
+        waiting.end(0)
+        self.addCleanup(subprocess.run, ['rm', '-rf', waiting.path, waiting.path.with_suffix('')])
+        for args in (['list'], ['select', '--paths', 'tools/run_record.py']):
+            done = subprocess.run([sys.executable, '-I', str(ROOT / 'tools/harness.py'), *args], capture_output=True,
+                                  text=True, env={**os.environ, 'MARSCOM_RESULTS': 'off'})
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertNotIn('run record', done.stdout + done.stderr)
+        self.assertTrue(waiting.path.exists())
+
+    def harness_run(self, plan, results=None):
+        """harness.do_run with a plan that does nothing: (what it returned or raised, its record, its stdout)."""
+        out = []
+        env = {'MARSCOM_RESULTS': results or str(self.tmp / 'none.git')}
+        with mock.patch.multiple(rr, SPOOL=self.tmp / 'spool', enabled=True, started=False), \
+                mock.patch.object(harness, 'run_plan', plan), mock.patch.dict(os.environ, env):
+            os.environ.pop(rr.PARENT, None)
+            try:
+                got = harness.do_run(harness.load(), [], [], 'worker', out.append)
+            except BaseException as exc:
+                got = exc
+            self.assertTrue(rr.started)
+        docs = [json.loads(p.read_text()) for p in (self.tmp / 'spool').glob('*.json')]
+        for path in (self.tmp / 'spool').glob('*.json'):
+            path.unlink()
+        return got, docs[-1], out
+
+    def test_a_record_line_of_a_run_is_not_on_stdout(self):
+        with mock.patch('sys.stderr', new_callable=io.StringIO) as err:
+            got, _, out = self.harness_run(lambda *a: 0)
+        self.assertEqual((got, out), (0, []))
+        self.assertIn('run record:', err.getvalue())
+
+    def test_a_record_says_what_the_exit_code_says(self):
+        def raises(exc):
+            def plan(*a):
+                raise exc
+            return plan
+        for exc, code, result in ((harness.preflight.Refusal('harness', 'x', 'y'), 2, 'REFUSED'),
+                                  (harness.UsageError('x'), 2, 'REFUSED'), (RuntimeError('x'), 1, 'FAIL'),
+                                  (SystemExit(3), 3, 'UNKNOWN'), (KeyboardInterrupt(15), 143, 'STOPPED')):
+            with self.subTest(exc=exc), mock.patch('sys.stderr', new_callable=io.StringIO):
+                got, doc, _ = self.harness_run(raises(exc))
+                self.assertIs(got, exc)
+                self.assertEqual((doc['exit'], doc['result']), (code, result))
+
+    def test_two_withheld_steps_stay_two_rows(self):
+        rows = rr.menu_steps('== steps\nCall QQ9QQQ now: exit 1\nCall QQ8QQQ now: exit 0\nale: exit 1\nale: exit 0\n')
+        self.assertEqual([r[:2] for r in rows], [('withheld', 'FAIL'), ('withheld 2', 'PASS'), ('ale', 'FAIL'),
+                                                 ('ale 2', 'PASS')])
+        run = self.run_()
+        run.end(1, rows)
+        self.assertEqual([(s['id'], s['result']) for s in run.doc['steps']][:2],
+                         [('withheld', 'FAIL'), ('withheld-2', 'PASS')])
+
+    def test_frequencies_and_addresses_are_withheld_and_the_run_goes_on(self):
+        values = ['99.999', '9999000', '9999 khz', '99999kHz', '9999-MHz', '192.0.2.1', '2001:db8::1',
+                  'agent@host.example.org', 'host.example.org', 'QQ9QQQ', 'on 198.51.100.7 now']
+        for value in values:
+            with self.subTest(value=value):
+                run = self.run_(env={'MARSCOM_AGENT': value})
+                self.assertEqual(run.doc['agent'], 'withheld')
+                run.end(0)
+                self.assertEqual(run.doc['result'], 'PASS')
+        for value in ('99.999', '9999000', '9999 khz', '192.0.2.1', '2001:db8::1'):
+            with self.subTest(label=value):
+                self.assertEqual(rr.menu_steps(f'== steps\nSend on {value} now: exit 0\n')[0][0], 'withheld')
+        for value in ('agent-2', 'T3 round trip', 'T0 and T1', 'Stage 5 EMCON revokes every grant', 'fresh-gangleri'):
+            with self.subTest(kept=value):
+                self.assertNotEqual(self.run_(env={'MARSCOM_AGENT': value}).doc['agent'], 'withheld')
+
+
+class CtrlC(Case):
+    def handlers(self):
+        return [signal.getsignal(s) for s in leg_stop.SIGNALS]
+
+    def press(self, *a, **k):
+        os.kill(os.getpid(), signal.SIGINT)
+        time.sleep(5)
+        self.fail('the signal did not arrive')
+
+    def test_the_menu_supervisor_puts_the_signal_handlers_back(self):
+        before = self.handlers()
+
+        def menu(command, extra):
+            for sig in leg_stop.SIGNALS:
+                signal.signal(sig, lambda *a: None)
+            return 7
+        with mock.patch.object(leg_stop, 'supervise_menu', menu), mock.patch.object(rr, 'enabled', False):
+            self.assertEqual(leg_stop.supervise(['bash', 'test-menu.sh', '6']), 7)
+        self.assertEqual(self.handlers(), before)
+
+    def test_a_ctrl_c_in_the_record_of_a_menu_keeps_the_exit_code(self):
+        before = self.handlers()
+        for name in ('keep', 'push'):
+            target = rr.Run if name == 'keep' else rr
+            with self.subTest(during=name), mock.patch.multiple(rr, REPO=self.tmp, SPOOL=self.tmp / name, enabled=True), \
+                    mock.patch.dict(os.environ, self.env):
+                os.environ.pop(rr.PARENT, None)
+                menu = rr.Menu(['bash', 'test-menu.sh', '6'], out=self.lines.append)
+                with mock.patch.object(target, name, self.press):
+                    self.assertEqual(menu.end(4), 4)
+                self.assertEqual(menu.run.doc['exit'], 4)
+        self.assertEqual(self.handlers(), before)
+
+    def test_a_ctrl_c_in_the_record_of_a_harness_run_keeps_the_exit_code(self):
+        with mock.patch.multiple(rr, SPOOL=self.tmp / 'spool', enabled=True), mock.patch.object(rr.Run, 'keep', self.press), \
+                mock.patch.object(harness, 'run_plan', lambda *a: 0), mock.patch.object(rr, 'send', lambda *a, **k: True), \
+                mock.patch.dict(os.environ, self.env):
+            os.environ.pop(rr.PARENT, None)
+            self.assertEqual(harness.do_run(harness.load(), [], [], 'worker', self.lines.append), 0)
 
 
 class MenuLog(Case):

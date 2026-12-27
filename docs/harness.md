@@ -330,16 +330,20 @@ record stays on its own computer.
 - **What a record holds:** the kind of run, the times, the exit code, the suite commit, and the id, exit code and
   seconds of each step. The stations are `a` and `b`.
 - **What it never holds:** free text, thus no call, frequency, address or failure reason. Those stay in the log.
-- **When it is sent:** at the start, as `STARTED` (at most 5 seconds), and again after the run ended and the stations
-  are safe (at most 20 seconds). The second send replaces the first.
+- **When it is sent:** at the start, as `STARTED` (at most 3 seconds), and again after the run ended and the stations
+  are safe (at most 6 seconds). Both together take 10 seconds at most. The second send replaces the first. Only a run
+  or a gate sends, and its lines go to stderr.
 - **`STARTED` says only that a run began.** The computer can have stopped since. It does not say that a test runs now, and
   it reserves nothing. Only the station lock decides who can use a station, and no program reads the records to decide.
 - **Which release was tested:** the record has the commits and trees of the paired release and the nine component pins,
   from the receipt that `prepare-suite.sh` puts beside the station checkout. `tied` is true only when the checkout was
   exactly that release at the start and at the end.
 - **The original evidence stays on the test computer,** in `local/test-results`, because a log can hold calls and
-  frequencies. `local/test-results/runs/RUN/evidence.sha256` lists each file that the run wrote. The files that the next
-  run replaces (`last.*`) are copied there. The record has the sha256 of the list. When two separate runs of one
+  frequencies. `local/test-results/runs/RUN/evidence.sha256` lists each file that the run wrote in
+  `local/test-results`, `local/test-menu`, `local/fresh`, `local/prekey` and the step folders `local/*-leg`. A text
+  result (`.log`, `.txt`, `.json`, `.jsonl`, `.md`, `.out`, `.err`) is listed with its sha256. Each other file is listed
+  with its size and time of change, and is never opened, so that a recording is never hashed. The text files that the
+  next run replaces (`last.*`) are copied there. The record has the sha256 of the list. When two separate runs of one
   checkout overlap, the evidence is `null`, because it cannot be known which run wrote a file.
 - **No answer from the repository:** the record waits in `local/test-results/runs/`, and the next run sends it. A send
   that fails prints a line. It does not change the exit code of the run.
@@ -348,7 +352,8 @@ record stays on its own computer.
 
 `show` gives its faults on stderr and exits 0, 2 with no repository, or 3 when a record cannot be read.
 
-The steps of a menu run are read from the last `== steps` list of its log. A run with no such list, for example
+The steps of a menu run are read from the last `== steps` list of its log, one row for each line. A name with the
+form of a call, a frequency or an address is shown as `withheld`, and a second equal name gets a number. A run with no such list, for example
 `mode-matrix`, shows `steps not known`. A remote host does not send. Its results come back to the run that started it.
 
 ## Last run by mode
