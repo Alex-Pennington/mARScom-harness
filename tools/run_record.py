@@ -61,6 +61,9 @@ START_S = 3                 # and the send at the start, which the run waits for
 # The only files whose content is read for the evidence. A recording must never be hashed (Alex), also one that lies in
 # a result folder by accident, so each other file is known by its name, size and time of change and is never opened.
 TEXT = {'.log', '.txt', '.json', '.jsonl', '.md', '.out', '.err'}
+# The one table that all runs of a checkout add rows to (tools/mode_table.py of the assembled suite). It is the only
+# file in which verify accepts rows that came after the run.
+SHARED_ROWS = 'local/test-results/modes/rows.jsonl'
 # The folders in local/ that a run writes: the results, the menu logs and the folders of the T6 steps.
 EVIDENCE = ('test-results', 'test-menu', 'fresh', 'prekey', '*-leg')
 RESULTS = {0: 'PASS', 1: 'FAIL', 2: 'REFUSED', 3: 'UNKNOWN', 4: 'NOT APPLICABLE', 5: 'HARNESS', 130: 'STOPPED',
@@ -164,6 +167,19 @@ def stamp(path):
     """What the evidence keeps of a file that must not be opened."""
     st = path.stat()
     return f'stat:{st.st_size}:{st.st_mtime_ns}'
+
+
+def rows_added(path, digest):
+    """The number of rows added after a run listed the file with this sha256: the rows before them, complete and in their
+    order, still give it. None when no such beginning does, thus when a row of that run was changed or removed."""
+    with open(path, 'rb') as f:
+        rows = f.read().splitlines(keepends=True)
+    seen = hashlib.sha256()
+    for count, row in enumerate(rows, 1):
+        seen.update(row)
+        if row.endswith(b'\n') and seen.hexdigest() == digest:
+            return len(rows) - count
+    return None
 
 
 @contextlib.contextmanager
@@ -670,6 +686,10 @@ def verify(run, spool=None, repo=None, out=print):
             files += 1
             now = stamp if digest.startswith('stat:') else sha256      # a file that was not opened stays not opened
             if not (repo / name).is_file() or now(repo / name) != digest:
+                added = rows_added(repo / name, digest) if name == SHARED_ROWS and (repo / name).is_file() else None
+                if added:
+                    out(f'{added} rows added after this run, its own rows not changed: {name}')
+                    continue
                 out(f'missing or changed: {name}')
                 bad += 1
         rows.append((f'{files - bad} of {files} evidence files', files > 0 and not bad))
