@@ -265,6 +265,14 @@ def grants_line(text):
     return None
 
 
+def shown_name(reply, service):
+    """The name the screens give a service id, from the core's services_list: its row's display_name where that
+    is another word than the id, else the id (gale-web src/core/services.ts shownName)."""
+    name = next((x.get("display_name") for x in reply.get("services") or []
+                 if isinstance(x, dict) and x.get("service") == service), None)
+    return name if name and name.lower() != service.lower() else service
+
+
 def wants_line(line, service, modes=MODES):
     """True when the kiosk's standing grants line names each mode in its service (keying.grant), in one profile's
     words."""
@@ -400,7 +408,10 @@ def bbs_grant_walk(io, drv, service):
             done.append(f"Acknowledge auto QSL (y){busy_words(busy)}")
         else:
             done.append("auto-QSL already granted")
-        text = aw._wait_screen(drv, lambda t: wants_line(grants_line(t), service), 15,
+        wait_core(lambda: all(keying(io).get(m) == service for m in MODES),
+                  f"the core to hold both grants under {service}")
+        named = shown_name(io.api({"cmd": "services_list"}), service)
+        text = aw._wait_screen(drv, lambda t: wants_line(grants_line(t), named), 15,
                                "the standing grants line to name machine mode and auto-QSL")
         done.append(f"standing grants: {grants_line(text)}")
         return done
