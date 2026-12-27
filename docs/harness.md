@@ -308,6 +308,9 @@ Each run of `harness.py run` or `gate`, and each menu run of choices 6, 9 and 10
 
 ```sh
 python3 -I tools/run_record.py show        # the newest 20 runs, and each step that did not pass
+python3 -I tools/run_record.py show --json             # the same records, for a program
+python3 -I tools/run_record.py show --running          # the runs that gave no result yet
+python3 -I tools/run_record.py show --suite COMMIT     # the runs of one suite commit
 python3 -I tools/run_record.py where       # the results repository that this computer uses
 python3 -I tools/run_record.py send        # send the records that wait here
 ```
@@ -322,16 +325,22 @@ git init --bare -b main /opt/repos/mARScom-results.git
 |---|---|
 | Saga | Found without a setting: `mARScom-results.git` in `MARSCOM_BARE_REPOS` (default `/opt/repos`) |
 | Another test computer | Set `MARSCOM_RESULTS` to the git address of that repository |
+| Several agents | Set `MARSCOM_AGENT` to a different name for each, for example `agent-2` |
 | No sending | Set `MARSCOM_RESULTS=off` |
 
 - **What a record holds:** the kind of run, the times, the exit code, the suite commit, and the id, exit code and
   seconds of each step. The stations are `a` and `b`.
 - **What it never holds:** free text, thus no call, frequency, address or failure reason. Those stay in the log.
-- **When it is sent:** after the run ended and the stations are safe. A send takes at most 20 seconds.
+- **When it is sent:** at the start, as `RUNNING` (at most 5 seconds), and again after the run ended and the stations
+  are safe (at most 20 seconds). The second send replaces the first.
+- **`RUNNING` is not a lock.** Two agents can read it at the same time and both start. Only the station lock decides
+  who can use a station. A computer that stopped can leave a run at `RUNNING` until its next run.
 - **No answer from the repository:** the record waits in `local/test-results/runs/`, and the next run sends it. A send
   that fails prints a line. It does not change the exit code of the run.
 - **A run that died:** the next run from the same checkout sends it as `UNKNOWN`, exit 3, with the steps that it ended.
 - **A run inside a run:** its record names its `parent`. The outer run sends both.
+
+`show` gives its faults on stderr and exits 0, 2 with no repository, or 3 when a record cannot be read.
 
 The steps of a menu run are read from the last `== steps` list of its log. A run with no such list, for example
 `mode-matrix`, shows `steps not known`. A remote host does not send. Its results come back to the run that started it.

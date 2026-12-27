@@ -89,11 +89,22 @@ class Record(Case):
         self.assertEqual((doc['result'], doc['exit'], doc['ended']), ('UNKNOWN', 3, None))
         self.assertEqual(doc['steps'][0]['id'], 'unit:ale')
 
-    def test_a_run_that_goes_on_is_not_sent(self):
-        run = self.run_()
-        self.assertTrue(self.send())
+    def test_a_run_is_seen_from_its_start_and_its_result_replaces_that(self):
+        run = self.run_(env={'MARSCOM_AGENT': 'Agent 2 one'})
+        self.assertTrue(self.send())        # the end of another run does not send this one
         self.assertEqual(self.files(), [])
+        self.assertTrue(rr.send(self.lines.append, self.tmp / 'spool', self.env, running=True))
+        doc, = self.docs()
+        self.assertEqual((doc['result'], doc['ended'], doc['exit'], doc['agent']), ('RUNNING', None, None, 'agent-2-a'))
         self.assertTrue(run.path.exists())
+        self.assertEqual(self.lines, [])
+        run.end(0)
+        self.assertTrue(self.send())
+        self.assertEqual([d['result'] for d in self.docs()], ['PASS'])
+
+    def test_an_agent_name_with_the_form_of_a_call_is_withheld(self):
+        self.assertEqual(self.run_(env={'MARSCOM_AGENT': 'QQ9QQQ'}).doc['agent'], 'withheld')
+        self.assertIsNone(self.run_().doc['agent'])
 
     def test_an_unknown_field_or_a_free_text_is_refused(self):
         doc = self.run_().doc
@@ -175,14 +186,48 @@ class Send(Case):
 
     def test_show_gives_the_newest_run_and_what_did_not_pass(self):
         with mock.patch.dict(os.environ, self.env):
-            self.assertEqual(rr.show(5, self.lines.append), 0)
-            self.assertIn('no run', self.lines[-1])
+            self.assertEqual(rr.show(5, out=self.lines.append), 0)
+            self.assertIn('no such run', self.lines[-1])
             run = self.run_()
             run.step('st:t3', 'FAIL', 1)
             run.end(1)
             self.send()
-            self.assertEqual(rr.show(5, self.lines.append), 0)
+            self.assertEqual(rr.show(5, out=self.lines.append), 0)
         self.assertRegex(self.lines[-1], 'FAIL .*0/1 steps passed: st:t3 FAIL')
+
+    def cli(self, *args):
+        return subprocess.run([sys.executable, '-I', str(ROOT / 'tools/run_record.py'), 'show', *args],
+                              env={**os.environ, **self.env}, capture_output=True, text=True)
+
+    def test_show_json_is_for_a_program(self):
+        self.assertEqual(json.loads(self.cli('--json').stdout), [])
+        ended, live = self.run_(), self.run_()
+        ended.end(0)
+        rr.send(self.lines.append, self.tmp / 'spool', self.env, running=True)
+        self.assertEqual({d['run'] for d in json.loads(self.cli('--json').stdout)}, {ended.id, live.id})
+        self.assertEqual([d['run'] for d in json.loads(self.cli('--json', '--running').stdout)], [live.id])
+        suite = live.doc['suite']
+        self.assertEqual(len(json.loads(self.cli('--json', '--suite', suite[:9]).stdout)), 2)
+        self.assertEqual(json.loads(self.cli('--json', '--suite', '0' * 40).stdout), [])
+        self.assertEqual(len(json.loads(self.cli('1', '--json').stdout)), 1)
+
+    def test_show_json_stays_json_with_a_fault(self):
+        run = self.run_()
+        run.end(0)
+        self.send()
+        tree = self.tmp / 'tree'
+        subprocess.run(['git', 'clone', '-q', '-b', 'main', self.bare, tree], check=True)
+        (tree / 'runs/2026/12').mkdir(parents=True, exist_ok=True)
+        (tree / 'runs/2026/12/bad.json').write_text('{')
+        for args in (['add', '-A'], ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', 'commit',
+                                     '-qm', 'x'], ['push', '-q', 'origin', 'main']):
+            subprocess.run(['git', '-C', tree, *args], check=True)
+        result = self.cli('--json')
+        self.assertEqual((result.returncode, len(json.loads(result.stdout))), (3, 1))
+        self.assertIn('bad.json', result.stderr)
+        subprocess.run(['rm', '-rf', self.bare])
+        result = self.cli('--json')
+        self.assertEqual((result.returncode, result.stdout), (3, ''))
 
 
 class MenuLog(Case):
@@ -208,6 +253,7 @@ class MenuLog(Case):
             (self.tmp / 'local/test-menu').mkdir(parents=True, exist_ok=True)
             (self.tmp / 'local/test-menu/before.log').write_text('== steps\nold: exit 1\n')
             menu = rr.Menu(['bash', '/x/test-menu.sh', '6'], ('one', 'two'), self.lines.append)
+            self.assertEqual(self.docs()[0]['result'], 'RUNNING')
             for i, text in enumerate(logs):
                 (self.tmp / f'local/test-menu/{i}.log').write_text(text)
             self.assertEqual(menu.end(code), code)

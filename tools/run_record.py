@@ -3,6 +3,9 @@
 """One small result file for each run, sent to one git repository (docs/harness.md, "Run records").
 
     run_record.py show [N]     the newest N runs in the results repository (default 20)
+        --json                 the full records, for a program
+        --running              only the runs that started and gave no result yet
+        --suite COMMIT         only the runs of this suite commit
     run_record.py send         send the records that wait on this computer
     run_record.py where        the results repository that this computer uses
 
@@ -12,14 +15,21 @@ and times. It has no free text, so no call, frequency, address or failure reason
 Results repository: MARSCOM_RESULTS (a path or a git address, or "off"), else mARScom-results.git in the folder of the
 bare repositories (MARSCOM_BARE_REPOS, default /opt/repos) when it is there. With neither, records stay on this computer.
 
+MARSCOM_AGENT names who runs the test (for example "agent-2"). It is optional.
+
+A run is sent when it starts, as RUNNING, and again with its result. RUNNING is news, not a lock: only the station lock
+decides who can use a station.
+
 A record that cannot be written or sent prints a line. It never changes the result of a run.
 """
+import argparse
 import contextlib
 import datetime as dt
 import fcntl
 import json
 import os
 from pathlib import Path
+import random
 import re
 import signal
 import subprocess
@@ -32,7 +42,8 @@ import uuid
 REPO = Path(__file__).resolve().parents[1]
 SPOOL = REPO / 'local/test-results/runs'
 PARENT = 'MARSCOM_RUN'      # the run that started this one. Only a run without a parent sends
-SEND_S = 20                 # the most time that one send can take
+SEND_S = 20                 # the most time that the send of a result can take
+START_S = 5                 # and the send at the start, which the run waits for
 RESULTS = {0: 'PASS', 1: 'FAIL', 2: 'REFUSED', 3: 'UNKNOWN', 4: 'NOT APPLICABLE', 5: 'HARNESS', 130: 'STOPPED',
            129: 'STOPPED', 143: 'STOPPED'}
 STEP_RESULTS = {'PASS', 'FAIL', 'REFUSED', 'UNKNOWN', 'NOT APPLICABLE', 'HARNESS', 'NOT RUN', 'STOPPED'}
@@ -40,7 +51,7 @@ RUN_ID = re.compile(r'[0-9a-f]{32}')
 COMMIT = re.compile(r'[0-9a-f]{7,64}')      # a person can give the pinned commit in its short form
 NAME = re.compile(r'[a-z0-9][a-z0-9:_.-]{0,79}')
 FIELDS = {'version', 'run', 'parent', 'kind', 'started', 'ended', 'seconds', 'exit', 'result', 'suite', 'clean',
-          'pinned', 'steps'}
+          'pinned', 'agent', 'steps'}
 STEP_FIELDS = {'id', 'result', 'exit', 'seconds'}
 # The forms of a call sign and a frequency. A step name read from a log can only be a fixed label, and this is the
 # second guard on it.
@@ -94,7 +105,9 @@ def validate(doc):
 
     ok = (isinstance(doc, dict) and set(doc) == FIELDS and doc['version'] == 1
           and RUN_ID.fullmatch(doc['run']) and (doc['parent'] is None or RUN_ID.fullmatch(doc['parent']))
-          and NAME.fullmatch(doc['kind']) and doc['result'] in STEP_RESULTS and code(doc['exit'])
+          and NAME.fullmatch(doc['kind']) and doc['result'] in STEP_RESULTS | {'RUNNING'} and code(doc['exit'])
+          and (doc['result'] == 'RUNNING') == (doc['ended'] is None and doc['exit'] is None)
+          and (doc['agent'] is None or NAME.fullmatch(doc['agent']))
           and number(doc['seconds']) and doc['clean'] in (True, False, None)
           and all(doc[k] is None or COMMIT.fullmatch(doc[k]) for k in ('suite', 'pinned'))
           and all(doc[k] is None or dt.datetime.strptime(doc[k], '%Y-%m-%dT%H:%M:%SZ') for k in ('started', 'ended'))
@@ -124,8 +137,9 @@ class Run:
             clean = not git('status', '--porcelain', '--untracked-files=no', cwd=REPO, deadline=deadline)
         pinned = (env.get('GALE_DEPLOY_COMMIT') or '').lower()
         self.doc = dict(version=1, run=uuid.uuid4().hex, parent=parent if parent and RUN_ID.fullmatch(parent) else None,
-                        kind=self.name(kind), started=utc(), ended=None, seconds=None, exit=None, result='UNKNOWN',
-                        suite=head, clean=clean, pinned=pinned if COMMIT.fullmatch(pinned) else None, steps=[])
+                        kind=self.name(kind), started=utc(), ended=None, seconds=None, exit=None, result='RUNNING',
+                        suite=head, clean=clean, pinned=pinned if COMMIT.fullmatch(pinned) else None,
+                        agent=self.agent(env.get('MARSCOM_AGENT')), steps=[])
         self.path = Path(spool or SPOOL) / (self.doc['run'] + '.json')
         self.process = [os.getpid(), started_at(os.getpid())]
         self.write()
@@ -141,6 +155,10 @@ class Run:
             text = rx.sub(letter, text)
         text = re.sub(r'[^a-z0-9:_.-]+', '-', text).strip('-:_.')[:80]
         return text if NAME.fullmatch(text) else 'unnamed'
+
+    def agent(self, text):
+        name = self.name(text) if text else None
+        return 'withheld' if name and UNSAFE.search(name) else name
 
     def write(self):
         validate(self.doc)
@@ -187,7 +205,9 @@ def quiet(out):
 def start(kind, names=(), out=print):
     if enabled:
         with quiet(out):
-            return Run(kind, names)
+            run = Run(kind, names)
+            send(out, running=True)
+            return run
     return None
 
 
@@ -267,17 +287,19 @@ def address(env=None):
     return str(bare) if bare.is_dir() else None
 
 
-def waiting(spool):
-    """{file: record} of the runs that ended. A run whose process is gone ended without a result: UNKNOWN, exit 3."""
+def waiting(spool, running=False):
+    """{file: record} of the runs that ended, and with running also of the others. A run whose process is gone ended
+    without a result: UNKNOWN, exit 3."""
     ready = {}
     for path in sorted(Path(spool).glob('*.json')):
         try:
             doc = json.loads(path.read_text())
             pid, born = doc.pop('process')
             if doc['ended'] is None:
-                if born is not None and started_at(pid) == born:
+                if born is None or started_at(pid) != born:
+                    doc.update(exit=3, result='UNKNOWN')
+                elif not running:
                     continue
-                doc.update(exit=3, result='UNKNOWN')
             validate(doc)
             if path.stem != doc['run']:
                 raise ValueError('wrong name')
@@ -330,12 +352,13 @@ def push(where, docs, deadline):
                 if not re.search(r'fetch first|non-fast-forward|cannot lock ref|incorrect old value|failed to update ref',
                                  exc.stderr or '') or time.monotonic() + pause >= deadline:
                     raise
-            time.sleep(pause * (1 + os.getpid() % 7 / 7))
+            time.sleep(pause * random.uniform(.5, 1.5))     # so that computers do not try again together
             pause = min(pause * 1.5, 2)
 
 
-def send(out=print, spool=None, env=None):
-    """Send what waits, and drop each record only after it arrived. True when nothing is left to send."""
+def send(out=print, spool=None, env=None, running=False):
+    """Send what waits, and drop each record only after it arrived. True when nothing is left to send. running: the
+    send at the start of a run, in a short time and with no word when all is well."""
     env = os.environ if env is None else env
     spool = Path(spool or SPOOL)
     if env.get(PARENT) or not spool.is_dir():
@@ -343,7 +366,7 @@ def send(out=print, spool=None, env=None):
     sent = False
     with quiet(out):
         with open(spool / 'send.lock', 'a') as lock:
-            deadline = time.monotonic() + SEND_S
+            deadline = time.monotonic() + (START_S if running else SEND_S)
             while True:
                 try:
                     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -352,18 +375,22 @@ def send(out=print, spool=None, env=None):
                     if time.monotonic() >= deadline:
                         raise TimeoutError('another send of this checkout is still busy') from None
                     time.sleep(.1)
-            ready = waiting(spool)
+            ready = waiting(spool, running)
             if not ready:
                 return True
             where = address(env)
             if not where:
+                if running:
+                    return False        # said one time, at the end
                 out(f'run record: {len(ready)} kept in {spool}: no results repository on this computer')
                 return False
             push(where, list(ready.values()), deadline)
-            for path in ready:
-                path.unlink(missing_ok=True)
+            for path, doc in ready.items():
+                if doc['result'] != 'RUNNING':
+                    path.unlink(missing_ok=True)
             sent = True
-            out(f'run record: {len(ready)} sent')
+            if not running:
+                out(f'run record: {len(ready)} sent')
     if not sent:
         out(f'run record: not sent, kept in {spool} for the next run')
     return sent
@@ -371,45 +398,80 @@ def send(out=print, spool=None, env=None):
 
 # --- reading -----------------------------------------------------------------------------------------------------
 
-def show(count, out=print):
-    where = address()
-    if not where:
-        out('run record: no results repository on this computer: set MARSCOM_RESULTS')
-        return 2
+def read(where, out):
+    """(the records, newest first; False when a file could not be read)."""
+    whole, docs = True, []
     with tempfile.TemporaryDirectory(prefix='run-record-') as tree:
         deadline = time.monotonic() + 60
-        try:
-            git('init', '-q', tree, deadline=deadline)
-            docs = []
-            if tip(tree, where, deadline):
-                git('checkout', '-q', '--detach', 'FETCH_HEAD', cwd=tree, deadline=deadline)
-                for path in sorted(Path(tree).glob('runs/*/*/*.json'), key=lambda p: p.name, reverse=True)[:count]:
+        git('init', '-q', tree, deadline=deadline)
+        if tip(tree, where, deadline):
+            git('checkout', '-q', '--detach', 'FETCH_HEAD', cwd=tree, deadline=deadline)
+            for path in sorted(Path(tree).glob('runs/*/*/*.json'), key=lambda p: p.name, reverse=True):
+                try:
                     docs.append(validate(json.loads(path.read_text())))
-        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
-            out(f'run record: cannot read the results: {(getattr(exc, "stderr", None) or str(exc)).strip()}')
-            return 3
-    for doc in docs:
-        steps = doc['steps']
-        bad = [f'{s["id"]} {s["result"]}' for s in steps or [] if s['result'] != 'PASS']
-        took = f'{doc["seconds"]:.0f} s' if doc['seconds'] is not None else 'no end'
+                except (OSError, ValueError, KeyError, TypeError):
+                    out(f'run record: cannot read {path.name}')
+                    whole = False
+    return docs, whole
+
+
+def line_of(doc):
+    steps = doc['steps']
+    bad = [f'{s["id"]} {s["result"]}' for s in steps or [] if s['result'] != 'PASS']
+    took = f'{doc["seconds"]:.0f} s, ' if doc['seconds'] is not None else ''
+    if doc['result'] == 'RUNNING':
+        said = 'no result yet'
+    else:
         said = 'steps not known' if steps is None else f'{len(steps) - len(bad)}/{len(steps)} steps passed'
-        out(f'{doc["started"]}  {doc["result"]:14} {doc["kind"]:18} {(doc["suite"] or "?")[:12]}  {took}, {said}'
-            + (f': {", ".join(bad)}' if bad else ''))
-    if not docs:
-        out('no run is recorded yet')
-    return 0
+    return (f'{doc["started"]}  {doc["result"]:14} {doc["kind"]:18} {(doc["suite"] or "?")[:12]}  '
+            f'{doc["agent"] or "-"}  {took}{said}' + (f': {", ".join(bad)}' if bad else ''))
+
+
+def show(count=20, as_json=False, running=False, suite=None, out=print):
+    """Faults go to stderr, so that the output of --json is always JSON."""
+    def fault(line):
+        print(line, file=sys.stderr)
+
+    where = address()
+    if not where:
+        fault('run record: no results repository on this computer: set MARSCOM_RESULTS')
+        return 2
+    try:
+        docs, whole = read(where, fault)
+    except (OSError, subprocess.SubprocessError) as exc:
+        fault(f'run record: cannot read the results: {(getattr(exc, "stderr", None) or str(exc)).strip()}')
+        return 3
+    docs = [d for d in docs if (not running or d['result'] == 'RUNNING')
+            and (not suite or (d['suite'] or '').startswith(suite.lower()))][:count]
+    if as_json:
+        out(json.dumps(docs, indent=1))
+    else:
+        for doc in docs:
+            out(line_of(doc))
+        if not docs:
+            out('no such run is recorded')
+    return 0 if whole else 3
 
 
 def main(argv):
-    if argv == ['send']:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest='cmd', required=True)
+    s = sub.add_parser('show')
+    s.add_argument('count', nargs='?', type=int, default=20)
+    s.add_argument('--json', action='store_true')
+    s.add_argument('--running', action='store_true')
+    s.add_argument('--suite', metavar='COMMIT')
+    sub.add_parser('send')
+    sub.add_parser('where')
+    a = p.parse_args(argv)
+    if a.cmd == 'send':
         return 0 if send() else 3
-    if argv == ['where']:
+    if a.cmd == 'where':
         print(address() or 'none: records stay on this computer')
         return 0
-    if argv[:1] == ['show'] and len(argv) <= 2 and all(a.isdigit() and int(a) for a in argv[1:]):
-        return show(int(argv[1]) if argv[1:] else 20)
-    print(__doc__.strip(), file=sys.stderr)
-    return 2
+    if a.count < 1:
+        p.error('the count is 1 or more')
+    return show(a.count, a.json, a.running, a.suite)
 
 
 if __name__ == '__main__':
