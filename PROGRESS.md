@@ -1,5 +1,22 @@
 # Progress
 
+## 2026-12-28: run ledger
+
+Branch `feat/run-ledger-1228`.
+
+### What changed
+
+- `proofs/ledger/record.py` checks a receipt against the controller's files and records test-file hashes, build,
+  processor, memory limit and per-mode digests. `compare.py` compares two runs. `view.py` writes `proofs/RUNS.md`.
+- `ring84-hour99.json`: an `arms` block, the v2 and v3 receipts enriched, and the stopped first job added as
+  `ring84-hour99-v1` with its own summary file. `cores.json` lists the core commits of interest.
+
+### Verified
+
+- `python3 -I proofs/ledger/test_ledger.py` on Gangleri (Python 3.12.3): 16 tests, OK. `view.py --check`: exit 0.
+- `record.py` accepted all three runs from the controller's files; a second pass gave identical files.
+- The first job's `summarize.py` output has the SHA-256 its end report states.
+
 ## 2026-12-28
 
 Session `scoped-worker-p0-1-worker-worker-1228-0611`, branch `work/P0-1-worker`. Handed to `tyr-harness-1228-1212`.
