@@ -116,6 +116,20 @@ Limits of every run:
   - [ledger](ledger/ring84-hour99.json)
   - No P0 receipt is linked to this run.
 
+## Prepared, not run
+
+### core1228-hour99: prepared, not run
+
+- Baseline: 8441166b4dd64f29d19ceba52734959649945981
+  - features on: none (default build)
+  - NOT exercised: nothing listed
+- Candidate: 7277795f3b98a300d80f2be224141048cc38aed0
+  - features on: 75 bps excision repair (PR #93; by inference from an x86 model, only 4 of 120 segments at 75 bps reach the repaired path, and they were already exact without it; identical shows no harm there, not that the repair acted) (default build)
+  - NOT exercised:
+    - Viterbi survivor ring (PR #90): macro M110A_RESEARCH_SURVIVOR_RING not set
+    - Appendix C buffered probe recovery (PR #91): RxConfig::busy_recovery is off by default
+- [ledger](ledger/core1228-hour99.json)
+
 ## Core commits
 
 ### 8441166b: modem main before PR #93
@@ -147,3 +161,4 @@ Limits of every run:
 
 - Commit: 7277795f3b98a300d80f2be224141048cc38aed0
 - Has no run.
+- Prepared, not run: core1228-hour99.
