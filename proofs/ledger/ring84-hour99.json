@@ -1,0 +1,189 @@
+{
+ "schema": "proof-ledger/1",
+ "job": "ring84-hour99",
+ "question": "On identical synthetic input, does the candidate (PR #90, Viterbi survivor ring enabled) deliver exactly what the baseline delivers, in each of the 99 modes, over 3,600 s of data per mode?",
+ "pins": {
+  "pr": 90,
+  "issue": 84,
+  "modem_base": "8441166b4dd64f29d19ceba52734959649945981",
+  "modem_cand": "10108a145847b6289dad0a79e87206e9a10f9016",
+  "radioberry": "76dccac0736710b564671bb205f0e9b74951b72f",
+  "cluster_at_design": "09a315c58a52d20dbcee422a20b5838cb56fa5c1",
+  "verified_live": "2026-12-28: refs/heads/main = modem_base, refs/pull/90/head = modem_cand"
+ },
+ "candidate": {
+  "files": [
+   "third_party/m110-modem/src/modem/viterbi.h"
+  ],
+  "macro": "M110A_RESEARCH_SURVIVOR_RING",
+  "cxxflags": "-DM110A_RESEARCH_SURVIVOR_RING, both CMake projects, clean build directories"
+ },
+ "mode_manifest": {
+  "repository": "https://github.com/Alex-Pennington/greybeard-pi-cluster",
+  "commit": "19fd35c8f00a3be7ee7ef8d773c66b6ce8e73d20",
+  "path": "workloads/mars-suite/recording-decode/modes.py",
+  "why": "greybeard-radioberry bench-99.yml pins this commit and makes its hours from this list"
+ },
+ "protocol": {
+  "sources": [
+   "greybeard-radioberry docs/HOURS_99.md (the hour, the 2047 pattern and bit order, the bench-cable figures, hours_decode.py's exact rule); the pattern is checked against bench_set.py at the radioberry pin by P0",
+   "mARScom-modem conformance/README.md (stream receive path, positional error count)",
+   "greybeard-pi-cluster workloads/README.md (submission, limits)"
+  ],
+  "duration": "segmented: 60 transmissions of 60 s of data per mode, 3,600 s of data in all; NOT one continuous reception",
+  "why_segmented": "A continuous serial hour needs 1.4 to 7.3 GB in the live receiver (HOURS_99.md); a board admits a task at most 675 MiB and one hour of run time.",
+  "channel": "the modem's conformance simulator m110d_chan (baseline build, the runner's run_m110d_chan and flags) with the HOURS_99.md bench-cable figures: one path, --foff 20, --ppm 50, --snr 40 --noise-bw 3000, seeded per segment",
+  "regression_criterion": "candidate delivered bytes, mode, message count, EOM and error state equal the baseline's for the same input file",
+  "exactness_criterion": "hours_decode.py: right mode, one message, EOM, no wrong, missing or extra bit",
+  "not_claimed": "conformance to a MIL-STD table row (the table's channel and BER line are not this test), RF, real time, interoperability, speed",
+  "deviation_from_hours_99": "The bench cable's player filter (greybeard-radioberry rb_play.py and the modules it imports, about 100 KiB) is not applied: with it the review text was 345 KiB of the cluster's 320 KiB. Same impairment figures, different implementation."
+ },
+ "prior_evidence": [
+  {
+   "what": "PR #90 body: 198/198 64-byte payloads across 99 profiles, offline loopback, x86",
+   "why_not": "short loopback, no hour"
+  },
+  {
+   "what": "tests/sindri/84 decision-byte identity (257,285 bytes) and 30 whole/stream pairs",
+   "why_not": "kernel and short-message study"
+  },
+  {
+   "what": "greybeard-pi-cluster sindri-viterbi-ring-arm64 (cluster PR #89)",
+   "why_not": "a different study: kernel timing and 34 short cases, not 3,600 s per mode"
+  }
+ ],
+ "receipts": [
+  {
+   "kind": "P1",
+   "status": "incomplete",
+   "status_note": "2 of 99 modes incomplete: 4 segments have no accepted result. Not a complete one-hour receipt, so P0 does not reuse it.",
+   "workload": "marscom-modem/p1-ring84-hour99-arm64-v2",
+   "request": "1798463773434984090-0d7b7549ac85",
+   "cluster_state": "completed",
+   "cluster_pr": "https://github.com/Alex-Pennington/greybeard-pi-cluster/pull/93",
+   "job_commit": "d752183de2d4644d2396f4a853afd3ea4c27e835",
+   "bundle_sha256": "da67097ba80835961f99d2e3ba0088c2334e1273fe47fd60109051d351bf47d9",
+   "modem_base": "8441166b4dd64f29d19ceba52734959649945981",
+   "modem_cand": "10108a145847b6289dad0a79e87206e9a10f9016",
+   "started_utc": "2026-12-28T13:17:24Z",
+   "ended_utc": "2026-12-28T15:51:02Z",
+   "segments_planned": 5940,
+   "segments_accepted": 5936,
+   "summary": {
+    "file": "proofs/ledger/ring84-hour99-v2-summary.json",
+    "sha256": "4e6e2899a14d4edbcaddad91c30e696be47e63ed10d2defc246dd097dc309573",
+    "schema": "p1-ring84-summary/1"
+   },
+   "verdicts": {
+    "differs": 0,
+    "failed": 0,
+    "identical": 97,
+    "incomplete": 2
+   },
+   "verdict_modes": {
+    "differs": [],
+    "failed": [],
+    "incomplete": [
+     "75L",
+     "75S"
+    ]
+   },
+   "missing_segments": {
+    "75L": [
+     11,
+     27,
+     30
+    ],
+    "75S": [
+     43
+    ]
+   },
+   "differing_segments": {},
+   "failed_arm_segments": {},
+   "missing_cause": {
+    "state": "task-side finding; arm and peak NOT DETERMINABLE",
+    "controller_message": [
+     "ValueError",
+     "Wrong boot, assignment or exit"
+    ],
+    "controller_raise": "greybeard-pi-cluster provision/general_job.py:681-684",
+    "worker_reason": "Resident memory (provision/general_worker.py:521): task process tree over peak_ram_mib 320, killed at 27.9 to 32.9 s; 3 attempts of each task, each on a different board",
+    "accepted_peak_kib_max": 259096,
+    "other_failed_attempts": "5, reason Health (provision/general_worker.py:464), one board, all retried and accepted",
+    "settled_by": "a rerun with a higher peak_ram_mib or the peak logged; not run"
+   },
+   "end_report": "https://github.com/Alex-Pennington/greybeard-pi-cluster/pull/93#issuecomment-8156262540",
+   "p0_receipt": {
+    "file": "proofs/p0/receipts/p0-ring84-hour99-20261228T130019Z.json",
+    "sha256": "fe2426744b5db0393852de905c6d42257bf71396024b25a773543e0ed8f6beda"
+   }
+  },
+  {
+   "kind": "P1",
+   "status": "complete",
+   "status_note": "All 99 modes have a verdict and none is incomplete: 99 identical, 0 differs, 0 failed, 0 incomplete; 5940 of 5940 segments accepted.",
+   "workload": "marscom-modem/p1-ring84-hour99-arm64-v3",
+   "request": "1798477692502301797-c925a4172938",
+   "cluster_state": "completed",
+   "cluster_pr": "https://github.com/Alex-Pennington/greybeard-pi-cluster/pull/94",
+   "job_commit": "17c02cf234bd18f71e2145a0efa07040570bb511",
+   "bundle_sha256": "da67097ba80835961f99d2e3ba0088c2334e1273fe47fd60109051d351bf47d9",
+   "modem_base": "8441166b4dd64f29d19ceba52734959649945981",
+   "modem_cand": "10108a145847b6289dad0a79e87206e9a10f9016",
+   "started_utc": "2026-12-28T17:08:40Z",
+   "ended_utc": "2026-12-28T19:31:04Z",
+   "segments_planned": 5940,
+   "segments_accepted": 5940,
+   "summary": {
+    "file": "proofs/ledger/ring84-hour99-v3-summary.json",
+    "sha256": "c8909626f35514e7c8873d320a9f8e41554de788191dc61984714f66822b8f9a",
+    "schema": "p1-ring84-summary/1"
+   },
+   "verdicts": {
+    "differs": 0,
+    "failed": 0,
+    "identical": 99,
+    "incomplete": 0
+   },
+   "verdict_modes": {
+    "differs": [],
+    "failed": [],
+    "incomplete": []
+   },
+   "missing_segments": {},
+   "differing_segments": {},
+   "failed_arm_segments": {},
+   "peak_ram": {
+    "limit_mib": 448,
+    "max_kib": 343112,
+    "max_task": "seg/75S/43",
+    "four_segments_kib": {
+     "75L/11": 333288,
+     "75L/27": 333392,
+     "75L/30": 333400,
+     "75S/43": 343112
+    },
+    "max_other_kib": 259096,
+    "tasks_over_320_mib": 4
+   },
+   "failed_attempts": {
+    "count": 7,
+    "reason": "Health (provision/general_worker.py:464): power fault of one board; all 7 retried on other boards and accepted",
+    "tasks": [
+     "300L/48",
+     "C12800US/07",
+     "D2M/00",
+     "D9L/08",
+     "D12S/27",
+     "D13L/38",
+     "D1U/57"
+    ]
+   },
+   "end_report": "https://github.com/Alex-Pennington/greybeard-pi-cluster/pull/94#issuecomment-8162045488",
+   "p0_receipt": {
+    "file": "proofs/p0/receipts/p0-ring84-hour99-20261228T171412Z.json",
+    "sha256": "0f1525889b771147df1f4bebc080aa092e0d2b18c5cbb5aff13a2a5454f310e3"
+   }
+  }
+ ]
+}
