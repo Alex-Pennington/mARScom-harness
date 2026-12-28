@@ -16,6 +16,36 @@
   "cluster_at_design": "4e03a2d1691d8f8fa1066a89d6f55f66bf19303d",
   "verified_live": "2026-12-28: refs/heads/main = main_at_pin, refs/heads/candidate/1228 = modem_cand"
  },
+ "arms": {
+  "base": {
+   "commit": "8441166b4dd64f29d19ceba52734959649945981",
+   "cxxflags": "",
+   "features_on": [],
+   "not_exercised": []
+  },
+  "cand": {
+   "commit": "7277795f3b98a300d80f2be224141048cc38aed0",
+   "cxxflags": "",
+   "features_on": [
+    {
+     "name": "75 bps excision repair",
+     "pr": 93
+    }
+   ],
+   "not_exercised": [
+    {
+     "name": "Viterbi survivor ring",
+     "pr": 90,
+     "why": "macro M110A_RESEARCH_SURVIVOR_RING not set"
+    },
+    {
+     "name": "Appendix C buffered probe recovery",
+     "pr": 91,
+     "why": "RxConfig::busy_recovery is off by default"
+    }
+   ]
+  }
+ },
  "candidate": {
   "files": [
    "third_party/m110-modem/docs/m110a-75bps.md",
@@ -49,7 +79,7 @@
   "duration": "segmented: 60 transmissions of 60 s of data per mode, 3,600 s of data in all; NOT one continuous reception",
   "why_segmented": "A continuous serial hour needs 1.4 to 7.3 GB in the live receiver (HOURS_99.md); a board admits a task at most 675 MiB and one hour of run time.",
   "channel": "the modem's conformance simulator m110d_chan (baseline build, the runner's run_m110d_chan and flags) with the HOURS_99.md bench-cable figures: one path, --foff 20, --ppm 50, --snr 40 --noise-bw 3000, seeded per segment",
-  "regression_criterion": "candidate delivered bytes, mode, message count, EOM and error state equal the baseline's for the same input file; where they differ, a segment the baseline delivers exactly and the candidate does not is a loss and fails the candidate, and a gain is reported; a missing segment is not a pass",
+  "regression_criterion": "candidate delivered bytes, mode, message count, EOM and error state equal the baseline's for the same input file",
   "exactness_criterion": "hours_decode.py: right mode, one message, EOM, no wrong, missing or extra bit",
   "not_claimed": "conformance to a MIL-STD table row (the table's channel and BER line are not this test), RF, real time, interoperability, speed",
   "deviation_from_hours_99": "The bench cable's player filter (greybeard-radioberry rb_play.py and the modules it imports, about 100 KiB) is not applied: with it the review text was 345 KiB of the cluster's 320 KiB. Same impairment figures, different implementation."
