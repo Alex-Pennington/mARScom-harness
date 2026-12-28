@@ -4,8 +4,10 @@
 
 It makes the segment's payload again from the pattern, decompresses what each receiver delivered, counts the bit errors
 itself and checks them, the exact flags, the identity of the two arms, the payload hash and the receiver binaries against
-pins.json of the bundle. A receiver that delivered wrong data is a valid measurement and is accepted; a result that
-misstates it is refused. The smoke task must be exact in both arms and identical.
+pins.json of the bundle. A receiver that delivered wrong data, or that failed, is a valid measurement and is accepted: a failure in one arm is
+a difference between the arms, a failure in both is the verdict "failed" (hour99.segment_verdict, recomputed here and in
+summarize.py, never taken from the task's flag). A result that misstates what it holds is refused, with its reason. The
+smoke task must be exact in both arms and identical.
 """
 import argparse
 import json
@@ -20,7 +22,13 @@ import hour99 as H  # noqa: E402
 
 SMOKE = ("2400S", 0)
 RESULT_MAX = 1 << 20       # bytes: a result.json is a few kilobytes
-SLACK = 4096               # bytes a receiver may deliver beyond what was sent before the result is refused
+# Hard cap on what one arm may deliver, as a guard against a zip bomb and nothing else. A receiver that keeps decoding
+# after the end of message delivers at most about one segment of data again, so 4 x the segment sent is well above any
+# plausible output; the 64 KiB is for the short segments (the 75 bps payload is a few hundred bytes), where 4 x would
+# be too tight. The largest cap is below 0.5 MB. A stream above the segment but under the cap is a measurement: its
+# extra bits are counted as errors by H.errors. Only a stream over the cap, or a truncated or corrupt one, is refused.
+CAP_FACTOR = 4
+CAP_PAD = 64 * 1024
 RECEIVER = dict(serial="m110_lan", appc="appc_rx", appd="m110d_rx")
 
 
@@ -72,7 +80,7 @@ def check(a):
         want_bin = pins["binaries"][arm][RECEIVER[H.receiver(mode)]]
         if rec["binary"] != want_bin:
             return f"{arm}: receiver binary is not the pinned one"
-        got = unzip_bounded(att / f"got-{arm}.z", len(sent) + SLACK)
+        got = unzip_bounded(att / f"got-{arm}.z", CAP_FACTOR * len(sent) + CAP_PAD)
         if H.sha256(got) != rec["got_sha256"] or len(got) != rec["got_bytes"]:
             return f"{arm}: delivered bytes differ from the record"
         for k, v in H.errors(sent, got).items():
@@ -80,12 +88,12 @@ def check(a):
                 return f"{arm}: {k} is {rec[k]}, the bytes give {v}"
         if rec["exact"] != H.exact(mode, rec):
             return f"{arm}: exact flag does not follow from the record"
+        if rec["failed"] is not None and not (isinstance(rec["failed"], str) and len(rec["failed"]) <= H.FAILED_MAX):
+            return f"{arm}: failed is not a message of at most {H.FAILED_MAX} characters"
         if not isinstance(rec["cpu_s"], (int, float)) or rec["cpu_s"] < 0:
             return f"{arm}: cpu_s"
     b, c = r["arms"]["base"], r["arms"]["cand"]
-    if b["failed"] is not None or c["failed"] is not None:
-        return "a receiver failed in one arm: no measurement, the task is run again"
-    same = all(b[k] == c[k] for k in ("got_sha256", "found", "messages", "eom", "failed"))
+    same = H.same_arms(b, c)
     if r["identical"] != same:
         return "identical flag does not follow from the arms"
     if (mode, segment) == SMOKE and not (b["exact"] and c["exact"] and same):

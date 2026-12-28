@@ -49,18 +49,29 @@ review through `submission.json` (`also_read`: mARScom-modem at the baseline and
 
 ## What the verifier checks
 
-`verify.py` reads `result.json` and each `got-*.z` with a bound: a result of more than 1 MiB, or a delivered stream of more
-than the segment's length plus 4 KiB, is rejected, and so is a stream that is not one whole zlib stream. A result with
-`failed` set in either arm holds no measurement and is rejected too (the task runs again); `summarize.py` leaves such a
-result out and lists it under `refused`. `verify.py` makes the segment's payload again from the pattern. It decompresses each arm's delivered bytes and checks
-their SHA-256 and length against the record. It counts wrong, missing and extra bits itself, positionally from the first
-delivered bit as the modem runner does, and requires the record to match. The exact flag must follow from the record. The
-receiver binaries must be the pinned ones, the arm order must follow the seed, and the `identical` flag must follow from
-the two arms. A wrong decode is accepted as a measurement. The smoke task `seg/2400S/00` must be exact in both arms and
-identical. Exit 3 means the stream path could not set itself up; it is a failed attempt and is retried.
+`verify.py` reads `result.json` and each `got-*.z` with a bound: a result of more than 1 MiB is rejected. A delivered
+stream is rejected when it gives more than 4 x the segment's length plus 64 KiB (a guard against a zip bomb, not a test of
+the receiver), and when it is truncated or not one whole zlib stream. A stream longer than the segment but under that cap is
+a measurement: its extra bits are errors. Every rejection prints its reason. `verify.py` makes the segment's payload again
+from the pattern. It decompresses each arm's delivered bytes and checks their SHA-256 and length against the record. It
+counts wrong, missing and extra bits itself, positionally from the first delivered bit as the modem runner does, and requires
+the record to match. The exact flag must follow from the record, and `failed` must be null or a message of at most 400
+characters. The receiver binaries must be the pinned ones, the arm order must follow the seed, and the `identical` flag must
+follow from the two arms. A wrong decode and a receiver that failed are accepted as measurements. The smoke task
+`seg/2400S/00` must be exact in both arms and identical. Exit 3 means the stream path could not set itself up; it is a failed
+attempt and is retried.
+
+Verdict of a segment, recomputed by `verify.py` and `summarize.py` from the two arms and never from the task's `identical`
+flag: `identical` (neither arm failed, the arms agree); `differs` (the arms disagree, which includes a failure in exactly one
+arm: a crash only in the candidate is a regression finding); `failed` (both arms failed, so there is no comparison, even
+when the two messages agree and the flag says identical). Verdict of a mode: `failed` when any segment of it is `failed`,
+else `differs` when any segment differs, else `incomplete` when a segment is missing, else `identical`. `summarize.py`
+counts the failed segments of each arm with the arm's `failed` messages (last 400 characters) and lists the segments that
+differ and those that failed. Its `refused` list holds only results that cannot be read as a segment of this job, each with
+its `reason`.
 
 Qualify cases come from the real smoke attempt, the one attempt the measurement keeps. Each rejected case changes one
-thing. One is a consistently restated wrong decode, rejected only because the smoke task must be exact.
+thing; the accepted cases on `seg/2400S/01` show a failure in one arm, in both arms, and a stream over the segment but under the cap. One is a consistently restated wrong decode, rejected only because the smoke task must be exact.
 
 ## Reproduce one task from the unpacked bundle
 
@@ -80,7 +91,7 @@ python3 -I verify.py --mode 2400S --segment 0 --seed 841000 --attempt-dir out --
 ## End report requested
 
 Run `python3 -I summarize.py ACCEPTED_DIR` over the job's accepted results and post the JSON (or attach it) with its
-SHA-256. Its verdict per mode is `identical`, `differs` or `incomplete`. A segment with no accepted result is missing,
+SHA-256. Its verdict per mode is `identical`, `differs`, `failed` or `incomplete`. A segment with no accepted result is missing,
 not failed. Please list separately every task that failed all three attempts, with its last exit status and the last
 lines of its log, and every segment where the arms differ. Report CPU per arm and receiver family as figures only. Tasks
 share boards, so no speed claim follows from them.

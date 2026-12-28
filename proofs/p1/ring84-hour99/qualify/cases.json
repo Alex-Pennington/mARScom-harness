@@ -64,5 +64,41 @@
   "task": "seg/2400S/00",
   "exit": 0,
   "expect": "reject"
+ },
+ {
+  "name": "stream-over-cap",
+  "task": "seg/2400S/00",
+  "exit": 0,
+  "expect": "reject"
+ },
+ {
+  "name": "stream-over-cap-measurement",
+  "task": "seg/2400S/01",
+  "exit": 0,
+  "expect": "reject"
+ },
+ {
+  "name": "failed-cand-only",
+  "task": "seg/2400S/01",
+  "exit": 0,
+  "expect": "accept"
+ },
+ {
+  "name": "failed-base-only",
+  "task": "seg/2400S/01",
+  "exit": 0,
+  "expect": "accept"
+ },
+ {
+  "name": "failed-both",
+  "task": "seg/2400S/01",
+  "exit": 0,
+  "expect": "accept"
+ },
+ {
+  "name": "overlong-under-cap",
+  "task": "seg/2400S/01",
+  "exit": 0,
+  "expect": "accept"
  }
 ]

@@ -46,9 +46,37 @@ State on 2026-12-28.
   fixes, binaries equal build 3).
 * `proofs/p0/receipts/p0-ring84-hour99-20261228T121040Z.json` is the previous worker's receipt, from the older verify.py.
 
-## Next, in order
+## State on 2026-12-28 (work/P1-failed-verdict, based on 104bd21)
 
-Wait for the cluster's `JOB: ENDED` comment on PR #92, then steps 5 and 6 below.
+* Review of 104bd21 found a labelling defect: verify.py rejected every result with `failed` set, and every stream over
+  segment_bytes+4096, so a candidate-only crash read "incomplete" instead of "differs". Fixed here, per Tyr's ruling:
+  a failed arm is a measurement. `hour99.segment_verdict` is the one verdict (identical / differs / failed), recomputed in
+  verify.py and summarize.py, never from the task's `identical` flag. One arm failed: differs. Both failed: `failed`. A mode
+  with any `failed` segment ends `failed`. The summary counts failed segments per arm with their messages (400 characters
+  as task.py caps them). The stream cap is 4 x segment_bytes + 64 KiB; `refused` entries carry a `reason`.
+* Qualify cases: 17 (the 11 earlier, `stream-over-cap`, `stream-over-cap-measurement`, `failed-cand-only`,
+  `failed-base-only`, `failed-both`, `overlong-under-cap`), rebuilt by make_cases.py from the real arm64 smoke attempt.
+  The four `failed-*`/`overlong` cases are the smoke attempt moved to seg/2400S/01 (synthetic records).
+* P0 receipt against the bundle pins and a fresh clone: `proofs/p0/receipts/p0-ring84-hour99-20261228T125704Z.json`.
+  The earlier two receipts belong to earlier workers and are kept.
+* Offline tests (`python3 -I proofs/p0/test_preflight.py`) are NOT run by this worker (Saga bans suites). Tyr runs them
+  on Gangleri.
+* Review limits: Alex ruled 2026-12-28: "What I said was those rules don't apply to the work that that I instantiate."
+  So the cluster's limit of 4 reviews per 24 h does not apply to this job, because Alex started this work. It is not a
+  general exemption.
+* Cancel and resubmit are BLOCKED on Tyr: the only documented cancel is the operator command
+  `./fleet stop --job 1798462248805693016-e04942f64318` (MANAGEMENT.md:407), and a queued job's name is closed, so a
+  resubmit needs a new job name. Fresh clone of the cluster: `proofs/.work/greybeard-pi-cluster` (ignored).
+
+## Steps left for JOB: ENDED
+
+1. Tyr: tests pass on Gangleri; the stop is run on the controller; the new job name is agreed.
+2. In the clone, copy the job folder under the new name, then `python3 -B provision/submit.py marscom-modem/NEWNAME`
+   and follow it to QUEUED (builds, reviews, merge).
+3. At `JOB: ENDED`, comment `Question for Tyr:` asking for `summarize.py` output and its SHA-256, as the job README says.
+4. Write the receipt into `proofs/ledger/ring84-hour99.json` `receipts[]`: kind P1, status, the cluster PR, job commit,
+   bundle SHA-256, summary SHA-256, per-mode verdicts (identical, differs, failed, incomplete), missing, differing and
+   failed segments. Then open the harness PR.
 
 ## Older steps (kept for the record)
 

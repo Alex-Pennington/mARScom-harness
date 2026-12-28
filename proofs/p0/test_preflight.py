@@ -119,21 +119,100 @@ class Verifier(unittest.TestCase):
         self.write()
         self.assertEqual(self.verify(), (0, "accept\n"))
 
-    def test_failed_in_both_arms_is_rejected(self):
-        """Zero bytes, identical true, both receivers failed: no measurement."""
+    def set_arms(self, base_failed=None, cand_failed=None, cand_got=None):
+        """Rewrite the attempt: the arms hold no data; a failed arm has the task's failed record. cand_got replaces the
+        candidate's delivered bytes (record and stream both)."""
+        sent = H.payload(self.MODE, self.SEG)
+        r = json.loads((self.att / "result.json").read_text())
+        for arm, failed in (("base", base_failed), ("cand", cand_failed)):
+            got = cand_got if (arm == "cand" and cand_got is not None) else b""
+            rec = self.arm(arm, got, failed)
+            r["arms"][arm] = rec
+            (self.att / f"got-{arm}.z").write_bytes(zlib.compress(got, 9))
+        r["identical"] = H.same_arms(r["arms"]["base"], r["arms"]["cand"])
+        (self.att / "result.json").write_text(json.dumps(r))
+        return r
+
+    def summary(self):
+        r = subprocess.run([sys.executable, "-I", str(JOB / "summarize.py"), str(self.att)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        s = json.loads(r.stdout)
+        return s, next(m for m in s["modes"] if m["mode"] == self.MODE)
+
+    def test_failed_in_both_arms_is_accepted_and_the_verdict_is_failed(self):
+        """Both receivers failed with the same message, so the task's flag says identical: the verdict is still failed."""
+        self.write(failed="RunError: boom")
+        self.assertEqual(self.verify(), (0, "accept\n"))
+        s, mode = self.summary()
+        self.assertEqual(s["segments_accepted"], 1)
+        self.assertEqual((mode["verdict"], mode["failed_segments"], mode["differ_segments"]), ("failed", [self.SEG], []))
+        self.assertEqual(s["verdicts"]["failed"], 1)
+        self.assertEqual(s["verdicts"]["identical"], 0)
+        self.assertEqual(mode["arms"]["cand"]["failed"], 1)
+        self.assertEqual(mode["arms"]["base"]["failed_messages"], [dict(segment=self.SEG, message="RunError: boom")])
+
+    def test_both_failed_is_failed_whatever_the_flag_says(self):
+        self.write(failed="RunError: boom")
+        r = json.loads((self.att / "result.json").read_text())
+        self.assertTrue(r["identical"])
+        self.assertEqual(H.segment_verdict(r), "failed")
+
+    def test_failed_in_candidate_only_differs(self):
+        self.set_arms(cand_failed="RunError: candidate crashed")
+        self.assertEqual(self.verify(), (0, "accept\n"))
+        s, mode = self.summary()
+        self.assertEqual((mode["verdict"], mode["differ_segments"], mode["failed_segments"]), ("differs", [self.SEG], []))
+        self.assertEqual((mode["arms"]["base"]["failed"], mode["arms"]["cand"]["failed"]), (0, 1))
+        self.assertEqual(mode["arms"]["cand"]["failed_messages"][0]["message"], "RunError: candidate crashed")
+
+    def test_failed_in_baseline_only_differs(self):
+        self.set_arms(base_failed="RunError: baseline crashed")
+        self.assertEqual(self.verify(), (0, "accept\n"))
+        s, mode = self.summary()
+        self.assertEqual((mode["verdict"], mode["differ_segments"]), ("differs", [self.SEG]))
+        self.assertEqual((mode["arms"]["base"]["failed"], mode["arms"]["cand"]["failed"]), (1, 0))
+
+    def test_failed_message_is_capped_in_the_summary(self):
+        self.write(failed="x" * 400)
+        r = json.loads((self.att / "result.json").read_text())
+        r["arms"]["cand"]["failed"] = "y" * 900
+        (self.att / "result.json").write_text(json.dumps(r))
+        _, mode = self.summary()
+        self.assertEqual(len(mode["arms"]["cand"]["failed_messages"][0]["message"]), 400)
+
+    def test_failed_message_longer_than_the_task_keeps_is_rejected(self):
+        self.write(failed="x" * 401)
+        code, out = self.verify()
+        self.assertEqual(code, 1)
+        self.assertIn("failed is not a message", out)
+
+    def test_overlong_stream_under_the_cap_is_accepted_with_its_extra_bits(self):
+        sent = H.payload(self.MODE, self.SEG)
+        got = sent + bytes(50_000)
+        self.assertLess(len(got), 4 * len(sent) + 64 * 1024)
+        self.set_arms(cand_got=got)
+        self.assertEqual(self.verify(), (0, "accept\n"))
+        _, mode = self.summary()
+        self.assertEqual(mode["arms"]["cand"]["extra_bits"], 8 * 50_000)
+        self.assertEqual(mode["verdict"], "differs")
+
+    def test_stream_over_the_cap_is_rejected_with_its_reason(self):
+        sent = H.payload(self.MODE, self.SEG)
+        self.write(stream=zlib.compress(bytes(4 * len(sent) + 64 * 1024 + 1), 9))
+        code, out = self.verify()
+        self.assertEqual(code, 1)
+        self.assertIn("gives more than", out)
+        self.assertIn("reject:", out)
+
+    def test_failed_smoke_task_is_rejected(self):
+        """The smoke task demands an exact decode in both arms; a failure there is not a measurement."""
+        sent = H.payload("2400S", 0)
+        self.MODE, self.SEG = "2400S", 0
         self.write(failed="RunError: boom")
         code, out = self.verify()
         self.assertEqual(code, 1)
-        self.assertIn("failed", out)
-
-    def test_failed_in_one_arm_is_rejected(self):
-        self.write()
-        r = json.loads((self.att / "result.json").read_text())
-        r["arms"]["cand"]["failed"] = "x"
-        r["arms"]["cand"]["exact"] = H.exact(self.MODE, r["arms"]["cand"])
-        r["identical"] = False
-        (self.att / "result.json").write_text(json.dumps(r))
-        self.assertEqual(self.verify()[0], 1)
+        self.assertIn("smoke", out)
+        del sent
 
     def test_oversized_stream_is_rejected_by_the_bound(self):
         self.write(stream=zlib.compress(bytes(8_000_000), 9))
@@ -152,14 +231,13 @@ class Verifier(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("longer than", out)
 
-    def test_summary_leaves_a_failed_result_out(self):
-        self.write(failed="RunError: boom")
-        r = subprocess.run([sys.executable, "-I", str(JOB / "summarize.py"), str(self.att)], capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        s = json.loads(r.stdout)
-        self.assertEqual((s["segments_accepted"], len(s["refused"])), (0, 1))
-        mode = next(m for m in s["modes"] if m["mode"] == self.MODE)
-        self.assertEqual((mode["verdict"], mode["accepted"], mode["differ_segments"]), ("incomplete", 0, []))
+    def test_summary_refuses_an_unreadable_result_with_a_reason(self):
+        self.write()
+        (self.att / "result.json").write_text('{"schema": "other"}')
+        s, _ = self.summary()
+        self.assertEqual(s["segments_accepted"], 0)
+        self.assertEqual(len(s["refused"]), 1)
+        self.assertTrue(s["refused"][0]["reason"])
 
 
 class Children(unittest.TestCase):

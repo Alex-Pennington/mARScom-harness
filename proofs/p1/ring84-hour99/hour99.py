@@ -112,3 +112,25 @@ def exact(mode, arm):
 
 def sha256(data):
     return hashlib.sha256(data).hexdigest()
+
+
+FAILED_MAX = 400        # characters of an arm's `failed` message: task.py keeps the last 400 of the error text
+SAME_KEYS = ("got_sha256", "found", "messages", "eom", "failed")
+
+
+def same_arms(b, c):
+    """The task's own rule for its `identical` flag: the arms agree on every key, a failure message included."""
+    return all(b[k] == c[k] for k in SAME_KEYS)
+
+
+def segment_verdict(r):
+    """The verdict of one accepted segment, recomputed from its two arms and never from the task's `identical` flag.
+
+    failed     both arms failed: there is no comparison, and the flag may say identical because the two messages agree
+    differs    the arms are not the same, which includes exactly one arm failed (a crash in one arm is a finding)
+    identical  neither arm failed and the arms agree on every key
+    """
+    b, c = r["arms"]["base"], r["arms"]["cand"]
+    if b["failed"] is not None and c["failed"] is not None:
+        return "failed"
+    return "identical" if same_arms(b, c) else "differs"
