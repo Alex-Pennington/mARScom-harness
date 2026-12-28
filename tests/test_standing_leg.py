@@ -343,6 +343,13 @@ def body(subject="STANDING STEP 465264", remarks="Station runs itself check"):
             "[DIGEST:64D7]\r\r\n\n\nNNNN")
 
 
+def free_body(subject="STANDING STEP 465264", remarks="STATION RUNS ITSELF CHECK"):
+    """A free text body in the amateur service's ACP 127 plaindress, as the core makes it (its calls made up)."""
+    return ("VZCZC     UU\r\r\nRR QQ9BBB\r\r\nDE QQ9AAA #0004 3261200\r\r\nZNR UUUUU\r\r\nR 221200Z NOV 2026\r\r\n"
+            f"FM QQ9AAA\r\r\nTO QQ9BBB\r\r\nBT\r\r\nUNCLAS\r\r\n{subject}\r\r\n{remarks}\r\r\nBT\r\r\n"
+            "[DIGEST:BEC109ECF2523E5B3B4418127D5D7808]\r\r\n\n\n\nNNNN")
+
+
 class TestMessages(unittest.TestCase):
     """The step never leaves its own test message waiting to go (choice 6, 2026-12-04: Gangleri's -11 stayed written
     for a y that never came, and emcon_leg's idle wait reads any written row as busy)."""
@@ -378,6 +385,24 @@ class TestMessages(unittest.TestCase):
         self.assertFalse(sl.is_test_message(body("ROUTINE", "STANDING STEP 1 Station runs itself check")))
         self.assertFalse(sl.is_test_message(""))
         self.assertFalse(sl.is_test_message(None))
+
+    def test_the_marker_in_free_text_is_both_whole_lines_one_after_the_other(self):
+        self.assertTrue(sl.is_test_message(free_body()))
+        self.assertTrue(sl.is_test_message(free_body("STANDING STEP 7")))
+        for near in (free_body(remarks="STATION RUNS ITSELF CHECK, FROM THE OPERATOR"),
+                     free_body(remarks="Station runs itself check"),
+                     free_body("STANDING STEP 465264 AGAIN"),
+                     free_body("STANDING STEP"),
+                     free_body("STANDING STEP 1234567"),
+                     free_body("ROUTINE", "STATION RUNS ITSELF CHECK"),
+                     free_body("STANDING STEP 1", "ROUTINE"),
+                     free_body("STANDING STEP 1 STATION RUNS ITSELF CHECK", "ROUTINE"),
+                     free_body(remarks="ROUTINE\r\r\nSTATION RUNS ITSELF CHECK"),
+                     free_body("STATION RUNS ITSELF CHECK", "STANDING STEP 1"),
+                     # A line of one form with a line of the other is neither.
+                     free_body("SUBJ/STANDING STEP 1//", "STATION RUNS ITSELF CHECK"),
+                     free_body("STANDING STEP 1", "GENTEXT/REMARKS/Station runs itself check//")):
+            self.assertFalse(sl.is_test_message(near), near)
 
     def test_a_failed_direction_cancels_its_own_message_through_the_kiosk(self):
         rx, tx = Core("har"), Core("gangleri")

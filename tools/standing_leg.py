@@ -103,10 +103,15 @@ RESTORE_S = 15         # the restore's read back: each grant off and setting bac
 IDLE_S = 60           # step 4b: both stations idle before the sender composes, within this
 IDLE_PAUSE_S = 1       # between one read of the two cores' status and the next
 # The step's own test message, as e2e-roundtrip/standing.ts standingCase composes it: COMPOSE's subject
-# `STANDING STEP <Date.now() % 1_000_000>` and remarks `Station runs itself check`, which the core's GENADMIN body
-# carries as these two whole lines. A row is the step's own only when its body holds both.
+# `STANDING STEP <Date.now() % 1_000_000>` and remarks `Station runs itself check`. A row is the step's own only when
+# its body holds both, as whole lines of one form:
+#   - GENADMIN, where the service has it: the SUBJ and GENTEXT/REMARKS lines;
+#   - free text, where the service's new message is that: the subject as the text's first line and the remarks as the
+#     next, in capitals (ACP 127 plaindress carries capitals only).
 TEST_SUBJ = re.compile(r"^SUBJ/STANDING STEP \d{1,6}//$")
 TEST_REMARKS = "GENTEXT/REMARKS/Station runs itself check//"
+FREE_SUBJ = re.compile(r"^STANDING STEP \d{1,6}$")
+FREE_REMARKS = "STATION RUNS ITSELF CHECK"
 LEFT_STATES = ("queued", "written")   # waiting to go: an operator's send stays written until his y, which never comes
 QSL_FINAL = ("cancelled", "delivered", "acked")  # sent still has an ACK retry clock
 # MSG-OUTBOX (gale-web screens.ts: F5; screens/msg/keys.ts OUTBOX_KEYS.cancel x; msg/acts.ts askCancel)
@@ -437,9 +442,11 @@ def walk_on(io, fn):
 # ---- the step's own test messages: never left waiting to go ---------------------------------------------------------
 
 def is_test_message(body):
-    """Whether a message body is the step's own test message: both lines standing.ts composes, whole."""
+    """Whether a message body is the step's own test message: both lines standing.ts composes, whole, of one form."""
     lines = [x.strip("\r") for x in str(body or "").split("\n")]
-    return any(TEST_SUBJ.match(x) for x in lines) and TEST_REMARKS in lines
+    if any(TEST_SUBJ.match(x) for x in lines) and TEST_REMARKS in lines:
+        return True
+    return any(FREE_SUBJ.match(x) and y == FREE_REMARKS for x, y in zip(lines, lines[1:]))
 
 
 def test_rows_left(io):
