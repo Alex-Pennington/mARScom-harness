@@ -1,6 +1,6 @@
 # Handoff: ring84-hour99 (P0/P1 of mARScom-modem PR #90)
 
-State on 2026-12-28, branch `work/P0-1-worker`.
+State on 2026-12-28.
 
 ## Done
 
@@ -33,31 +33,22 @@ State on 2026-12-28, branch `work/P0-1-worker`.
   Its job folder is the harness copy at d7e7df7, plus the pins submit.py wrote in `job.yaml` and `README.md`. Nothing is
   running. No build or submission has been started since build 3.
 
-## Review findings on PR #92 (all open)
+## State on 2026-12-28 (work/P0-1-review-fixes)
 
-1. The modem source is not in the review: add `submission.json` with `also_read` for mARScom-modem at 8441166b and at
-   10108a14 (workloads/README.md, "The build").
-2. `verify.py`: bound the decompression of got-*.z (decompressobj, max_length a little above segment_bytes) and the read
-   of result.json.
-3. `verify.py`/`summarize.py`: a non-smoke result with both arms failed, zero bytes and identical=true is accepted and
-   counted identical. Reject results with `failed` set in either arm, or never count them identical.
-4. `task.py`: kill and wait for every child in a finally path. Set the parent-death signal for appc_rx and m110d_rx as
-   for m110_lan (runner_lib._run_to and stream_rx.receive_appd leave children when feeding raises).
-5. README: state that `--bind 127.0.0.1` covers m110_lan's data, rci and UDP ports, and that the review's source (item
-   1) shows it.
-6. README: declare the NumPy wheel, numpy-2.1.3-cp313-cp313-manylinux_2_17_aarch64.manylinux2014_aarch64.whl, with
-   SHA-256 c181ba05ce8299c7aa3125c27b9c2167bca4a4445b7ce73d5febc411ca692e43.
+* All six findings of review 1 are fixed in `proofs/p1/ring84-hour99/` (verify.py bounds, failed arms rejected, task.py
+  child reaping, submission.json also_read, README bind and wheel). Offline tests in `proofs/p0/test_preflight.py`: 18 OK,
+  run by Tyr on Gangleri at 36361c9 (not by this worker; Saga bans suites).
+* Review 2 (49db1d9b) found: verify.py wrote bytecode into the bundle; README/task.py comment said SIGKILL for all
+  children, but m110_lan uses its own SIGTERM hook. Both fixed. Review 3: APPROVED.
+* Cluster PR #92 is MERGED (head 9fdd5ca1f386). **JOB: QUEUED**, request `1798462248805693016-e04942f64318`, Pi lane.
+  Builds: 52294620014 (review 2), 52296316743 (review 3, approved).
+* P0 receipt: `proofs/p0/receipts/p0-ring84-hour99-20261228T123515Z.json`, run against the bundle pins (unchanged by the
+  fixes, binaries equal build 3).
+* `proofs/p0/receipts/p0-ring84-hour99-20261228T121040Z.json` is the previous worker's receipt, from the older verify.py.
 
 ## Next, in order
 
-1. Correct the six findings in `proofs/p1/ring84-hour99/`, rerun the local probes (`proofs/.work/runseg.sh MODE SEG` with
-   the local bundle in `proofs/.work/bl/`), and rerun P0 with `--pins`. Copy the job into the clone (keep submit.py's
-   pins) and run `python3 -B provision/submit.py marscom-modem/p1-ring84-hour99-arm64`. That makes the new commit on PR
-   #92.
-2. If the measurement moves, set `expected_seconds` to at least 4 x 55.2 s, scaled for the Pi, and `timeout_seconds` to
-   at least twice that, in `gen_job.py`.
-3. From `JOB: QUEUED` to `JOB: ENDED`, then the `Question for Tyr:` end report, the ledger receipt and the harness PR,
-   as below.
+Wait for the cluster's `JOB: ENDED` comment on PR #92, then steps 5 and 6 below.
 
 ## Older steps (kept for the record)
 
