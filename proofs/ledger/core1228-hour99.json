@@ -1,0 +1,76 @@
+{
+ "schema": "proof-ledger/1",
+ "job": "core1228-hour99",
+ "question": "On identical synthetic input, does the modem core candidate 7277795f, built as shipped with no macro and no option set, deliver what the baseline delivers, in each of the 99 modes, over 3,600 s of data per mode?",
+ "pins": {
+  "ref": "refs/heads/candidate/1228",
+  "prs": [
+   93,
+   90,
+   91
+  ],
+  "modem_base": "8441166b4dd64f29d19ceba52734959649945981",
+  "modem_cand": "7277795f3b98a300d80f2be224141048cc38aed0",
+  "main_at_pin": "e51e98abe527e99fb74af5f0545552edd6b6795a",
+  "radioberry": "76dccac0736710b564671bb205f0e9b74951b72f",
+  "cluster_at_design": "4e03a2d1691d8f8fa1066a89d6f55f66bf19303d",
+  "verified_live": "2026-12-28: refs/heads/main = main_at_pin, refs/heads/candidate/1228 = modem_cand"
+ },
+ "candidate": {
+  "files": [
+   "third_party/m110-modem/docs/m110a-75bps.md",
+   "third_party/m110-modem/src/m110a/m75_excise.h",
+   "third_party/m110-modem/src/modem/viterbi.h",
+   "third_party/m110-modem/test/test_m75.cpp",
+   "third_party/m110b-appc/src/appc_rx.cpp",
+   "third_party/m110b-appc/src/appc_rx.h"
+  ],
+  "macro": null,
+  "as_shipped": true,
+  "cxxflags": "none in either arm, clean build directories; no option set",
+  "receivers_differ": [
+   "appc_rx",
+   "m110_lan"
+  ],
+  "not_exercised": "the survivor ring of PR #90 (macro M110A_RESEARCH_SURVIVOR_RING) and the buffered probe recovery of PR #91 (RxConfig::busy_recovery, off by default)"
+ },
+ "mode_manifest": {
+  "repository": "https://github.com/Alex-Pennington/greybeard-pi-cluster",
+  "commit": "19fd35c8f00a3be7ee7ef8d773c66b6ce8e73d20",
+  "path": "workloads/mars-suite/recording-decode/modes.py",
+  "why": "greybeard-radioberry bench-99.yml pins this commit and makes its hours from this list"
+ },
+ "protocol": {
+  "sources": [
+   "greybeard-radioberry docs/HOURS_99.md (the hour, the 2047 pattern and bit order, the bench-cable figures, hours_decode.py's exact rule); the pattern is checked against bench_set.py at the radioberry pin by P0",
+   "mARScom-modem conformance/README.md (stream receive path, positional error count)",
+   "greybeard-pi-cluster workloads/README.md (submission, limits)"
+  ],
+  "duration": "segmented: 60 transmissions of 60 s of data per mode, 3,600 s of data in all; NOT one continuous reception",
+  "why_segmented": "A continuous serial hour needs 1.4 to 7.3 GB in the live receiver (HOURS_99.md); a board admits a task at most 675 MiB and one hour of run time.",
+  "channel": "the modem's conformance simulator m110d_chan (baseline build, the runner's run_m110d_chan and flags) with the HOURS_99.md bench-cable figures: one path, --foff 20, --ppm 50, --snr 40 --noise-bw 3000, seeded per segment",
+  "regression_criterion": "candidate delivered bytes, mode, message count, EOM and error state equal the baseline's for the same input file; where they differ, a segment the baseline delivers exactly and the candidate does not is a loss and fails the candidate, and a gain is reported; a missing segment is not a pass",
+  "exactness_criterion": "hours_decode.py: right mode, one message, EOM, no wrong, missing or extra bit",
+  "not_claimed": "conformance to a MIL-STD table row (the table's channel and BER line are not this test), RF, real time, interoperability, speed",
+  "deviation_from_hours_99": "The bench cable's player filter (greybeard-radioberry rb_play.py and the modules it imports, about 100 KiB) is not applied: with it the review text was 345 KiB of the cluster's 320 KiB. Same impairment figures, different implementation."
+ },
+ "prior_evidence": [
+  {
+   "what": "p1-ring84-hour99-arm64-v3 (cluster PR #94): 8441166b against 10108a14 with the ring enabled, 99 modes identical, 5940 of 5940 segments accepted",
+   "why_not": "another candidate: it holds neither the 75 bps excision repair of PR #93 nor PR #91, and it enabled the ring, which this candidate ships disabled"
+  },
+  {
+   "what": "PR #93: test_m75 70/70, m75 and rx groups 24/24, 60 s messages through m110_lan exact, old against new excise() bit-identical on inputs with no silent frame, x86-64",
+   "why_not": "75 bps and unit tests only, x86, not 3,600 s in each of the 99 modes"
+  },
+  {
+   "what": "PR #91: 8 root and 3 waveform tests, appc_test 31/31 with identical logs on baseline and patched default; ARM64 recovery workload",
+   "why_not": "Appendix C only, short bursts, and on the older base without the excision repair"
+  },
+  {
+   "what": "PR #90: 198/198 64-byte payloads across 99 profiles, offline loopback, x86",
+   "why_not": "short loopback, no hour"
+  }
+ ],
+ "receipts": []
+}

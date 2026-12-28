@@ -2,7 +2,9 @@
 
     python3 -I proofs/p0/test_preflight.py
 """
+import argparse
 import json
+import re
 import shutil
 import signal
 import subprocess
@@ -14,6 +16,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 JOB = HERE.parent / "p1" / "ring84-hour99"
+CORE = HERE.parent / "p1" / "core1228-hour99"      # the job whose candidate is built as shipped
 sys.path[:0] = [str(HERE), str(JOB)]
 import hour99 as H  # noqa: E402
 import preflight as P  # noqa: E402
@@ -54,6 +57,77 @@ class Candidate(unittest.TestCase):
     def test_extra_file_fails(self):
         with self.assertRaises(P.Fail):
             self.run_with("@@ -1 +1 @@\n+#ifdef RING\n+#endif\n", files=("x.h", "y.cpp"))
+
+
+SHIPPED = {"pins": {"modem_base": "a" * 40, "modem_cand": "b" * 40},
+           "candidate": {"files": ["x.h"], "macro": None, "as_shipped": True, "receivers_differ": ["appc_rx", "m110_lan"]}}
+
+
+class AsShipped(unittest.TestCase):
+    """A candidate built with no flag: exact file list, a descendant of the baseline, the expected binaries differ."""
+
+    def candidate(self, ledger=SHIPPED, files=("x.h",), behind=0):
+        old = P.gh_json
+        P.gh_json = lambda path: dict(fake_compare("@@ -1 +1 @@\n-int a;\n+int b;\n", files)(path), behind_by=behind)
+        try:
+            return P.check_candidate(None, ledger, None)
+        finally:
+            P.gh_json = old
+
+    def test_listed_files_pass(self):
+        self.assertTrue(self.candidate()["as_shipped"])
+
+    def test_extra_file_fails(self):
+        with self.assertRaises(P.Fail):
+            self.candidate(files=("x.h", "y.cpp"))
+
+    def test_missing_file_fails(self):
+        with self.assertRaises(P.Fail):
+            self.candidate(files=())
+
+    def test_candidate_behind_the_baseline_fails(self):
+        with self.assertRaises(P.Fail):
+            self.candidate(behind=1)
+
+    def test_null_macro_without_as_shipped_fails(self):
+        with self.assertRaises(P.Fail):
+            self.candidate(dict(SHIPPED, candidate=dict(files=["x.h"], macro=None)))
+
+    def flags(self, differ=("appc_rx", "m110_lan"), cxxflags="", build=None, same=("m110d_rx",)):
+        d = Path(tempfile.mkdtemp(prefix="flags-test-"))
+        self.addCleanup(shutil.rmtree, d)
+        text = (CORE / "build.sh").read_text()
+        (d / "build.sh").write_text(build(text) if build else text)
+        ledger = dict(SHIPPED, pins={k: v for k, v in zip(("modem_base", "modem_cand"), dict(
+            re.findall(r"^(BASE|CAND)=([0-9a-f]{40})$", text, re.M)).values())})
+        names = ("m110_lan", "appc_rx", "m110d_rx")
+        pins = dict(commits=ledger["pins"], candidate_cxxflags=cxxflags, receivers_differ=list(differ),
+                    binaries={a: {n: "0" if n in same else a for n in names} for a in H.ARMS})
+        (d / "pins.json").write_text(json.dumps(pins))
+        return P.check_flags(d, ledger, argparse.Namespace(pins=str(d / "pins.json")))
+
+    def test_shipped_build_passes(self):
+        self.assertEqual(self.flags()["receivers_differ"], ["appc_rx", "m110_lan"])
+
+    def test_control_receiver_that_differs_fails(self):
+        with self.assertRaises(P.Fail):
+            self.flags(differ=("appc_rx", "m110_lan", "m110d_rx"), same=())
+
+    def test_identical_receiver_expected_to_differ_fails(self):
+        with self.assertRaises(P.Fail):
+            self.flags(differ=("m110_lan",), same=("appc_rx", "m110d_rx"))
+
+    def test_hashes_that_contradict_the_list_fail(self):
+        with self.assertRaises(P.Fail):
+            self.flags(same=("appc_rx", "m110d_rx"))
+
+    def test_bundle_with_flags_fails(self):
+        with self.assertRaises(P.Fail):
+            self.flags(cxxflags="-DRING")
+
+    def test_build_script_with_a_define_fails(self):
+        with self.assertRaises(P.Fail):
+            self.flags(build=lambda t: t.replace('build base "$BASE" ""', 'export CXXFLAGS=-DRING\nbuild base "$BASE" ""'))
 
 
 class Pattern(unittest.TestCase):
