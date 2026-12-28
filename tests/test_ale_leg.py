@@ -2468,7 +2468,7 @@ class Walk(unittest.TestCase):
         self.assertEqual(rc, 0, lines)
         self.assertEqual(b.pressed[:5], READ_KEYS)
         self.assertNotIn("p", b.pressed)
-        self.assertIn("PASS har: ALE answers already ON (--fresh); steps confirms it", lines)
+        self.assertIn("PASS har: ALE answers already ON; steps confirms it", lines)
 
     def test_not_applicable_on_either_station_is_not_run_from_the_screen_and_nothing_is_granted(self):
         for ga, ha in ((False, True), (True, False)):

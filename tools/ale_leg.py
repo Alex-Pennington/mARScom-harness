@@ -27,7 +27,7 @@ and always clears it (arq_test_drop; Alex, 2026-12-01: only choice 6 sets it). N
      the ALE ANSWER row does not apply, "not run: <station>: <the row's reason>" for each such station: exit 4.
   2. The called station's ALE ANSWER, granted in STEPS as --fresh walks DUMMY LOAD: its kiosk, SETTINGS > STEPS,
      the ALE ANSWER row, Enter, the controller's question, the typed answer ALE ANSWER, Enter, then y. Where step 1
-     read ALE answers ON (--fresh granted it), nothing is pressed. For the reverse --reply-windows call, grant
+     read ALE answers ON (an earlier step granted it), nothing is pressed. For the reverse --reply-windows call, grant
      the caller as well (--arq-only does this in arq_matrix_case).
   2b. With --scanning, the called station's controller, read only: its scan plan's automatic-control channels and
      its transceiver's park; the channel to call on is the next of those after the park, in the plan's order
@@ -382,7 +382,7 @@ def grant_answer(called, ios, on_kiosk, out, seen):
     ALE answers line read (seen: 'ON' or 'off'). 0 when granted or already on, 1 on a failure, EXIT_NOT_RUN where the
     row does not apply. A station whose answers are off answers no call: its controller refuses the scanner's cue."""
     if seen == "ON":
-        out(f"PASS {called}: ALE answers already ON (--fresh); steps confirms it")
+        out(f"PASS {called}: ALE answers already ON; steps confirms it")
         return 0
     try:
         got, keys = on_kiosk(ios[called], lambda d: aw.ale_steps_walk(ios[called], d))

@@ -14,7 +14,7 @@ station in turn, Gangleri then Har:
      station controller grants machine, auto_qsl and ale, never routing) has routing named as not granted there.
   2. The grants, each with its own y on the station's kiosk, as an operator gives them: machine mode and auto-QSL in
      BBS-SETUP (tools/standing_leg.py bbs_grant_walk), routing in BBS-ROUTES (o), ALE answers in SETTINGS > STEPS >
-     ALE ANSWER (tools/agent_walk.py ale_steps_walk, as --fresh grants it). Read back: the core's own modes
+     ALE ANSWER (tools/agent_walk.py ale_steps_walk, as the ALE leg grants it). Read back: the core's own modes
      (status.keying.standing), the station controller's grants as the core reads them from it (status.keying.grants)
      and, where fitted, gale-key's own status.
   3. F11 on the current screen. Every grant must go: none left in the core's status.keying, at
