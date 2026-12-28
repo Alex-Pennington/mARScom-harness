@@ -81,6 +81,20 @@ State on 2026-12-28.
   marscom-modem/p1-ring84-hour99-arm64-v2`. The review limits of the cluster do not apply to this job (Alex: "What I said was
   those rules don't apply to the work that that I instantiate.").
 
+## State on 2026-12-28 (work/P1-v2-submit, submitted)
+
+* Cluster PR #93 (https://github.com/Alex-Pennington/greybeard-pi-cluster/pull/93), job `marscom-modem/p1-ring84-hour99-arm64-v2`,
+  reviewed commit d752183de2d4. Build run 52300609974: measured 253.9 MiB and 55.8 s. Review verdict on the first review:
+  APPROVED (no CHANGES NEEDED). **JOB: QUEUED**, request `1798463773434984090-0d7b7549ac85`, Pi lane, no request ahead of it.
+  The lane was held by the operator at queue time, so nothing starts until the hold ends.
+* No change was made to the harness job folder for this submission.
+
+## Steps left for JOB: ENDED (v2 job)
+
+1. The operator releases the Pi lane hold; the request runs by itself. Its end is posted as a comment on PR #93.
+2. At `JOB: ENDED`, comment `Question for Tyr:` asking for `summarize.py` output and its SHA-256, as the job README says.
+3. Write the receipt into `proofs/ledger/ring84-hour99.json` `receipts[]` (see the list in "Steps left" above), then open the harness PR.
+
 ## Steps left for JOB: ENDED
 
 1. Tyr: tests pass on Gangleri; the stop is run on the controller; the new job name is agreed.
