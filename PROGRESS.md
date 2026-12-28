@@ -1,5 +1,26 @@
 # Progress
 
+## 2026-12-28: wrap of `tyr-mARScom-harness-track-1228-2228`
+
+### What changed
+
+- PR #41 is merged: the record, comparison and view of the 99-hour runs. The entry "run ledger" below has the details.
+
+### Verified
+
+- `python3 -I proofs/ledger/test_ledger.py` on Gangleri: 31 tests, OK. `python3 -I proofs/ledger/view.py --check`: exit 0.
+- An agent that did not write the work recomputed all three runs from the controller's receipts: no mismatch.
+
+### Next
+
+- `tyr-mARScom-modem-land-1228-2215` lands the `core1228-hour99` entry and its result. No issue opened or closed.
+
+### Sessions started
+
+- No session of its own. Four subagents, all finished: builder, checker, fixer, second checker. Nothing to stop.
+- Tokens, measured before the wrap: coordinator 33 requests, 6,433,084 tokens, peak context 256,306, no compaction.
+  Subagents: 19 requests and 2,256,610; 13 and 1,764,259; 10 and 1,237,394; 16 and 1,691,032.
+
 ## 2026-12-28: run ledger
 
 Scoped worker of `tyr-mARScom-harness-track-1228-2228`, branch `feat/run-ledger-1228`.
