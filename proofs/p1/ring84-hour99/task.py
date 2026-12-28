@@ -77,6 +77,11 @@ class Children:
                 p.wait(timeout=30)
             except subprocess.TimeoutExpired:
                 pass
+            for pipe in (p.stdin, p.stdout, p.stderr):
+                try:
+                    pipe and pipe.close()
+                except OSError:
+                    pass
         cls.started.clear()
         return killed
 
