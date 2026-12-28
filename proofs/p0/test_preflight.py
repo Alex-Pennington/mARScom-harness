@@ -158,6 +158,7 @@ class Verifier(unittest.TestCase):
         self.assertEqual(H.segment_verdict(r), "failed")
 
     def test_failed_in_candidate_only_differs(self):
+        self.write()
         self.set_arms(cand_failed="RunError: candidate crashed")
         self.assertEqual(self.verify(), (0, "accept\n"))
         s, mode = self.summary()
@@ -166,6 +167,7 @@ class Verifier(unittest.TestCase):
         self.assertEqual(mode["arms"]["cand"]["failed_messages"][0]["message"], "RunError: candidate crashed")
 
     def test_failed_in_baseline_only_differs(self):
+        self.write()
         self.set_arms(base_failed="RunError: baseline crashed")
         self.assertEqual(self.verify(), (0, "accept\n"))
         s, mode = self.summary()
@@ -190,6 +192,7 @@ class Verifier(unittest.TestCase):
         sent = H.payload(self.MODE, self.SEG)
         got = sent + bytes(50_000)
         self.assertLess(len(got), 4 * len(sent) + 64 * 1024)
+        self.write()
         self.set_arms(cand_got=got)
         self.assertEqual(self.verify(), (0, "accept\n"))
         _, mode = self.summary()
