@@ -162,3 +162,16 @@ State on 2026-12-28.
    for `summarize.py` output and its SHA-256, as the job README's end report says.
 6. Write the receipt into `proofs/ledger/ring84-hour99.json` `receipts[]`: kind P1, status, the cluster PR, job commit,
    bundle SHA-256, summary SHA-256, per-mode verdicts, missing segments and differing segments. Then open the harness PR.
+
+## State on 2026-12-28 (work/P1-v3): JOB CLOSED
+
+* The v3 job ENDED `completed`: 5940 of 5940 tasks accepted, 7 failed attempts, all retried and accepted. Cluster PR #94,
+  request `1798477692502301797-c925a4172938`, job commit 17c02cf. Detailed end report:
+  https://github.com/Alex-Pennington/greybeard-pi-cluster/pull/94#issuecomment-8162045488
+* summarize.py output is `proofs/ledger/ring84-hour99-v3-summary.json`, SHA-256 `c8909626f35514e7c8873d320a9f8e41554de788191dc61984714f66822b8f9a`.
+  Verdicts: identical 99, differs 0, failed 0, incomplete 0. No segment differs or is missing; the four v2 gaps (75L 11, 27, 30; 75S 43)
+  are accepted and identical. Peak RSS of those four: 325.5 to 335.1 MiB against the limit of 448 MiB.
+* The 7 failed attempts were `Health` (power fault of one board), unrelated to the task.
+* Receipt written into `proofs/ledger/ring84-hour99.json` `receipts[]`, status `complete`, linking P0 receipt
+  `p0-ring84-hour99-20261228T171412Z.json` with its hash. The v2 receipt is unchanged.
+* The P1 job is closed. Harness PR #40 waits for Tyr to merge.

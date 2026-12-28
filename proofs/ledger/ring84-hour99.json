@@ -117,6 +117,73 @@
     "file": "proofs/p0/receipts/p0-ring84-hour99-20261228T130019Z.json",
     "sha256": "fe2426744b5db0393852de905c6d42257bf71396024b25a773543e0ed8f6beda"
    }
+  },
+  {
+   "kind": "P1",
+   "status": "complete",
+   "status_note": "All 99 modes have a verdict and none is incomplete: 99 identical, 0 differs, 0 failed, 0 incomplete; 5940 of 5940 segments accepted.",
+   "workload": "marscom-modem/p1-ring84-hour99-arm64-v3",
+   "request": "1798477692502301797-c925a4172938",
+   "cluster_state": "completed",
+   "cluster_pr": "https://github.com/Alex-Pennington/greybeard-pi-cluster/pull/94",
+   "job_commit": "17c02cf234bd18f71e2145a0efa07040570bb511",
+   "bundle_sha256": "da67097ba80835961f99d2e3ba0088c2334e1273fe47fd60109051d351bf47d9",
+   "modem_base": "8441166b4dd64f29d19ceba52734959649945981",
+   "modem_cand": "10108a145847b6289dad0a79e87206e9a10f9016",
+   "started_utc": "2026-12-28T17:08:40Z",
+   "ended_utc": "2026-12-28T19:31:04Z",
+   "segments_planned": 5940,
+   "segments_accepted": 5940,
+   "summary": {
+    "file": "proofs/ledger/ring84-hour99-v3-summary.json",
+    "sha256": "c8909626f35514e7c8873d320a9f8e41554de788191dc61984714f66822b8f9a",
+    "schema": "p1-ring84-summary/1"
+   },
+   "verdicts": {
+    "differs": 0,
+    "failed": 0,
+    "identical": 99,
+    "incomplete": 0
+   },
+   "verdict_modes": {
+    "differs": [],
+    "failed": [],
+    "incomplete": []
+   },
+   "missing_segments": {},
+   "differing_segments": {},
+   "failed_arm_segments": {},
+   "peak_ram": {
+    "limit_mib": 448,
+    "max_kib": 343112,
+    "max_task": "seg/75S/43",
+    "four_segments_kib": {
+     "75L/11": 333288,
+     "75L/27": 333392,
+     "75L/30": 333400,
+     "75S/43": 343112
+    },
+    "max_other_kib": 259096,
+    "tasks_over_320_mib": 4
+   },
+   "failed_attempts": {
+    "count": 7,
+    "reason": "Health (provision/general_worker.py:464): power fault of one board; all 7 retried on other boards and accepted",
+    "tasks": [
+     "300L/48",
+     "C12800US/07",
+     "D2M/00",
+     "D9L/08",
+     "D12S/27",
+     "D13L/38",
+     "D1U/57"
+    ]
+   },
+   "end_report": "https://github.com/Alex-Pennington/greybeard-pi-cluster/pull/94#issuecomment-8162045488",
+   "p0_receipt": {
+    "file": "proofs/p0/receipts/p0-ring84-hour99-20261228T171412Z.json",
+    "sha256": "0f1525889b771147df1f4bebc080aa092e0d2b18c5cbb5aff13a2a5454f310e3"
+   }
   }
  ]
 }
