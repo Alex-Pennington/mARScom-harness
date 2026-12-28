@@ -71,7 +71,7 @@
    "result": "pass"
   },
   "flags": {
-   "bundle_pins": "/home/rayven/greybeard-pi-cluster/.claude/worktrees/p1-core1228/.tmp/pins/pins.json",
+   "bundle_pins": "pins.json of the built bundle",
    "cmake_projects_with_flags": 2,
    "macro": null,
    "receivers_differ": [
