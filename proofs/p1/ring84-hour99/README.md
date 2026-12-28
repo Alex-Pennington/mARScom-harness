@@ -1,4 +1,4 @@
-# p1-ring84-hour99-arm64-v2
+# p1-ring84-hour99-arm64-v3
 
 On identical synthetic input, does the mARScom-modem candidate of PR #90 (issue #84, the fixed-lag Viterbi survivor ring,
 enabled) deliver exactly what the baseline delivers, in each of the 99 station modes, over 3,600 s of data per mode?
@@ -95,6 +95,13 @@ SHA-256. Its verdict per mode is `identical`, `differs`, `failed` or `incomplete
 not failed. Please list separately every task that failed all three attempts, with its last exit status and the last
 lines of its log, and every segment where the arms differ. Report CPU per arm and receiver family as figures only. Tasks
 share boards, so no speed claim follows from them.
+
+## Memory limit
+
+`peak_ram_mib` is 448 (v2 had 320). In v2 four segments (75L/11, 75L/27, 75L/30, 75S/43) were killed at 320 MiB in both
+arms. The baseline modem's 75 bps canceller buffer adds about 88 MiB, and the process tree peaks at 340 to 351 MiB
+(`findings-75L-memory.md`). The owner agreed to this one change on 2026-12-28 ("Raise limit, rerun"). No other limit, mode,
+segment or step changed from v2.
 
 ## Measured
 
