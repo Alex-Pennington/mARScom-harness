@@ -12,7 +12,9 @@
   "verified_live": "2026-12-28: refs/heads/main = modem_base, refs/pull/90/head = modem_cand"
  },
  "candidate": {
-  "files": ["third_party/m110-modem/src/modem/viterbi.h"],
+  "files": [
+   "third_party/m110-modem/src/modem/viterbi.h"
+  ],
   "macro": "M110A_RESEARCH_SURVIVOR_RING",
   "cxxflags": "-DM110A_RESEARCH_SURVIVOR_RING, both CMake projects, clean build directories"
  },
@@ -24,21 +26,31 @@
  },
  "protocol": {
   "sources": [
-   "greybeard-radioberry docs/HOURS_99.md (the hour, the pattern, the bench cable, hours_decode.py's exact rule)",
+   "greybeard-radioberry docs/HOURS_99.md (the hour, the 2047 pattern and bit order, the bench-cable figures, hours_decode.py's exact rule); the pattern is checked against bench_set.py at the radioberry pin by P0",
    "mARScom-modem conformance/README.md (stream receive path, positional error count)",
    "greybeard-pi-cluster workloads/README.md (submission, limits)"
   ],
   "duration": "segmented: 60 transmissions of 60 s of data per mode, 3,600 s of data in all; NOT one continuous reception",
   "why_segmented": "A continuous serial hour needs 1.4 to 7.3 GB in the live receiver (HOURS_99.md); a board admits a task at most 675 MiB and one hour of run time.",
-  "channel": "bench cable of HOURS_99.md: player filter, 20 Hz offset, 50 ppm, 40 dB in 3 kHz; noise seeded per segment",
+  "channel": "the modem's conformance simulator m110d_chan (baseline build, the runner's run_m110d_chan and flags) with the HOURS_99.md bench-cable figures: one path, --foff 20, --ppm 50, --snr 40 --noise-bw 3000, seeded per segment",
   "regression_criterion": "candidate delivered bytes, mode, message count, EOM and error state equal the baseline's for the same input file",
   "exactness_criterion": "hours_decode.py: right mode, one message, EOM, no wrong, missing or extra bit",
-  "not_claimed": "conformance to a MIL-STD table row (the table's channel and BER line are not this test), RF, real time, interoperability, speed"
+  "not_claimed": "conformance to a MIL-STD table row (the table's channel and BER line are not this test), RF, real time, interoperability, speed",
+  "deviation_from_hours_99": "The bench cable's player filter (greybeard-radioberry rb_play.py and the modules it imports, about 100 KiB) is not applied: with it the review text was 345 KiB of the cluster's 320 KiB. Same impairment figures, different implementation."
  },
  "prior_evidence": [
-  {"what": "PR #90 body: 198/198 64-byte payloads across 99 profiles, offline loopback, x86", "why_not": "short loopback, no hour"},
-  {"what": "tests/sindri/84 decision-byte identity (257,285 bytes) and 30 whole/stream pairs", "why_not": "kernel and short-message study"},
-  {"what": "greybeard-pi-cluster sindri-viterbi-ring-arm64 (cluster PR #89)", "why_not": "a different study: kernel timing and 34 short cases, not 3,600 s per mode"}
+  {
+   "what": "PR #90 body: 198/198 64-byte payloads across 99 profiles, offline loopback, x86",
+   "why_not": "short loopback, no hour"
+  },
+  {
+   "what": "tests/sindri/84 decision-byte identity (257,285 bytes) and 30 whole/stream pairs",
+   "why_not": "kernel and short-message study"
+  },
+  {
+   "what": "greybeard-pi-cluster sindri-viterbi-ring-arm64 (cluster PR #89)",
+   "why_not": "a different study: kernel timing and 34 short cases, not 3,600 s per mode"
+  }
  ],
  "receipts": []
 }

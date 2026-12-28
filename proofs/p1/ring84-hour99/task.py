@@ -1,42 +1,43 @@
-"""One segment of the P1 ring comparison: 60 s of the 2047 pattern in one mode, sent once, through the bench cable, and
-received by the baseline and the candidate live receiver from the same file.
+"""One segment of the P1 ring comparison: 60 s of the 2047 pattern in one mode, sent once, through the channel
+simulator, and received by the baseline and the candidate live receiver from the same file.
 
     python3 -I task.py --mode 600S --segment 7 --seed 840607 --attempt-dir OUT --work-dir WORK
 
-The signal is made as greybeard-radioberry tools/bench_set.py makes an hour (the transmitter of the baseline build at
-9,600 Hz, trimmed, brought to 48 kHz, padded to whole packets of the player), the cable is tools/bench_sim.py hour (the
-player's own filter, 20 Hz offset, 50 ppm clock error, 40 dB in 3 kHz) with the noise seeded by the task, and each
-receiver is fed by the modem's conformance/stream_rx.py as tools/hours_decode.py feeds it.
+The data are those of greybeard-radioberry docs/HOURS_99.md (the 2047 pattern, its bit order per family). The signal is the
+baseline transmitter at 9,600 Hz. The channel is the modem's conformance simulator m110d_chan, called through the runner's
+own run_m110d_chan (which refuses a clipped run), with the figures of the HOURS_99.md bench cable: one path, 20 Hz offset,
+50 ppm clock error, 40 dB in 3 kHz, seeded by the task. The player's own filter of that cable is not applied. Each
+receiver is fed 48 kHz by the modem's conformance/stream_rx.py, as tools/hours_decode.py feeds it.
 
 Exit 0: both receivers were run and result.json says what they delivered, right or wrong. Exit 3: the stream path could
 not set itself up (ports, the Appendix A DTE); the attempt holds no measurement and is tried again.
 """
 import argparse
 import json
-import math
 import os
 import resource
 import sys
 import time
-import wave
 import zlib
 from pathlib import Path
 
 HERE = Path(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [str(HERE), str(HERE / "conformance"), str(HERE / "pylib"), str(HERE / "rb")]
+sys.path[:0] = [str(HERE), str(HERE / "conformance"), str(HERE / "pylib")]
 sys.dont_write_bytecode = True
 
 import hour99 as H  # noqa: E402
 
-FS = 9600                  # bench_set.FS
+FS = 9600                  # bench_set.FS, and the conformance runner's simulator rate
+CHANNEL = ["--snr", str(H.SNR_DB), "--noise-bw", "3000", "--preset", "awgn", "--foff", "20", "--ppm", "50"]
 SETUP_FAULTS = ("would not start", "did not come up")
 
 
-def make_signal(R, np, bench_set, mode, data, work):
-    """bench_set.py main(), for one payload: transmit, trim the silence, 48 kHz, whole packets of the player."""
+def make_signal(R, mode, data, work, seed):
+    """The transmitter of the baseline at 9,600 Hz, as bench_set.py and the conformance runner make it, then the modem's
+    channel simulator with the figures of the HOURS_99.md bench cable, then 48 kHz for the stream receivers."""
     kind, (n, il) = H.receiver(mode), H.split(mode)
     tools = R.Tools(HERE / "build-base")
-    raw, low, high, out = (work / x for x in ("tx.wav", "low.wav", "high.wav", "signal.wav"))
+    raw, low, chan, out = (work / x for x in ("tx.wav", "low.wav", "chan.wav", "cable.wav"))
     (work / "in.bin").write_bytes(data)
     cmd = {"serial": ["modem_tx_wav", "--mode", mode, work / "in.bin", raw],
            "appc": ["appc_tx", "--mode", H.tool_name(mode), "--out-rate", FS, "--in", work / "in.bin", "--out", raw],
@@ -46,53 +47,10 @@ def make_signal(R, np, bench_set, mode, data, work):
     if r.returncode:
         raise SystemExit(f"{mode}: {cmd[0]} exit {r.returncode}: {r.stderr[-300:]}")
     R.convert_wav(raw, low, FS, remove_src=True)
-    w = R.Wav(low)
-    x = w.read(0, w.n)
-    on = np.flatnonzero(x)
-    trimmed = R.WavWriter(low, FS)
-    trimmed.write(x[on[0]:on[-1] + 1])
-    trimmed.close()
-    samples = R.convert_wav(low, high, 48000)
-    w, o = R.Wav(high), R.WavWriter(out, 48000)
-    for at in range(0, w.n, 1 << 20):
-        o.write(w.read(at, at + (1 << 20)))
-    o.write(np.zeros(-samples % bench_set.PACKET, "<i2"))
-    o.close()
-    high.unlink()
+    command, reported = R.run_m110d_chan(tools, CHANNEL, seed, low, chan)
+    R.convert_wav(chan, out, 48000, remove_src=True)
     low.unlink()
-    return out
-
-
-def cable(np, S, source, dest, seed):
-    """bench_sim.py hour(), line for line, with the noise generator seeded by the task instead of the fixed 7."""
-    rate, pad, step = 1 + S.CLOCK_PPM * 1e-6, 4800, 10 * S.FS
-    rng, noise, done, held, first = np.random.default_rng(seed), None, 0, np.zeros(pad, complex), -pad
-    pieces = S.pieces(source)
-    with wave.open(str(dest), "wb") as w:
-        w.setparams((1, 2, S.FS, 0, "NONE", ""))
-
-        def out(x):
-            x = x + noise * rng.normal(size=len(x))
-            w.writeframes(np.rint(np.clip(x * 5, -1, 1) * 32767).astype("<i2").tobytes())
-        ended = False
-        while not ended:
-            new = [held]
-            while not ended and first + sum(map(len, new)) < (done + step) * rate + pad:
-                z = next(pieces, None)
-                ended = z is None
-                new.append(np.zeros(pad, complex) if ended else z)
-            held = np.concatenate(new)
-            if noise is None:
-                x = held[pad:pad + 20 * S.FS]
-                noise = math.sqrt(float(np.vdot(x, x).real) / len(x) / 2 / 10 ** (H.SNR_DB / 10) * 8)
-                out(np.zeros(5 * S.FS))
-            count = int((first + len(held) - pad) / rate) - done if ended else step
-            for n in np.array_split(np.arange(done, done + count), max(1, -(-count // step))):
-                out((S.at_times(held, n * rate - first) * np.exp(2j * np.pi * S.OFFSET_HZ * n / S.FS)).real)
-            done += count
-            drop = int(done * rate) - pad - first
-            held, first = held[drop:].copy(), first + drop
-        out(np.zeros(5 * S.FS))
+    return out, [str(x) if i else "m110d_chan" for i, x in enumerate(command)], reported
 
 
 def receive(R, stream_rx, mode, arm, audio, work, sent):
@@ -132,22 +90,15 @@ def main():
     work.mkdir(parents=True, exist_ok=True)
     import runner_lib as R
     import stream_rx
-    import bench_set
-    import bench_sim as S
-    np = R.np
     data = H.payload(mode, segment)
     start = H.phase(mode, segment)
-    assert data == bench_set.pattern_bytes(np, start + len(data), H.order(mode))[start:], "pattern differs from bench_set"
     t0 = time.monotonic()
-    signal = make_signal(R, np, bench_set, mode, data, work)
-    audio = work / "cable.wav"
-    cable(np, S, str(signal), audio, seed)
+    audio, chan_cmd, chan_out = make_signal(R, mode, data, work, seed)
     made_s = round(time.monotonic() - t0, 3)
     result = dict(schema="p1-ring84-segment/1", mode=mode, segment=segment, seed=seed, phase=start, bytes=len(data),
-                  segment_s=H.SEGMENT_S, payload_sha256=H.sha256(data), signal_sha256=H.sha256(signal.read_bytes()),
+                  segment_s=H.SEGMENT_S, payload_sha256=H.sha256(data), channel=dict(command=chan_cmd, reported=chan_out),
                   input_sha256=H.sha256(audio.read_bytes()), input_bytes=audio.stat().st_size, make_s=made_s,
                   order=list(H.ARMS) if seed % 2 == 0 else list(H.ARMS[::-1]), arms={})
-    signal.unlink()
     for arm in result["order"]:
         rec, got = receive(R, stream_rx, mode, arm, audio, work, data)
         result["arms"][arm] = rec

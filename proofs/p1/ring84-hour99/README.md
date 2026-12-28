@@ -10,9 +10,9 @@ Synthetic, offline, one primary run. A regression comparison, not a conformance 
 * Candidate: PR #90 head `10108a145847b6289dad0a79e87206e9a10f9016`, built clean with `-DM110A_RESEARCH_SURVIVOR_RING` in both
   CMake projects, as the pull request says. `build.sh` refuses a candidate that changes any file but `viterbi.h`, and
   `make_bundle.py` refuses a bundle whose two serial receivers are byte-identical.
-* Signal tools: greybeard-radioberry `76dccac0736710b564671bb205f0e9b74951b72f`, `tools/bench_set.py`, `bench_sim.py` and the
-  player modules they import. Mode list: greybeard-pi-cluster `19fd35c8` `workloads/mars-suite/recording-decode/modes.py`,
-  copied in `hour99.py`.
+* Data: the hour of greybeard-radioberry `docs/HOURS_99.md`, made by `hour99.py` in the standard library. The preflight
+  checks it against `tools/bench_set.py` at radioberry `76dccac0`. Mode list: greybeard-pi-cluster `19fd35c8`
+  `workloads/mars-suite/recording-decode/modes.py`, copied in `hour99.py`.
 * Both arms are static arm64 builds of the same compiler run. `pins.json` in the bundle names every binary's SHA-256 and
   which receivers differ. The ring is in the serial modem only: on x86 only `m110_lan` differed, and `appc_rx` and
   `m110d_rx` were byte-identical. Their two arms are therefore a control for determinism.
@@ -27,10 +27,11 @@ measured 1.4 to 7.3 GB for a serial receiver over a whole hour, and a task has a
 
 Each task:
 
-1. makes the segment's signal with the baseline transmitter, exactly as `bench_set.py` makes an hour: 9,600 Hz, trimmed,
-   48 kHz, padded to whole packets of the player;
-2. passes it through the bench cable of `bench_sim.py hour`: the player's filter, 20 Hz offset, 50 ppm, 40 dB in 3 kHz.
-   The noise generator is seeded with the task seed instead of the fixed 7, so the 60 segments of a mode get different noise;
+1. makes the segment's signal with the baseline transmitter at 9,600 Hz, as `bench_set.py` and the conformance runner do;
+2. passes it through the modem's channel simulator `m110d_chan`, built from the baseline with the runner's flags and called
+   through the runner's own `run_m110d_chan`, which refuses a clipped run. It uses the figures of the HOURS_99.md bench
+   cable: one path, 20 Hz offset, 50 ppm clock error, 40 dB in 3 kHz, seeded by the task. The cable's player filter is
+   not applied, because its code would not fit the review;
 3. feeds the one cable file to the baseline and to the candidate live receiver, in turn, through the modem's
    `conformance/stream_rx.py`, as `hours_decode.py` does. Even seeds run the baseline first and odd seeds the candidate;
 4. writes `result.json` and each arm's delivered bytes, zlib-compressed.

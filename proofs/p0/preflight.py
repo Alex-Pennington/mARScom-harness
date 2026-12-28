@@ -57,9 +57,9 @@ def ls_remote(repo, ref):
 
 def build_values(job):
     text = (job / "build.sh").read_text()
-    vals = dict(re.findall(r"^(BASE|CAND|RB)=([0-9a-f]{40})$", text, re.M))
-    if set(vals) != {"BASE", "CAND", "RB"}:
-        raise Fail("build.sh does not pin BASE, CAND and RB")
+    vals = dict(re.findall(r"^(BASE|CAND)=([0-9a-f]{40})$", text, re.M))
+    if set(vals) != {"BASE", "CAND"}:
+        raise Fail("build.sh does not pin BASE and CAND")
     return text, vals
 
 
@@ -67,7 +67,7 @@ def check_pins(job, ledger, _a):
     _, vals = build_values(job)
     want = ledger["pins"]
     out = dict(build_sh=vals, ledger=want)
-    if (vals["BASE"], vals["CAND"], vals["RB"]) != (want["modem_base"], want["modem_cand"], want["radioberry"]):
+    if (vals["BASE"], vals["CAND"]) != (want["modem_base"], want["modem_cand"]):
         raise Fail(f"build.sh pins {vals} differ from the ledger {want}")
     out["live_main"] = ls_remote(MODEM, "refs/heads/main")
     out["live_pr_head"] = ls_remote(MODEM, f"refs/pull/{want['pr']}/head")
@@ -141,14 +141,25 @@ def check_flags(job, ledger, a):
 
 
 def check_fixtures(job, ledger, _a):
-    sys.path.insert(0, str(job))
+    """Every modem file the bundle takes exists at the baseline, and the job's pattern is bench_set.py's at its pin."""
+    import base64
     import make_bundle as M
+    import hour99 as H
     p, seen = ledger["pins"], []
-    for repo, rev, names in ((MODEM, p["modem_base"], M.MODEM_FILES),
-                             (RADIOBERRY, p["radioberry"], [f"tools/{n}" for n in M.RB_FILES])):
-        for name in names:
-            meta = gh_json(f"repos/{repo}/contents/{name}?ref={rev}")
-            seen.append(dict(repo=repo, commit=rev, path=name, blob=meta["sha"]))
+    for name in M.MODEM_FILES + ("third_party/m110-modem/m110d_chan/main.cpp",):
+        meta = gh_json(f"repos/{MODEM}/contents/{name}?ref={p['modem_base']}")
+        seen.append(dict(repo=MODEM, commit=p["modem_base"], path=name, blob=meta["sha"]))
+    meta = gh_json(f"repos/{RADIOBERRY}/contents/tools/bench_set.py?ref={p['radioberry']}")
+    text = base64.b64decode(meta["content"]).decode()
+    ns = {}
+    exec(compile(text[text.index("def pattern(np):"):text.index("def holds_eom(")], "bench_set", "exec"), ns)
+    import numpy as np
+    for mode in ("600S", "C3200VL", "D7L"):
+        start, n = H.phase(mode, 5), H.segment_bytes(mode)
+        if ns["pattern_bytes"](np, start + n, H.order(mode))[start:] != H.payload(mode, 5):
+            raise Fail(f"{mode}: the job's pattern differs from bench_set.py at {p['radioberry']}")
+    seen.append(dict(repo=RADIOBERRY, commit=p["radioberry"], path="tools/bench_set.py", blob=meta["sha"],
+                     check="pattern_bytes equals hour99.payload for 600S, C3200VL, D7L segment 5"))
     return dict(files=seen, numpy_wheel_sha256=M.WHEEL[1])
 
 

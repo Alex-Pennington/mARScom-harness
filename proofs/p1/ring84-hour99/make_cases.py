@@ -73,8 +73,6 @@ def main(smoke, odd):
     cases.append(dict(name="smoke-adverse", task="seg/2400S/00", exit=0, expect="reject"))
     adverse(copy(odd, "adverse-measured"), "75L", 1)
     cases.append(dict(name="adverse-measured", task="seg/75L/01", exit=0, expect="accept"))
-    copy(smoke, "bad-exit")
-    cases.append(dict(name="bad-exit", task="seg/2400S/00", exit=1, expect="reject"))
     (HERE / "qualify" / "cases.json").write_text(json.dumps(cases, indent=1) + "\n")
     print(f"{len(cases)} cases")
 

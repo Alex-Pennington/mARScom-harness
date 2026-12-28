@@ -54,8 +54,8 @@ build:
   command: bash workloads/marscom-modem/{JOB}/build.sh
   binaries:
 """)
-    for arm, tools in (("base", ("bM/bin/modem_tx_wav", "dsp/appc_tx", "bM/bin/m110d_tx", "bM/bin/m110_lan", "dsp/appc_rx",
-                                 "bM/bin/m110d_rx")), ("cand", ("bM/bin/m110_lan", "dsp/appc_rx", "bM/bin/m110d_rx"))):
+    for arm, tools in (("base", ("bM/bin/modem_tx_wav", "dsp/appc_tx", "bM/bin/m110d_tx", "conformance/m110d_chan",
+                                 "bM/bin/m110_lan", "dsp/appc_rx", "bM/bin/m110d_rx")), ("cand", ("bM/bin/m110_lan", "dsp/appc_rx", "bM/bin/m110d_rx"))):
         for t in tools:
             w(f'    build-{arm}/{t}: "{"0" * 64}"\n')
     w("""target:

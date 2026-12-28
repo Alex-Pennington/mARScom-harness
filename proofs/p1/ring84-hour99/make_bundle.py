@@ -1,9 +1,9 @@
 """Pack the bundle and pins.json with a fixed order and fixed times, so two builds give the same ZIP. Standard library only.
 
-    python3 -I make_bundle.py WORK JOB_DIR OUT.zip BASE CAND RB
+    python3 -I make_bundle.py WORK JOB_DIR OUT.zip BASE CAND
 
 The modem's Python comes from the baseline checkout, which build.sh leaves checked out last; the candidate changes no
-Python file. Binaries: build-base/ holds the transmitters and receivers of the baseline, build-cand/ the receivers of the
+Python file. Binaries: build-base/ holds the transmitters, the channel simulator and the receivers of the baseline, build-cand/ the receivers of the
 candidate. pins.json names both commits, every binary's SHA-256 and which receivers differ between the arms.
 """
 import hashlib
@@ -18,10 +18,10 @@ WHEEL = ("numpy-2.1.3-cp313-cp313-manylinux_2_17_aarch64.manylinux2014_aarch64.w
          "c181ba05ce8299c7aa3125c27b9c2167bca4a4445b7ce73d5febc411ca692e43")
 MODEM_FILES = ("conformance/runner_lib.py", "conformance/stream_rx.py", "conformance/progress_lib.py",
                "tools/live_110a.py", "tools/live_110d.py", "tools/modem_payload.py")
-RB_FILES = ("bench_set.py", "bench_sim.py", "bench_run.py", "rb_play.py", "rb_rx.py", "rb_tx_load.py")
 JOB_FILES = ("task.py", "verify.py", "hour99.py")
 RECEIVERS = {"m110_lan": "bM/bin/m110_lan", "appc_rx": "dsp/appc_rx", "m110d_rx": "bM/bin/m110d_rx"}
-TRANSMITTERS = {"modem_tx_wav": "bM/bin/modem_tx_wav", "appc_tx": "dsp/appc_tx", "m110d_tx": "bM/bin/m110d_tx"}
+TRANSMITTERS = {"modem_tx_wav": "bM/bin/modem_tx_wav", "appc_tx": "dsp/appc_tx", "m110d_tx": "bM/bin/m110d_tx",
+                "m110d_chan": "conformance/m110d_chan"}
 
 
 def sha(data):
@@ -36,15 +36,13 @@ def static_arm64(data, name):
         f"{name} is not static"
 
 
-def main(work, job, out, base, cand, rb):
+def main(work, job, out, base, cand):
     work, job = Path(work), Path(job)
     head = subprocess.check_output(["git", "-C", str(work / "modem"), "rev-parse", "HEAD"]).decode().strip()
     assert head == base, f"the modem checkout is at {head}, not the baseline"
     files, pins = {}, {"base": {}, "cand": {}}
     for name in MODEM_FILES:
         files[name] = ((work / "modem" / name).read_bytes(), 0o644)
-    for name in RB_FILES:
-        files["rb/" + name] = ((work / "rb" / "tools" / name).read_bytes(), 0o644)
     for name in JOB_FILES:
         files[name] = ((job / name).read_bytes(), 0o644)
     for arm, table in (("base", {**TRANSMITTERS, **RECEIVERS}), ("cand", RECEIVERS)):
@@ -64,7 +62,7 @@ def main(work, job, out, base, cand, rb):
             files[name] = (z.read(info), 0o755 if name.endswith(".so") or ".so." in name else 0o644)
     differ = sorted(t for t in RECEIVERS if pins["base"][t] != pins["cand"][t])
     assert "m110_lan" in differ, "the candidate serial receiver is byte-identical to the baseline: the ring is not in it"
-    manifest = {"commits": {"modem_base": base, "modem_cand": cand, "radioberry": rb, "numpy_wheel_sha256": WHEEL[1]},
+    manifest = {"commits": {"modem_base": base, "modem_cand": cand, "numpy_wheel_sha256": WHEEL[1]},
                 "candidate_cxxflags": "-DM110A_RESEARCH_SURVIVOR_RING", "binaries": pins, "receivers_differ": differ}
     files["pins.json"] = ((json.dumps(manifest, indent=1, sort_keys=True) + "\n").encode(), 0o644)
     with zipfile.ZipFile(out, "w") as z:
@@ -76,6 +74,6 @@ def main(work, job, out, base, cand, rb):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 7:
+    if len(sys.argv) != 6:
         sys.exit(__doc__)
     main(*sys.argv[1:])
