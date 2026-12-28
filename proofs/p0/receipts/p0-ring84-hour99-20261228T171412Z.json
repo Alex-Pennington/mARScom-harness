@@ -1,0 +1,476 @@
+{
+ "checks": {
+  "candidate": {
+   "added_lines": 48,
+   "ahead_by": 1,
+   "behind_by": 0,
+   "files": [
+    "third_party/m110-modem/src/modem/viterbi.h"
+   ],
+   "macro": "M110A_RESEARCH_SURVIVOR_RING",
+   "removed_lines": 0,
+   "result": "pass"
+  },
+  "fixtures": {
+   "files": [
+    {
+     "blob": "b07582ce5c472bcf73a334fb92b43fbc877efa89",
+     "commit": "8441166b4dd64f29d19ceba52734959649945981",
+     "path": "conformance/runner_lib.py",
+     "repo": "Alex-Pennington/mARScom-modem"
+    },
+    {
+     "blob": "918e732bdf20f1d50a4eb2cb3517bdbae131eefa",
+     "commit": "8441166b4dd64f29d19ceba52734959649945981",
+     "path": "conformance/stream_rx.py",
+     "repo": "Alex-Pennington/mARScom-modem"
+    },
+    {
+     "blob": "ace271ff44209e119891f9a3da73f5264b46b2ce",
+     "commit": "8441166b4dd64f29d19ceba52734959649945981",
+     "path": "conformance/progress_lib.py",
+     "repo": "Alex-Pennington/mARScom-modem"
+    },
+    {
+     "blob": "539c044e0b9b679507bb100d2fc93c2013c1b802",
+     "commit": "8441166b4dd64f29d19ceba52734959649945981",
+     "path": "tools/live_110a.py",
+     "repo": "Alex-Pennington/mARScom-modem"
+    },
+    {
+     "blob": "de60223b35ecac434ff5eef2855cf3696ce82872",
+     "commit": "8441166b4dd64f29d19ceba52734959649945981",
+     "path": "tools/live_110d.py",
+     "repo": "Alex-Pennington/mARScom-modem"
+    },
+    {
+     "blob": "093f7329a5650fe7ea70724373aa5563b2ee9ad3",
+     "commit": "8441166b4dd64f29d19ceba52734959649945981",
+     "path": "tools/modem_payload.py",
+     "repo": "Alex-Pennington/mARScom-modem"
+    },
+    {
+     "blob": "b44a3306f02f748eec498df6b302b4c971ce2b15",
+     "commit": "8441166b4dd64f29d19ceba52734959649945981",
+     "path": "third_party/m110-modem/m110d_chan/main.cpp",
+     "repo": "Alex-Pennington/mARScom-modem"
+    },
+    {
+     "blob": "49df12564cf8f7ee3552674dacd9ff085842ae6a",
+     "check": "pattern_bytes equals hour99.payload for 600S, C3200VL, D7L segment 5",
+     "commit": "76dccac0736710b564671bb205f0e9b74951b72f",
+     "path": "tools/bench_set.py",
+     "repo": "Alex-Pennington/greybeard-radioberry"
+    }
+   ],
+   "numpy_wheel_sha256": "c181ba05ce8299c7aa3125c27b9c2167bca4a4445b7ce73d5febc411ca692e43",
+   "result": "pass"
+  },
+  "flags": {
+   "bundle_pins": ".work/pins-bundle.json",
+   "cmake_projects_with_flags": 2,
+   "macro": "M110A_RESEARCH_SURVIVOR_RING",
+   "receivers_differ": [
+    "m110_lan"
+   ],
+   "result": "pass"
+  },
+  "modes": {
+   "counts": {
+    "appc": 31,
+    "appd": 55,
+    "serial": 13
+   },
+   "data_s_per_mode": 3600,
+   "manifest": {
+    "commit": "19fd35c8f00a3be7ee7ef8d773c66b6ce8e73d20",
+    "path": "workloads/mars-suite/recording-decode/modes.py",
+    "repository": "https://github.com/Alex-Pennington/greybeard-pi-cluster",
+    "why": "greybeard-radioberry bench-99.yml pins this commit and makes its hours from this list"
+   },
+   "result": "pass",
+   "segment_s": 60,
+   "segments": 60,
+   "tasks": 5940
+  },
+  "pins": {
+   "build_sh": {
+    "BASE": "8441166b4dd64f29d19ceba52734959649945981",
+    "CAND": "10108a145847b6289dad0a79e87206e9a10f9016"
+   },
+   "ledger": {
+    "cluster_at_design": "09a315c58a52d20dbcee422a20b5838cb56fa5c1",
+    "issue": 84,
+    "modem_base": "8441166b4dd64f29d19ceba52734959649945981",
+    "modem_cand": "10108a145847b6289dad0a79e87206e9a10f9016",
+    "pr": 90,
+    "radioberry": "76dccac0736710b564671bb205f0e9b74951b72f",
+    "verified_live": "2026-12-28: refs/heads/main = modem_base, refs/pull/90/head = modem_cand"
+   },
+   "live_main": "8441166b4dd64f29d19ceba52734959649945981",
+   "live_pr_head": "10108a145847b6289dad0a79e87206e9a10f9016",
+   "main_moved": false,
+   "note": "modem main is the pinned baseline",
+   "pr_head_sha": "10108a145847b6289dad0a79e87206e9a10f9016",
+   "pr_state": "open",
+   "result": "pass"
+  },
+  "receipts": {
+   "cluster": {
+    "clone_head": "4e03a2d1691d8f8fa1066a89d6f55f66bf19303d",
+    "files_pinning_candidate": [
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v2/README.md",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v2/build.sh",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v2/qualify/changed-bytes/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v2/qualify/failed-base-only/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v2/qualify/failed-both/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v2/qualify/failed-cand-only/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v2/qualify/false-identical/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v2/qualify/good/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v2/qualify/other-binary/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v2/qualify/other-task/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v2/qualify/overlong-under-cap/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v2/qualify/oversized-stream/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v2/qualify/short-segment/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v2/qualify/smoke-adverse/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v2/qualify/stream-over-cap-measurement/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v2/qualify/stream-over-cap/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v2/qualify/swapped-order/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v2/qualify/wrong-count/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v2/submission.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v3/README.md",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v3/build.sh",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v3/qualify/changed-bytes/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v3/qualify/failed-base-only/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v3/qualify/failed-both/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v3/qualify/failed-cand-only/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v3/qualify/false-identical/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v3/qualify/good/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v3/qualify/other-binary/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v3/qualify/other-task/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v3/qualify/overlong-under-cap/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v3/qualify/oversized-stream/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v3/qualify/short-segment/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v3/qualify/smoke-adverse/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v3/qualify/stream-over-cap-measurement/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v3/qualify/stream-over-cap/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v3/qualify/swapped-order/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v3/qualify/wrong-count/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64-v3/submission.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64/README.md",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64/build.sh",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64/qualify/changed-bytes/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64/qualify/false-identical/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64/qualify/good/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64/qualify/other-binary/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64/qualify/other-task/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64/qualify/oversized-stream/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64/qualify/short-segment/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64/qualify/smoke-adverse/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64/qualify/swapped-order/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64/qualify/wrong-count/result.json",
+      "pins_base": true
+     },
+     {
+      "file": "workloads/marscom-modem/p1-ring84-hour99-arm64/submission.json",
+      "pins_base": true
+     }
+    ]
+   },
+   "decision": "no matching one-hour receipt: run P1",
+   "known_non_matching": [
+    {
+     "what": "PR #90 body: 198/198 64-byte payloads across 99 profiles, offline loopback, x86",
+     "why_not": "short loopback, no hour"
+    },
+    {
+     "what": "tests/sindri/84 decision-byte identity (257,285 bytes) and 30 whole/stream pairs",
+     "why_not": "kernel and short-message study"
+    },
+    {
+     "what": "greybeard-pi-cluster sindri-viterbi-ring-arm64 (cluster PR #89)",
+     "why_not": "a different study: kernel timing and 34 short cases, not 3,600 s per mode"
+    }
+   ],
+   "ledger_receipts": 1,
+   "result": "pass",
+   "reusable": []
+  },
+  "verifier": {
+   "cases": [
+    {
+     "case": "good",
+     "expect": "accept",
+     "got": "accept",
+     "said": "accept"
+    },
+    {
+     "case": "wrong-count",
+     "expect": "reject",
+     "got": "reject",
+     "said": "reject: cand: wrong is 1, the bytes give 0"
+    },
+    {
+     "case": "changed-bytes",
+     "expect": "reject",
+     "got": "reject",
+     "said": "reject: base: delivered bytes differ from the record"
+    },
+    {
+     "case": "other-task",
+     "expect": "reject",
+     "got": "reject",
+     "said": "reject: result is of another task"
+    },
+    {
+     "case": "false-identical",
+     "expect": "reject",
+     "got": "reject",
+     "said": "reject: cand: delivered bytes differ from the record"
+    },
+    {
+     "case": "other-binary",
+     "expect": "reject",
+     "got": "reject",
+     "said": "reject: cand: receiver binary is not the pinned one"
+    },
+    {
+     "case": "swapped-order",
+     "expect": "reject",
+     "got": "reject",
+     "said": "reject: arm order"
+    },
+    {
+     "case": "smoke-adverse",
+     "expect": "reject",
+     "got": "reject",
+     "said": "reject: smoke task must be exact in both arms and identical"
+    },
+    {
+     "case": "other-pins",
+     "expect": "reject",
+     "got": "reject",
+     "said": "reject: segment length or pins differ"
+    },
+    {
+     "case": "oversized-stream",
+     "expect": "reject",
+     "got": "reject",
+     "said": "reject: unreadable result: ValueError: got-cand.z gives more than 137536 bytes"
+    },
+    {
+     "case": "short-segment",
+     "expect": "reject",
+     "got": "reject",
+     "said": "reject: segment length or pins differ"
+    },
+    {
+     "case": "stream-over-cap",
+     "expect": "reject",
+     "got": "reject",
+     "said": "reject: unreadable result: ValueError: got-cand.z gives more than 137536 bytes"
+    },
+    {
+     "case": "stream-over-cap-measurement",
+     "expect": "reject",
+     "got": "reject",
+     "said": "reject: unreadable result: ValueError: got-cand.z gives more than 137536 bytes"
+    },
+    {
+     "case": "failed-cand-only",
+     "expect": "accept",
+     "got": "accept",
+     "said": "accept"
+    },
+    {
+     "case": "failed-base-only",
+     "expect": "accept",
+     "got": "accept",
+     "said": "accept"
+    },
+    {
+     "case": "failed-both",
+     "expect": "accept",
+     "got": "accept",
+     "said": "accept"
+    },
+    {
+     "case": "overlong-under-cap",
+     "expect": "accept",
+     "got": "accept",
+     "said": "accept"
+    }
+   ],
+   "result": "pass"
+  }
+ },
+ "harness_commit": "0a8311cd23458c972d99349cc4e03651d12bc650",
+ "job": "ring84-hour99",
+ "job_files": {
+  "README.md": "62f0693c698601a037f764d54c1cfe0fa43d21317a328abd5d3540b84e0c9aa2",
+  "build.sh": "3275fd02ab1c020bfa65d34d166ffbd7449511c202d1b63a8a1f18a39de52d79",
+  "findings-75L-memory.md": "caae06f7f8a7d2db3f04eb51b4421ae32556e88711f124f546dbff7ac3fbd045",
+  "gen_job.py": "ced883e61f5ba769750bc8623f04813e8f644e15b1cd3bc8be293c7efddc35f5",
+  "hour99.py": "1aad11b836c4e8ba990058a7e8878e94ca8c92306cf4e0b442664c0a522d5787",
+  "job.yaml": "97b26d2bf9cd977197277bd59945a355809ca82ec6f0e2233285d1469960116a",
+  "make_bundle.py": "549e3a0c27552a28a6ff3d2e77ab11a08472704308b57ed023d42704e35d6160",
+  "make_cases.py": "9f74f1785d2dd91d7cf97345a27b9c5c6f6aaf9a45b8299d79ce7188b793983f",
+  "submission.json": "8cc2c3550cb7cd92e2d92870f6a85555326a03be8cc610f4e3db1ea22c9139c7",
+  "summarize.py": "043bb6e5ff34dd175fac177eabd4f7f5a45acac05e2704b5b23e1b023efedcf6",
+  "task.py": "20c23590eb0bd74e3396dbfc609b5ad1bfd833a26b680ec243e23323714e7202",
+  "verify.py": "85641efb3d21bc5a286194860c123c5aada362ce0215bda13cc644ec2893fef4"
+ },
+ "ledger": "proofs/ledger/ring84-hour99.json",
+ "ledger_sha256": "6c789283433e577912373046205f6e249447cca9e5965a67f5e64a7e897c7ac7",
+ "schema": "p0/1",
+ "started": "2026-12-28T17:14:12+00:00",
+ "verdict": "pass"
+}

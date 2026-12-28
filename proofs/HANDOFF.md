@@ -33,6 +33,28 @@ State on 2026-12-28.
   Its job folder is the harness copy at d7e7df7, plus the pins submit.py wrote in `job.yaml` and `README.md`. Nothing is
   running. No build or submission has been started since build 3.
 
+## State on 2026-12-28 (work/P1-v3, based on b55f401): v3 QUEUED
+
+* The job is rerun as `marscom-modem/p1-ring84-hour99-arm64-v3` with `peak_ram_mib` 448 (v2: 320), on the owner's ruling of
+  2026-12-28 in Tyr's dialog ("Raise limit, rerun"). The reason is `proofs/p1/ring84-hour99/findings-75L-memory.md`. Nothing
+  else changed: modes, segments, steps and the other limits are as in v2. The README and the code comment state the limit by
+  the measurements only, because the cluster review refuses text that claims an approval.
+* Cluster PR #94 (https://github.com/Alex-Pennington/greybeard-pi-cluster/pull/94), MERGED, head `17c02cf234bd`. Build run
+  52341893107: measured 252.2 MiB and 55.4 s. Review of 3e1ced55: CHANGES NEEDED (approval claim in README and gen_job.py
+  comment; tree peak figure not in the findings table). Fixed, review of 17c02cf2: APPROVED.
+* **JOB: QUEUED**, request `1798477692502301797-c925a4172938`, Pi lane, no request ahead of it.
+* P0 against the v2 bundle pins and the v3 clone: `proofs/p0/receipts/p0-ring84-hour99-20261228T171412Z.json`, SHA-256
+  `0f1525889b771147df1f4bebc080aa092e0d2b18c5cbb5aff13a2a5454f310e3`. An earlier run from this branch, `...T163336Z.json`, ran before the README fix.
+  `qualify/cases.json` carries no limit, so make_cases.py was not rerun.
+* The v2 receipt in `proofs/ledger/ring84-hour99.json` stays (status `incomplete`). The v3 receipt is not written yet.
+
+## Steps left for JOB: ENDED (v3 job)
+
+1. The request runs by itself; its end is posted as a comment on PR #94.
+2. At `JOB: ENDED`, comment `Question for Tyr:` asking for `summarize.py` output and its SHA-256, as the job README says.
+3. Write the v3 receipt into `proofs/ledger/ring84-hour99.json` `receipts[]` (kind P1, status, PR #94, job commit, bundle
+   SHA-256, summary SHA-256, per-mode verdicts, missing, differing and failed segments), then open the harness PR.
+
 ## State on 2026-12-28 (work/P0-1-review-fixes)
 
 * All six findings of review 1 are fixed in `proofs/p1/ring84-hour99/` (verify.py bounds, failed arms rejected, task.py
