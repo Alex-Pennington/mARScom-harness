@@ -18,6 +18,12 @@ State on 2026-12-28, branch `work/P0-1-worker`.
   real smoke attempt is in the clone at `.tmp/submit/marscom-modem/p1-ring84-hour99-arm64/smoke/`.
 * The coordinator accepted the m110d_chan channel swap for the first comparison (question dialog, 2026-12-28).
 
+* Qualify cases rebuilt from the real arm64 smoke attempt: 10 cases, each verdict as expected against the bundle's
+  pins.json (run 52289528696's bundle). The measurement keeps no other attempt, so there are no odd-seed cases.
+* The smoke task has its own group, so the next build measures 4800S as well. `peak_ram_mib` is 320 (measured 251 MiB,
+  75L/01). `expected_seconds` stays 1800 until 4800S is measured.
+* P0 passed every check against that bundle's pins: `proofs/p0/receipts/p0-ring84-hour99-20261228T121040Z.json`.
+
 ## Next, in order
 
 1. In the scratch clone: `python3 -B provision/submit.py marscom-modem/p1-ring84-hour99-arm64`. Rerunning it is always
