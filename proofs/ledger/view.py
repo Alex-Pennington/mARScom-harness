@@ -8,25 +8,44 @@ import json
 import sys
 from pathlib import Path
 
-MODES, SEGMENTS = 99, 5940
+sys.path.insert(0, str(Path(__file__).resolve().parent))      # python3 -I leaves the script's folder off the path
+sys.dont_write_bytecode = True
+import checks as K  # noqa: E402
+
 PROTOCOL = "99 modes x 60 separate transmissions of 60 s. NOT a continuous hour."
+LIMITS = ("not a continuous hour of reception: each mode is 60 separate transmissions of 60 s",
+          "one simulated channel only, the bench cable (20 Hz offset, 50 ppm clock error, 40 dB in 3 kHz): "
+          "no MIL-STD table channel",
+          "no radio, real time, interoperability or speed")
+STOPPED = "stopped, not a result"
+CONTRADICTS = "not passed: the record contradicts itself"
 
 
-def verdict(r):
-    """The wording of a run. A pass needs the figures, never the status string alone."""
-    v, accepted = r.get("verdicts") or {}, r.get("segments_accepted")
-    if r.get("status") == "stopped" or r.get("cluster_state") == "interrupted":
-        return "stopped, not a result"
-    if r.get("status") != "complete" or accepted != SEGMENTS or v.get("incomplete", 0) or r.get("missing_segments"):
-        return "incomplete"
-    if v.get("identical") == MODES and not v.get("differs") and not v.get("failed"):
-        return "passed"
-    differ, failed = v.get("differs", 0), v.get("failed", 0)
-    if failed:
-        return f"complete, not passed: {differ} modes differ, {failed} modes failed in both arms"
-    if differ:
-        return f"complete, {differ} modes differ"
-    return "incomplete"
+def judge(r, detail):
+    """The wording of a run and the contradictions behind it. A pass needs a checked record, never the status alone."""
+    if K.stopped(r):
+        return STOPPED, []
+    if r.get("status") != "complete":
+        return "incomplete", []
+    why = K.complete_problems(r)
+    if r.get("detail"):
+        if detail is None:
+            why.append("the detail file is absent or does not match its recorded SHA-256")
+        else:
+            why += K.detail_problems(r, detail)
+            if (detail.get("segments_per_mode"), detail.get("segment_s")) != (K.PER_MODE, 60) \
+                    or len(detail.get("modes") or []) != K.MODES:
+                why.append("the detail file is not of 99 modes x 60 segments of 60 s")
+    if why:
+        return CONTRADICTS, why
+    v = r["verdicts"]
+    if v["failed"]:
+        return f"complete, not passed: {v['differs']} modes differ, {v['failed']} modes failed in both arms", []
+    if v["differs"]:
+        return f"complete, {v['differs']} modes differ", []
+    if not all(r.get(k) for k in ("run", "test", "build", "processor", "detail")):
+        return "complete, not yet checked by record.py", []
+    return "passed", []
 
 
 def ranges(numbers):
@@ -39,15 +58,29 @@ def ranges(numbers):
     return ", ".join(str(a) if a == b else f"{a}-{b}" for a, b in out)
 
 
-def features(arm):
+def features(arm, flags):
+    """What was switched on. Only the run's flags say whether it is the default build."""
     on = (arm or {}).get("features_on")
     if on is None:
         return "not recorded"
-    return ", ".join(f"{f['name']} (PR #{f['pr']})" for f in on) or "none (default build)"
+    names = ", ".join(f"{f.get('name', 'unnamed')} (PR #{f.get('pr', '?')}"
+                      + (f"; {f['limit']}" if f.get("limit") else "") + ")" for f in on) or "none"
+    return names + (" (default build)" if flags == "" else "")
+
+
+def skipped_lines(arm):
+    skipped = (arm or {}).get("not_exercised")
+    out = ["  - NOT exercised:" + (" not recorded" if skipped is None else "" if skipped else " nothing listed")]
+    for s in skipped or []:
+        if isinstance(s, dict):
+            s = (s.get("name", "unnamed") + (f" (PR #{s['pr']})" if s.get("pr") else "")
+                 + (f": {s['why']}" if s.get("why") else ""))
+        out.append(f"    - {s}")
+    return out
 
 
 def load(ledger_dir):
-    """Every ledger, its runs newest first, and the exact counts of each run from its detail file."""
+    """Every ledger, and its runs newest first with their verdicts and the exact counts from their detail files."""
     ledgers, runs = [], []
     for path in sorted(Path(ledger_dir).glob("*.json")):
         data = json.loads(path.read_bytes())
@@ -55,54 +88,64 @@ def load(ledger_dir):
             continue
         ledgers.append((path.name, data))
         for r in data.get("receipts", []):
-            exact = None
-            detail = Path(ledger_dir) / Path((r.get("detail") or {}).get("file") or "absent").name
-            if detail.is_file():
-                modes = json.loads(detail.read_bytes())["modes"]
-                exact = {a: sum(m["arms"][a]["exact"] for m in modes) for a in ("base", "cand")}
-            runs.append(dict(receipt=r, ledger=data, file=path.name, exact=exact,
-                             name=r.get("run") or r.get("request", "unnamed")))
-    runs.sort(key=lambda x: (x["receipt"].get("ended_utc", ""), x["name"]), reverse=True)
+            detail = K.load_detail(ledger_dir, r)
+            try:
+                exact = {a: sum(m["arms"][a]["exact"] for m in detail["modes"]) for a in ("base", "cand")}
+            except (KeyError, TypeError):
+                exact = None
+            said, why = judge(r, detail)
+            runs.append(dict(receipt=r, ledger=data, file=path.name, exact=exact, verdict=said, why=why,
+                             name=r.get("run") or r.get("request") or "unnamed"))
+    runs.sort(key=lambda x: (x["receipt"].get("ended_utc") or "", x["name"]), reverse=True)
     return ledgers, runs
 
 
+def flags_of(run, arm):
+    return ((run["receipt"].get("build") or {}).get("cxxflags") or {}).get(arm)
+
+
 def arm_of(run, arm):
-    """The ledger's arms block for one side, only when it names the commit the receipt ran."""
+    """The ledger's arms block for one side, only when it names the commit and the flags the receipt ran."""
     block = (run["ledger"].get("arms") or {}).get(arm) or {}
-    key = "modem_base" if arm == "base" else "modem_cand"
-    return block if block.get("commit") == run["receipt"].get(key) else {}
+    commit = run["receipt"].get("modem_base" if arm == "base" else "modem_cand")
+    agrees = block.get("commit") == commit and flags_of(run, arm) is not None \
+        and block.get("cxxflags") == flags_of(run, arm)
+    return block if agrees else {}
+
+
+def on_in(run, arm="cand"):
+    return features(arm_of(run, arm), flags_of(run, arm))
 
 
 def run_section(run):
     r = run["receipt"]
-    out = [f"### {run['name']}: {verdict(r)}", "",
-           f"- Date: {r.get('started_utc', 'not recorded')} to {r.get('ended_utc', 'not recorded')}"]
+    out = [f"### {run['name']}: {run['verdict']}", ""]
+    out += [f"- Contradiction: {w}" for w in run["why"]]
+    out.append(f"- Date: {r.get('started_utc') or 'not recorded'} to {r.get('ended_utc') or 'not recorded'}")
     p = r.get("processor") or {}
     out.append(f"- Processor: {p.get('type') or 'not recorded'}, {p.get('arch') or 'arch not recorded'}, "
                f"kernel {p.get('kernel') or 'not recorded'}, Python {p.get('python') or 'not recorded'}")
     for arm, key, label in (("base", "modem_base", "Baseline"), ("cand", "modem_cand", "Candidate")):
-        a = arm_of(run, arm)
-        flags = ((r.get("build") or {}).get("cxxflags") or {}).get(arm, a.get("cxxflags"))
-        out += [f"- {label}: {r.get(key, 'not recorded')}",
+        flags = flags_of(run, arm)
+        out += [f"- {label}: {r.get(key) or 'not recorded'}",
                 f"  - flags: {'not recorded' if flags is None else flags or 'none'}",
-                f"  - features on: {features(a)}"]
-        skipped = a.get("not_exercised")
-        out.append("  - NOT exercised:" + (" not recorded" if skipped is None else " nothing listed" if not skipped else ""))
-        out += [f"    - {s}" for s in skipped or []]
-    out.append(f"- Segments accepted: {r.get('segments_accepted')} of {r.get('segments_planned')}")
+                f"  - features on: {on_in(run, arm)}"] + skipped_lines(arm_of(run, arm))
+    accepted, planned = r.get("segments_accepted"), r.get("segments_planned")
+    out.append(f"- Segments accepted: {'not recorded' if accepted is None else accepted} of "
+               f"{'not recorded' if planned is None else planned}")
     v = r.get("verdicts") or {}
-    out.append("- Modes: " + ", ".join(f"{v.get(k, 0)} {k}" for k in ("identical", "differs", "failed", "incomplete")))
+    out.append("- Modes: " + ", ".join(f"{v.get(k, '?')} {k}" for k in K.VERDICTS))
     for k in ("differs", "failed"):
         names = (r.get("verdict_modes") or {}).get(k)
         if names:
             out.append(f"  - {k}: {', '.join(names)}")
-    if run["exact"] and v.get("identical") is not None:
+    if run["exact"]:
         out.append(f"- Exact segments: baseline {run['exact']['base']}, candidate {run['exact']['cand']}")
-    missing = r.get("missing_segments") or {}
+    missing = r.get("missing_segments")
     if not missing:
-        out.append("- Missing segments: none")
+        out.append(f"- Missing segments: {'not recorded' if missing is None else 'none'}")
     else:
-        none = [m for m, k in missing.items() if len(k) == 60]
+        none = [m for m, k in missing.items() if len(k) == K.PER_MODE]
         out.append(f"- Missing segments: {sum(map(len, missing.values()))}, in {len(missing)} modes")
         if none:
             out.append(f"  - no accepted segment at all: {len(none)} modes")
@@ -114,34 +157,42 @@ def run_section(run):
         links.append((label, ref.removeprefix("proofs/") if ref else None))
     links.append(("ledger", f"ledger/{run['file']}"))
     out += [f"  - [{label}]({url})" for label, url in links if url]
+    if r.get("p0_note"):
+        out.append(f"  - {r['p0_note']}")
     return out + [""]
 
 
 def core_section(core, ledgers, runs):
     commit = core["commit"]
-    out = [f"### {commit[:8]}: {core['what']}", "", f"- Commit: {commit}"]
+    out = [f"### {commit[:8]}: {core['what']}", ""]
     as_cand = [x for x in runs if x["receipt"].get("modem_cand") == commit]
-    as_base = [x for x in runs if x["receipt"].get("modem_base") == commit
-               and verdict(x["receipt"]) != "stopped, not a result"]
-    passed = [x for x in as_cand if verdict(x["receipt"]) == "passed"]
+    as_base = [x for x in runs if x["receipt"].get("modem_base") == commit and x["verdict"] != STOPPED]
+    newest = next((x for x in as_cand if x["verdict"] != STOPPED), None)
+    if newest and newest["verdict"] != "passed":
+        out.append(f"- The newest run as candidate did not pass: {newest['name']}, {newest['verdict']}.")
+    out.append(f"- Commit: {commit}")
+    passed = [x for x in as_cand if x["verdict"] == "passed"]
     if passed:
         x = passed[0]
-        out.append(f"- Passed as candidate in {x['name']}, with this switched on: {features(arm_of(x, 'cand'))}.")
-        default = any(arm_of(y, a).get("features_on") == [] for y in as_cand + as_base
-                      for a, k in (("base", "modem_base"), ("cand", "modem_cand")) if y["receipt"].get(k) == commit)
-        if not default:
-            out.append("- Its default build has no run.")
+        out.append(f"- Passed as candidate in {x['name']}, with this switched on: {on_in(x)}.")
     elif as_base:
-        x = max(as_base, key=lambda y: (y["receipt"].get("segments_accepted", 0), y["receipt"].get("ended_utc", "")))
+        x = max(as_base, key=lambda y: (y["receipt"].get("segments_accepted") or 0,
+                                        y["receipt"].get("ended_utc") or ""))
         count = (f"exact in {x['exact']['base']} of {x['receipt'].get('segments_accepted')} accepted segments"
                  if x["exact"] else "exact count not recorded")
-        out.append(f"- Only served as the baseline: {count} in {x['name']}. No passing run as candidate.")
+        out.append(f"- {'Served' if as_cand else 'Only served'} as the baseline: {count} in {x['name']}. "
+                   "No passing run as candidate.")
     elif as_cand:
         out.append("- No complete passing run.")
     else:
         out.append("- Has no run.")
-    if as_cand and not passed:
-        out += [f"- Ran as candidate, not passed: {x['name']}, {verdict(x['receipt'])}." for x in as_cand]
+    if as_cand:
+        out.append("- Runs as candidate, newest first:")
+        out += [f"  - {x['name']}: {x['verdict']}; switched on: {on_in(x)}" for x in as_cand]
+    default = any(flags_of(x, a) == "" for a, side in (("base", as_base), ("cand", as_cand))
+                  for x in side if x["verdict"] != STOPPED)
+    if passed and not default:
+        out.append("- Its default build has no run.")
     for name, data in ledgers:
         arm = (data.get("arms") or {}).get("cand") or {}
         if arm.get("commit") == commit and not data.get("receipts"):
@@ -157,13 +208,16 @@ def render(ledger_dir):
            "Written by `ledger/view.py` from the ledger. Do not edit.", "", PROTOCOL, "",
            '"passed" means: all 99 modes identical between baseline and candidate, 5940 of 5940 segments accepted.',
            "A pass belongs to the commit AND to what was switched on.", "",
-           "## Which core commit last passed", ""]
-    passed = [x for x in runs if verdict(x["receipt"]) == "passed"]
+           "Limits of every run:", ""] + [f"- {x}" for x in LIMITS] + ["", "## Which core commit last passed", ""]
+    passed = [x for x in runs if x["verdict"] == "passed"]
     if passed:
         x = passed[0]
         out += [f"- {x['receipt']['modem_cand']}",
-                f"- run {x['name']}, ended {x['receipt'].get('ended_utc', 'not recorded')}",
-                f"- switched on: {features(arm_of(x, 'cand'))}", ""]
+                f"- run {x['name']}, ended {x['receipt'].get('ended_utc') or 'not recorded'}",
+                f"- switched on: {on_in(x)}",
+                "- passed means the candidate delivered the same as the baseline; exact segments: "
+                + (f"baseline {x['exact']['base']}, candidate {x['exact']['cand']}, of {K.SEGMENTS}"
+                   if x["exact"] else "not recorded"), ""]
     else:
         out += ["- none", ""]
     out += ["## Runs, newest first", ""]
@@ -178,7 +232,8 @@ def render(ledger_dir):
             out += [f"### {data.get('job', name)}: prepared, not run", ""]
             for arm, label in (("base", "Baseline"), ("cand", "Candidate")):
                 a = (data.get("arms") or {}).get(arm) or {}
-                out.append(f"- {label}: {a.get('commit', 'not recorded')}, features on: {features(a)}")
+                out += [f"- {label}: {a.get('commit', 'not recorded')}",
+                        f"  - features on: {features(a, a.get('cxxflags'))}"] + skipped_lines(a)
             out += [f"- [ledger](ledger/{name})", ""]
     out += ["## Core commits", ""]
     for core in cores:

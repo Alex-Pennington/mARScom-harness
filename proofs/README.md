@@ -51,8 +51,12 @@ A run is 99 modes x 60 separate transmissions of 60 s. It is NOT a continuous ho
 python3 -I proofs/ledger/record.py proofs/ledger/JOB.json REQUEST --job-dir JOBS/REQUEST-1 --bundle SHA256.zip --cluster CLUSTER_CLONE
 ```
 
-`record.py` writes nothing when the bundle, the accepted results, the recomputed counts or the summary hash disagree with
-the receipt. It writes `ledger/RUN-detail.json`. It only reads the controller's files.
+`record.py` writes nothing when the bundle, the accepted results, the figures recomputed from the delivered bytes, the
+recomputed counts, the `arms` block, the status against the controller's job state (`JOBS/../requests/REQUEST/job`) or the
+summary hash disagree with the receipt. It writes `ledger/RUN-detail.json`. It only reads the controller's files.
+
+A `features_on` entry may carry `limit`, how far the run exercised it. A `not_exercised` entry is a string, or
+`{name, pr, why}` with `pr` and `why` optional.
 
 ### Compare two runs
 
@@ -60,8 +64,9 @@ the receipt. It writes `ledger/RUN-detail.json`. It only reads the controller's 
 python3 -I proofs/ledger/compare.py ring84-hour99-v2 ring84-hour99-v3
 ```
 
-Exit 0: the candidates delivered the same in every mode complete in both. Exit 1: they differ. Exit 2: NOT COMPARABLE,
-with the reasons. An absent fact is never taken as "same".
+Exit 0: all 99 modes compared, and the candidates delivered the same in each. Exit 1: they differ. Exit 2: NOT
+COMPARABLE, with the reasons. Exit 3: the same in every mode compared, but some modes were not compared. An absent fact
+is never taken as "same".
 
 ### Regenerate the view
 

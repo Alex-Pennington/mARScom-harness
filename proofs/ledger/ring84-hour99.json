@@ -57,11 +57,7 @@
    "commit": "8441166b4dd64f29d19ceba52734959649945981",
    "cxxflags": "",
    "features_on": [],
-   "not_exercised": [
-    "a continuous hour of reception: each mode is 60 separate transmissions of 60 s",
-    "any channel but the one simulated bench cable (20 Hz offset, 50 ppm clock error, 40 dB in 3 kHz); no MIL-STD table channel",
-    "radio, real time, interoperability and speed"
-   ]
+   "not_exercised": []
   },
   "cand": {
    "commit": "10108a145847b6289dad0a79e87206e9a10f9016",
@@ -69,15 +65,13 @@
    "features_on": [
     {
      "name": "Viterbi survivor ring",
-     "pr": 90
+     "pr": 90,
+     "limit": "12 serial modes only"
     }
    ],
    "not_exercised": [
-    "the survivor ring in the 86 Appendix C and D modes: both arms ran a byte-identical receiver there",
-    "the candidate's default build, ring off",
-    "a continuous hour of reception: each mode is 60 separate transmissions of 60 s",
-    "any channel but the one simulated bench cable (20 Hz offset, 50 ppm clock error, 40 dB in 3 kHz); no MIL-STD table channel",
-    "radio, real time, interoperability and speed"
+    "the survivor ring in 87 modes (the 86 Appendix C and D modes: both arms ran a byte-identical receiver there; and 4800S: it is uncoded, so the decoder is not used). It is exercised in 12 serial modes",
+    "the candidate's default build, ring off"
    ]
   }
  },
@@ -6283,7 +6277,8 @@
    "detail": {
     "file": "proofs/ledger/ring84-hour99-v1-detail.json",
     "sha256": "5ea1286b05bd2919eef294bd0358660b3174b1be0cbf62eb5170bdcd47c820cc"
-   }
+   },
+   "p0_note": "No P0 receipt is linked to this run."
   },
   {
    "kind": "P1",

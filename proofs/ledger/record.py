@@ -3,8 +3,9 @@
     python3 -I record.py JOB.json REQUEST --job-dir JOBS/REQUEST-1 --bundle SHA256.zip --cluster CLUSTER_CLONE
 
 It checks first and writes only when everything agrees: the bundle's SHA-256, the bundle and commits named by every
-accepted result, the accepted count, verdicts and missing segments recomputed from the results, and the hash of the
-summary file. Then it adds "run", "test", "build", "processor", "limits" and "detail" to the receipt and writes
+accepted result, every result's figures recomputed from the bytes its receivers delivered, the accepted count, verdicts
+and missing segments recomputed from the results, the commits and flags of the ledger's arms block, the status against
+the controller's job state (JOBS/../requests/REQUEST/job), and the hash of the summary file. Then it adds "run", "test", "build", "processor", "limits" and "detail" to the receipt and writes
 RUN-detail.json next to the ledger file. It reads the job folder, the bundle and the clone, and never writes to them.
 """
 import argparse
@@ -15,12 +16,13 @@ import subprocess
 import sys
 import types
 import zipfile
+import zlib
 from pathlib import Path
 
 ARMS = ("base", "cand")
 SAME = ("got_sha256", "found", "messages", "eom", "failed")
 RECEIVER = dict(serial="m110_lan", appc="appc_rx", appd="m110d_rx")
-BOARD = "Raspberry Pi 4 Model B"
+CAP_FACTOR, CAP_PAD = 4, 64 * 1024      # verify.py's bound on what one receiver may deliver
 MEASURING = ("task.py", "hour99.py", "verify.py")
 MODEM_DIRS = ("conformance/", "tools/")
 
@@ -59,6 +61,32 @@ def job_module(source):
     return module
 
 
+def delivered(z, arm, sent):
+    """The bytes one receiver delivered, decompressed within verify.py's bound."""
+    limit = CAP_FACTOR * len(sent) + CAP_PAD
+    with z.open(f"attempt/got-{arm}.z") as f:
+        raw = f.read(limit + 1025)
+    d = zlib.decompressobj()
+    out = d.decompress(raw, limit + 1)
+    need(len(raw) <= limit + 1024 and len(out) <= limit and d.eof,
+         f"got-{arm}.z is over the size bound or not a whole stream")
+    return out
+
+
+def check_bytes(z, name, r, key, H):
+    """A result's figures again, from the delivered bytes. The task's own flags are not trusted."""
+    sent = H.payload(*key)
+    need(r.get("payload_sha256") == sha(sent), f"{name}: the payload is not this segment's")
+    for arm in ARMS:
+        a, got = r["arms"][arm], delivered(z, arm, sent)
+        need(sha(got) == a["got_sha256"] and len(got) == a["got_bytes"],
+             f"{name}: {arm} delivered bytes are not the recorded ones")
+        counted = H.errors(sent, got)
+        for k in ("wrong", "missing", "extra"):
+            need(a[k] == counted[k], f"{name}: {arm} {k} is {a[k]}, the bytes give {counted[k]}")
+        need(a["exact"] == bool(H.exact(key[0], dict(a, **counted))), f"{name}: {arm} exact flag does not follow")
+
+
 def read_accepted(job_dir, bundle_sha, pins, H):
     """{(mode, segment): result} and the sets of arch, kernel and python, from every accepted ZIP."""
     seen, machines = {}, dict(arch=set(), kernel=set(), python=set())
@@ -67,17 +95,17 @@ def read_accepted(job_dir, bundle_sha, pins, H):
     for f in files:
         with zipfile.ZipFile(f) as z:
             m = json.loads(z.read("metrics.json"))
-            data = z.read("attempt/result.json")
-        r = json.loads(data)
-        need(m.get("bundle") == bundle_sha, f"{f.name}: ran another bundle")
-        need(r.get("pins") == pins["commits"], f"{f.name}: names other commits")
-        key = (r["mode"], r["segment"])
-        need(key[0] in H.MODES and 0 <= key[1] < H.SEGMENTS, f"{f.name}: not a segment of this job")
-        need(m.get("task") == f"seg/{key[0]}/{key[1]:02d}", f"{f.name}: the result is of another task")
-        need(key not in seen, f"{f.name}: a second accepted result for {key}")
-        for arm in ARMS:
-            want = pins["binaries"][arm][RECEIVER[H.receiver(key[0])]]
-            need(r["arms"][arm]["binary"] == want, f"{f.name}: {arm} receiver is not the bundle's")
+            r = json.loads(z.read("attempt/result.json"))
+            need(m.get("bundle") == bundle_sha, f"{f.name}: ran another bundle")
+            need(r.get("pins") == pins["commits"], f"{f.name}: names other commits")
+            key = (r["mode"], r["segment"])
+            need(key[0] in H.MODES and 0 <= key[1] < H.SEGMENTS, f"{f.name}: not a segment of this job")
+            need(m.get("task") == f"seg/{key[0]}/{key[1]:02d}", f"{f.name}: the result is of another task")
+            need(key not in seen, f"{f.name}: a second accepted result for {key}")
+            for arm in ARMS:
+                want = pins["binaries"][arm][RECEIVER[H.receiver(key[0])]]
+                need(r["arms"][arm]["binary"] == want, f"{f.name}: {arm} receiver is not the bundle's")
+            check_bytes(z, f.name, r, key, H)
         for k in machines:
             machines[k].add(m.get(k))
         seen[key] = r
@@ -119,6 +147,27 @@ def check_receipt(receipt, got):
         need(want == value, f"the receipt's {key} is not what the results give")
 
 
+def board_of(source):
+    """The one board model enroll.py's model check admits, or None when it admits several or cannot be read."""
+    code = "\n".join(line for line in source.decode().splitlines() if not line.lstrip().startswith("#"))
+    found = set()
+    for arg in re.findall(r'row\["model"\](?:\.startswith\(| *== *| +in +)(\([^)]*\)|"[^"]*")', code):
+        found.update(re.findall(r'"([^"]*)"', arg))
+    return found.pop() if len(found) == 1 else None
+
+
+def check_state(job_dir, request, receipt, missing):
+    """The receipt's status against the results and the controller's record of the job."""
+    path = Path(job_dir).resolve().parents[1] / "requests" / request / "job"
+    job = json.loads(path.read_bytes())
+    need(job.get("id") == request and job.get("workload") == receipt["workload"], "the job record is of another job")
+    state = job.get("status")
+    need(receipt.get("cluster_state") == state, f"the receipt's cluster_state is not the controller's: {state}")
+    need(state in ("completed", "interrupted"), f"the controller's job state is {state}")
+    want = "stopped" if state == "interrupted" else "incomplete" if missing else "complete"
+    need(receipt.get("status") == want, f"the receipt's status is {receipt.get('status')}, the job gives {want}")
+
+
 def detail_of(run, seen, H):
     modes = []
     for mode in H.MODES:
@@ -158,9 +207,16 @@ def record(ledger_path, request, job_dir, bundle, cluster, run=None):
                  if n in MEASURING or n.endswith(".whl") or (n.startswith(MODEM_DIRS) and n.endswith(".py"))}
     for arm, key in (("base", "modem_base"), ("cand", "modem_cand")):
         need(pins["commits"][key] == receipt[key], f"the bundle's {key} is not the receipt's")
+    flags = dict(base=pins.get("base_cxxflags", ""), cand=pins["candidate_cxxflags"])
+    for arm, key in (("base", "modem_base"), ("cand", "modem_cand")):
+        block = (ledger.get("arms") or {}).get(arm) or {}
+        need(block.get("commit") == receipt[key], f"the ledger's {arm} arm does not name the receipt's commit")
+        need(block.get("cxxflags") == flags[arm], f"the ledger's {arm} arm flags are not the bundle's")
     H = job_module(files["hour99.py"])
     seen, machines = read_accepted(job_dir, bundle_sha, pins, H)
-    check_receipt(receipt, recompute(seen, H))
+    got = recompute(seen, H)
+    check_receipt(receipt, got)
+    check_state(job_dir, request, receipt, got["missing_segments"])
     summary = root / receipt["summary"]["file"]
     need(summary.is_file() and sha(summary.read_bytes()) == receipt["summary"]["sha256"],
          "the summary file's SHA-256 is not the receipt's")
@@ -168,7 +224,8 @@ def record(ledger_path, request, job_dir, bundle, cluster, run=None):
     commit, folder = receipt["job_commit"], "workloads/" + receipt["workload"]
     files["summarize.py"] = show(cluster, commit, f"{folder}/summarize.py")
     limit = re.search(rb"^resources:\n(?:  .*\n)*?  peak_ram_mib: (\d+)$", show(cluster, commit, f"{folder}/job.yaml"), re.M)
-    board = BOARD if BOARD.encode() in show(cluster, commit, "provision/enroll.py") else None
+    board = board_of(show(cluster, commit, "provision/enroll.py"))
+    models = "enrols no other model" if board else "does not admit exactly one model"
     if run is None:
         suffix = re.search(r"-v(\d+)$", receipt["workload"])
         run = f"{ledger['job']}-v{suffix[1] if suffix else 1}"
@@ -181,10 +238,10 @@ def record(ledger_path, request, job_dir, bundle, cluster, run=None):
     receipt.update(
         run=run,
         test={n: sha(files[n]) for n in sorted(files)},
-        build=dict(cxxflags=dict(base=pins.get("base_cxxflags", ""), cand=pins["candidate_cxxflags"]),
+        build=dict(cxxflags=flags,
                    binaries=pins["binaries"], receivers_differ=pins["receivers_differ"]),
         processor=dict(type=board, **one,
-                       source="type: greybeard-pi-cluster provision/enroll.py at the job commit enrols no other model; "
+                       source=f"type: greybeard-pi-cluster provision/enroll.py at the job commit {models}; "
                               "arch, kernel and python: every accepted metrics.json"),
         limits=dict(peak_ram_mib=int(limit[1]) if limit else None),
         detail=dict(file=target.resolve().relative_to(root).as_posix(), sha256=sha(detail)))
@@ -204,7 +261,7 @@ def main():
     a = p.parse_args()
     try:
         print("recorded", record(a.ledger, a.request, a.job_dir, a.bundle, a.cluster, a.run))
-    except (Refused, OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile) as e:
+    except (Refused, OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile, zlib.error) as e:
         sys.exit(f"REFUSED, nothing written: {type(e).__name__}: {e}")
 
 

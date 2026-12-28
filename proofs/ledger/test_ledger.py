@@ -12,11 +12,13 @@ import sys
 import tempfile
 import unittest
 import zipfile
+import zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
+import checks as K  # noqa: E402
 import compare as C  # noqa: E402
 import record as R  # noqa: E402
 import view as V  # noqa: E402
@@ -43,22 +45,37 @@ class Tmp(unittest.TestCase):
         (self.dir / name).write_bytes(R.dump(obj))
 
 
-def detail(run, modes=("A", "B")):
-    arm = dict(outcomes="o", exact=2, wrong=0, missing=0, extra=0)
-    return dict(schema="p1-run-detail/1", run=run, segments_per_mode=2, segment_s=60,
-                modes=[dict(mode=m, accepted=2, inputs="i", arms=dict(base=dict(arm), cand=dict(arm))) for m in modes])
+NAMES = tuple(f"M{i}" for i in range(99))
+
+
+def detail(run, modes=NAMES, per=60):
+    arm = dict(outcomes="o", exact=per, wrong=0, missing=0, extra=0)
+    return dict(schema="p1-run-detail/1", run=run, segments_per_mode=per, segment_s=60,
+                modes=[dict(mode=m, accepted=per, inputs="i", arms=dict(base=dict(arm), cand=dict(arm))) for m in modes])
+
+
+def short(receipt_, detail_, mode=1, n=1):
+    """Drop n segments of one mode, in the receipt and the detail alike."""
+    detail_["modes"][mode].update(accepted=60 - n, inputs=None)
+    receipt_.update(status="incomplete", segments_accepted=5940 - n,
+                    missing_segments={detail_["modes"][mode]["mode"]: list(range(n))},
+                    verdicts=dict(identical=98, differs=0, failed=0, incomplete=1))
 
 
 def receipt(run):
     return dict(run=run, status="complete", cluster_state="completed", modem_base=BASE, modem_cand=CAND,
+                segments_accepted=5940, missing_segments={},
+                verdicts=dict(identical=99, differs=0, failed=0, incomplete=0),
                 test={n: "h" for n in C.MEASURING + ("numpy.whl",)},
                 processor=dict(type="board", arch="arm", kernel="1", python="3"),
                 build=dict(cxxflags=dict(base="", cand="-DX")), limits=dict(peak_ram_mib=1), bundle_sha256="z")
 
 
 class Compare(Tmp):
-    def pair(self, edit=None, edit_detail=None):
+    def pair(self, edit=None, edit_detail=None, both=None):
         receipts, details = [receipt("a"), receipt("b")], [detail("a"), detail("b")]
+        if both:
+            both(receipts[1], details[1])
         if edit:
             edit(receipts[1])
         if edit_detail:
@@ -87,26 +104,29 @@ class Compare(Tmp):
         code, out = self.run_it()
         self.assertEqual(code, 0, out)
         self.assertIn("NOT a continuous hour", out)
-        self.assertIn("same in 2 of 2", out)
+        self.assertIn("same in 99 of 99", out)
 
     def test_candidates_differ(self):
         def edit(d):
             d["modes"][0]["arms"]["cand"].update(outcomes="p", wrong=7)
-        self.pair(edit_detail=edit)
+
+        def counts(r):
+            r.update(verdicts=dict(identical=98, differs=1, failed=0, incomplete=0))
+        self.pair(counts, edit)
         code, out = self.run_it()
         self.assertEqual(code, 1, out)
-        self.assertIn("A differs", out)
+        self.assertIn("M0 differs", out)
         self.assertIn("wrong 7", out)
-        self.assertIn("Baselines delivered the same in 2 of 2", out)
+        self.assertIn("Baselines delivered the same in 99 of 99", out)
 
     def test_soft_differences_and_skipped_modes(self):
-        self.pair(lambda r: r.update(modem_base=OTHER, limits=dict(peak_ram_mib=2)),
-                  lambda d: d["modes"][1].update(accepted=1, inputs=None))
+        self.pair(lambda r: r.update(modem_base=OTHER, limits=dict(peak_ram_mib=2)), both=short)
         code, out = self.run_it()
-        self.assertEqual(code, 0, out)
+        self.assertEqual(code, 3, out)
         self.assertIn("memory limit MiB: 1 / 2", out)
         self.assertIn(f"baseline commit: {BASE} / {OTHER}", out)
-        self.assertIn("Not compared, incomplete in either run: B.", out)
+        self.assertIn("Not compared, incomplete in either run: M1.", out)
+        self.assertIn("Only 98 of 99 modes were compared.", out)
 
     def test_measuring_files(self):
         for name in ("verify.py", "summarize.py", "task.py", "numpy.whl"):
@@ -122,19 +142,33 @@ class Compare(Tmp):
         self.refused("processor arch is absent or mixed", lambda r: r["processor"].update(arch=["a", "b"]))
 
     def test_modes_plan_and_input(self):
-        self.refused("mode list differs", edit_detail=lambda d: d["modes"].pop())
+        self.refused("mode list differs", edit_detail=lambda d: d["modes"].reverse())
         self.refused("segment plan differs", edit_detail=lambda d: d.update(segment_s=30))
-        self.refused("the input differs in: B", edit_detail=lambda d: d["modes"][1].update(inputs="j"))
-        self.refused("digests are absent in: A", edit_detail=lambda d: d["modes"][0].update(inputs=None))
-        self.refused("digests are absent in: A",
+        self.refused("the input differs in: M1", edit_detail=lambda d: d["modes"][1].update(inputs="j"))
+        self.refused("digests are absent in: M0", edit_detail=lambda d: d["modes"][0].update(inputs=None))
+        self.refused("digests are absent in: M0",
                      edit_detail=lambda d: d["modes"][0]["arms"]["cand"].update(outcomes=None))
-        self.refused("no mode is complete in both runs",
-                     edit_detail=lambda d: [m.update(accepted=0, inputs=None) for m in d["modes"]])
+        def none(r, d):
+            for i in range(99):
+                short(r, d, i, 60)
+            r.update(segments_accepted=0, missing_segments={m: list(range(60)) for m in NAMES},
+                     verdicts=dict(identical=0, differs=0, failed=0, incomplete=99))
+        self.pair(both=none)
+        self.assertIn("no mode is complete in both runs", self.run_it()[1])
 
     def test_status_and_detail(self):
         self.refused("stopped", lambda r: r.update(status="stopped"))
         self.refused("stopped", lambda r: r.update(cluster_state="interrupted"))
         self.refused("run status is absent", lambda r: r.pop("status"))
+        self.refused("run status is failed", lambda r: r.update(status="failed"))
+        self.refused("cluster_state is failed", lambda r: r.update(cluster_state="failed"))
+        self.refused("cluster_state is absent", lambda r: r.pop("cluster_state"))
+        self.refused("processor type is absent", lambda r: r["processor"].update(type=""))
+        self.refused("processor arch is absent", lambda r: r["processor"].update(arch=""))
+        self.refused("names run z", edit_detail=lambda d: d.update(run="z"))
+        self.refused("accepted total", lambda r: r.update(segments_accepted=10))
+        self.refused("accepted count", edit_detail=lambda d: d["modes"][5].update(accepted=59))
+        self.refused("segments are missing", lambda r: r.update(missing_segments={"M1": [0]}))
         self.pair()
         (self.dir / "b-detail.json").write_text("{}")
         self.assertIn("detail file is absent", self.run_it()[1])
@@ -144,62 +178,156 @@ class Compare(Tmp):
 
 
 def passing(**over):
-    r = dict(run="r1", status="complete", cluster_state="completed", modem_base=BASE, modem_cand=CAND,
-             ended_utc="2030-01-01T00:00:00Z", segments_planned=5940, segments_accepted=5940,
-             verdicts=dict(identical=99, differs=0, failed=0, incomplete=0), missing_segments={})
+    r = dict(receipt("r1"), ended_utc="2030-01-01T00:00:00Z", segments_planned=5940, differing_segments={},
+             failed_arm_segments={}, verdict_modes=dict(differs=[], failed=[], incomplete=[]))
     r.update(over)
     return r
 
 
-ARMS = dict(base=dict(commit=BASE, features_on=[], not_exercised=[]),
-            cand=dict(commit=CAND, features_on=[dict(name="Ring", pr=1)], not_exercised=["x"]))
+def differing(run="r2", ended="2031-01-01T00:00:00Z"):
+    return passing(run=run, ended_utc=ended, verdicts=dict(identical=98, differs=1, failed=0, incomplete=0),
+                   verdict_modes=dict(differs=["M0"], failed=[], incomplete=[]), differing_segments={"M0": [1]})
+
+
+ARMS = dict(base=dict(commit=BASE, cxxflags="", features_on=[], not_exercised=[]),
+            cand=dict(commit=CAND, cxxflags="-DX", features_on=[dict(name="Ring", pr=1)], not_exercised=["x"]))
 
 
 class View(Tmp):
-    def text(self, *receipts, extra=(), cores=()):
-        self.save("job.json", dict(schema="proof-ledger/1", job="j", arms=ARMS, receipts=list(receipts)))
+    def checked(self, r, edit=None):
+        """Write the run's detail file and record it in the receipt."""
+        d = detail(r.get("run"))
+        if edit:
+            edit(d)
+        self.save(f"{r.get('run')}-detail.json", d)
+        data = (self.dir / f"{r.get('run')}-detail.json").read_bytes()
+        r["detail"] = dict(file=f"proofs/ledger/{r.get('run')}-detail.json", sha256=sha(data))
+        return r
+
+    def text(self, *receipts, extra=(), cores=(), arms=ARMS):
+        receipts = [r if "detail" in r else self.checked(r) for r in receipts]
+        self.save("job.json", dict(schema="proof-ledger/1", job="j", arms=arms, receipts=receipts))
         for name, data in extra:
             self.save(name, data)
         self.save("cores.json", [dict(commit=c, what="w") for c in cores])
         return V.render(self.dir)
 
-    def test_pass_needs_the_figures(self):
-        self.assertEqual(V.verdict(passing()), "passed")
-        for over, want in (
-                (dict(verdicts=dict(identical=98, differs=1, failed=0, incomplete=0)), "complete, 1 modes differ"),
-                (dict(verdicts=dict(identical=98, differs=0, failed=0, incomplete=0)), "incomplete"),
-                (dict(segments_accepted=5939), "incomplete"),
-                (dict(missing_segments={"A": [1]}), "incomplete"),
-                (dict(status="incomplete"), "incomplete"),
-                (dict(status="stopped"), "stopped, not a result"),
-                (dict(cluster_state="interrupted"), "stopped, not a result")):
-            self.assertEqual(V.verdict(passing(**over)), want, over)
-        self.assertIn("not passed", V.verdict(passing(verdicts=dict(identical=98, failed=1))))
+    def said(self, r, edit=None):
+        r = self.checked(r, edit)
+        return V.judge(r, K.load_detail(self.dir, r))
+
+    def test_passed_and_differs(self):
+        self.assertEqual(self.said(passing()), ("passed", []))
+        self.assertEqual(self.said(differing())[0], "complete, 1 modes differ")
+        for over, want in ((dict(status="incomplete"), "incomplete"), (dict(status="stopped"), V.STOPPED),
+                           (dict(cluster_state="interrupted"), V.STOPPED)):
+            self.assertEqual(self.said(passing(**over))[0], want, over)
+
+    def test_contradictions(self):
+        counts = dict(identical=99, differs=0, failed=0, incomplete=0)
+        for over in (dict(verdicts=dict(counts, identical=98)), dict(verdicts=dict(counts, differs=1)),
+                     dict(verdicts=dict(identical=99)), dict(verdicts={}), dict(cluster_state="failed"),
+                     dict(segments_accepted=5939), dict(segments_accepted=5941), dict(segments_planned=10000),
+                     dict(missing_segments={"M1": [1]}), dict(differing_segments={"M0": [1]}),
+                     dict(failed_arm_segments={"M0": [1]}), dict(verdict_modes=dict(differs=["M0"])),
+                     dict(verdict_modes=dict(differs=[], failed=[], incomplete=[], other=["M0"]))):
+            said, why = self.said(passing(**over))
+            self.assertEqual(said, V.CONTRADICTS, over)
+            self.assertTrue(why, over)
+        for edit in (lambda d: d.update(run="z"), lambda d: d["modes"].pop(), lambda d: d.pop("modes"),
+                     lambda d: d.update(segment_s=30), lambda d: d["modes"][3].update(accepted=59),
+                     lambda d: d["modes"][3]["arms"]["cand"].update(outcomes="p")):
+            self.assertEqual(self.said(passing(), edit)[0], V.CONTRADICTS)
+        r = self.checked(passing())
+        r["detail"]["sha256"] = "0"
+        self.assertEqual(V.judge(r, K.load_detail(self.dir, r))[0], V.CONTRADICTS)
+        text = self.text(passing(cluster_state="failed"))
+        self.assertIn("- Contradiction: cluster_state is failed, not completed", text)
+
+    def test_unchecked_and_absent_fields(self):
+        for key in ("run", "test", "build", "processor", "detail"):
+            r = self.checked(passing())
+            d = K.load_detail(self.dir, r)
+            r.pop(key)
+            self.assertNotEqual(V.judge(r, d)[0], "passed", key)
+        r = passing()
+        self.assertEqual(V.judge(r, None)[0], "complete, not yet checked by record.py")
+        for key in list(r) + ["detail"]:
+            one = self.checked(passing())
+            one.pop(key, None)
+            self.save("job.json", dict(schema="proof-ledger/1", job="j", arms=ARMS, receipts=[one]))
+            self.save("cores.json", [dict(commit=CAND, what="w")])
+            V.render(self.dir)
+        self.save("job.json", dict(schema="proof-ledger/1", job="j", receipts=[{}]))
+        self.assertIn("### unnamed: incomplete", V.render(self.dir))
 
     def test_incomplete_and_stopped_are_never_shown_as_passed(self):
-        text = self.text(passing(status="stopped"), passing(run="r2", segments_accepted=5), cores=[CAND])
+        text = self.text(passing(status="stopped"), passing(run="r2", status="incomplete", segments_accepted=5),
+                         cores=[CAND])
         self.assertIn("## Which core commit last passed\n\n- none", text)
         self.assertNotIn(": passed", text)
         self.assertNotIn("Passed as candidate", text)
+
+    def test_top_block_and_limits(self):
+        text = self.text(passing())
+        self.assertIn("passed means the candidate delivered the same as the baseline; exact segments: "
+                      "baseline 5940, candidate 5940, of 5940", text)
+        for limit in V.LIMITS:
+            self.assertEqual(text.count(limit), 1)
 
     def test_core_commits(self):
         text = self.text(passing(), cores=[CAND, BASE, OTHER])
         self.assertIn("NOT a continuous hour", text)
         self.assertIn("Passed as candidate in r1, with this switched on: Ring (PR #1).", text)
         self.assertIn("Its default build has no run.", text)
-        self.assertIn("Only served as the baseline: exact count not recorded in r1.", text)
+        self.assertIn("Only served as the baseline: exact in 5940 of 5940 accepted segments in r1.", text)
         self.assertIn("Has no run.", text)
+        self.assertNotIn("did not pass", text)
         self.assertNotIn("|", text)
+
+    def test_a_later_bad_run_is_not_hidden(self):
+        text = self.text(passing(), differing(), passing(run="r3", status="stopped", ended_utc="2032"), cores=[CAND])
+        core = text[text.index("## Core commits"):]
+        self.assertLess(core.index("The newest run as candidate did not pass: r2, complete, 1 modes differ."),
+                        core.index("- Commit:"))
+        self.assertLess(core.index("  - r3: stopped"), core.index("  - r2: complete, 1 modes differ; switched on: Ring"))
+        self.assertLess(core.index("  - r2:"), core.index("  - r1: passed; switched on: Ring (PR #1)"))
+
+    def test_default_build_is_decided_by_the_flags(self):
+        arms = copy.deepcopy(ARMS)
+        arms["cand"]["cxxflags"] = ""
+        text = self.text(passing(build=dict(cxxflags=dict(base="", cand=""))), cores=[CAND], arms=arms)
+        self.assertIn("with this switched on: Ring (PR #1) (default build).", text)
+        self.assertNotIn("Its default build has no run.", text)
+
+    def test_features_need_agreeing_flags(self):
+        text = self.text(passing(build=dict(cxxflags=dict(base="", cand=""))))
+        self.assertIn("- switched on: not recorded", text)
+        self.assertNotIn("Ring", text)
+
+    def test_feature_limit_and_not_exercised_objects(self):
+        arms = copy.deepcopy(ARMS)
+        arms["cand"]["features_on"][0]["limit"] = "12 serial modes only"
+        arms["cand"]["not_exercised"] = ["plain", dict(name="Probe", pr=91, why="off by default"), dict(name="Bare")]
+        text = self.text(passing(), cores=[CAND], arms=arms)
+        self.assertIn("  - features on: Ring (PR #1; 12 serial modes only)\n", text)
+        self.assertIn("with this switched on: Ring (PR #1; 12 serial modes only).", text)
+        self.assertIn("    - plain\n    - Probe (PR #91): off by default\n    - Bare\n", text)
+        self.assertIn("  - features on: Ring (PR #1)\n", self.text(passing()))
 
     def test_newest_first(self):
         text = self.text(passing(), passing(run="r2", ended_utc="2031-01-01T00:00:00Z"))
         self.assertLess(text.index("### r2"), text.index("### r1"))
 
     def test_prepared_not_run(self):
-        arms = dict(base=dict(commit=BASE, features_on=[]), cand=dict(commit=OTHER, features_on=[]))
+        arms = dict(base=dict(commit=BASE, cxxflags="", features_on=[]),
+                    cand=dict(commit=OTHER, cxxflags="", features_on=[dict(name="Fix", pr=93)],
+                              not_exercised=[dict(name="Ring", pr=90, why="not set")]))
         text = self.text(extra=[("core.json", dict(schema="proof-ledger/1", job="core", arms=arms, receipts=[]))],
                          cores=[OTHER])
         self.assertIn("core: prepared, not run", text)
+        self.assertIn("features on: Fix (PR #93) (default build)", text)
+        self.assertIn("    - Ring (PR #90): not set", text)
         self.assertIn("Prepared, not run: core.", text)
         self.assertNotIn(": passed", text)
 
@@ -215,7 +343,21 @@ class View(Tmp):
             self.assertEqual(V.main(args + ["--check"]), 1)
 
 
-HOUR99 = b'MODES = ["75S", "75L"]\nSEGMENTS = 2\nSEGMENT_S = 60\ndef receiver(mode):\n    return "serial"\n'
+HOUR99 = b'''MODES = ["75S", "75L"]
+SEGMENTS = 2
+SEGMENT_S = 60
+def receiver(mode):
+    return "serial"
+def payload(mode, segment):
+    return f"{mode}{segment}".encode()
+def errors(sent, got):
+    n = sum(a != b for a, b in zip(sent, got))
+    return dict(wrong=n, missing=8 * max(len(sent) - len(got), 0), extra=8 * max(len(got) - len(sent), 0),
+                bit_errors=n + 8 * abs(len(sent) - len(got)))
+def exact(mode, arm):
+    return arm["failed"] is None and arm["bit_errors"] == 0
+'''
+ENROLL = 'require(row["arch"] == "aarch64" and row["model"].startswith("Raspberry Pi 4 Model B"))\n'
 
 
 class Record(Tmp):
@@ -230,13 +372,13 @@ class Record(Tmp):
                                ("conformance/runner_lib.py", b"r"), ("pins.json", json.dumps(self.pins).encode())):
                 z.writestr(name, data)
         self.bsha = sha(self.bundle.read_bytes())
-        self.job = self.root / f"{REQUEST}-1"
+        self.job = self.root / "jobs" / f"{REQUEST}-1"
         (self.job / "accepted").mkdir(parents=True)
         (self.job / "context").write_text(json.dumps(dict(bundle=self.bsha, workload="p/w-v3")))
         for mode, k in (("75S", 0), ("75S", 1), ("75L", 0)):
             self.result(mode, k)
         self.cluster = self.root / "cluster"
-        files = {"workloads/p/w-v3/summarize.py": "s", "provision/enroll.py": R.BOARD,
+        files = {"workloads/p/w-v3/summarize.py": "s", "provision/enroll.py": ENROLL,
                  "workloads/p/w-v3/job.yaml": "resources:\n  cpus: 1\n  peak_ram_mib: 320\n"}
         for name, text in files.items():
             (self.cluster / name).parent.mkdir(parents=True, exist_ok=True)
@@ -245,27 +387,39 @@ class Record(Tmp):
         for cmd in (["init", "-q"], ["add", "workloads", "provision"], ["commit", "-qm", "t"]):
             subprocess.run(git + cmd, check=True)
         commit = subprocess.check_output(git + ["rev-parse", "HEAD"], text=True).strip()
+        (self.root / "requests" / REQUEST).mkdir(parents=True)
+        self.state("completed")
+        self.arms = dict(base=dict(commit=BASE, cxxflags=""), cand=dict(commit=CAND, cxxflags="-DX"))
         (self.dir / "s.json").write_text("summary")
         self.receipt = dict(
             request=REQUEST, workload="p/w-v3", job_commit=commit, bundle_sha256=self.bsha, modem_base=BASE,
-            modem_cand=CAND, segments_planned=4, segments_accepted=3,
+            modem_cand=CAND, segments_planned=4, segments_accepted=3, status="incomplete", cluster_state="completed",
             summary=dict(file="proofs/ledger/s.json", sha256=sha(b"summary")),
             verdicts=dict(identical=1, differs=0, failed=0, incomplete=1),
             verdict_modes=dict(differs=[], failed=[], incomplete=["75L"]), missing_segments={"75L": [1]},
             differing_segments={}, failed_arm_segments={})
 
-    def result(self, mode, k, bundle=None, pins=None):
-        arm = dict(got_sha256="g", found=mode, messages=1, eom=True, failed=None, exact=True, wrong=0, missing=0,
-                   extra=0)
+    def state(self, status, **over):
+        job = dict(id=REQUEST, workload="p/w-v3", status=status, **over)
+        (self.root / "requests" / REQUEST / "job").write_text(json.dumps(job))
+
+    def result(self, mode, k, bundle=None, pins=None, got=None, payload=None, **over):
+        sent = f"{mode}{k}".encode()
+        got = sent if got is None else got
+        arm = dict(got_sha256=sha(sent), got_bytes=len(sent), found=mode, messages=1, eom=True, failed=None,
+                   exact=True, wrong=0, missing=0, extra=0)
         r = dict(mode=mode, segment=k, input_sha256=f"{mode}{k}", pins=pins or self.pins["commits"],
-                 arms=dict(base=dict(arm, binary="bin-a"), cand=dict(arm, binary="bin-b")))
+                 payload_sha256=payload or sha(sent),
+                 arms=dict(base=dict(arm, binary="bin-a"), cand=dict(arm, binary="bin-b") | over))
         m = dict(bundle=bundle or self.bsha, task=f"seg/{mode}/{k:02d}", arch="aarch64", kernel="1", python="3")
         with zipfile.ZipFile(self.job / "accepted" / f"{mode}{k}.zip", "w") as z:
             z.writestr("metrics.json", json.dumps(m))
             z.writestr("attempt/result.json", json.dumps(r))
+            z.writestr("attempt/got-base.z", zlib.compress(sent))
+            z.writestr("attempt/got-cand.z", got if got[:1] == b"x" else zlib.compress(got))
 
     def record(self):
-        self.save("job.json", dict(schema="proof-ledger/1", job="j", receipts=[self.receipt]))
+        self.save("job.json", dict(schema="proof-ledger/1", job="j", arms=self.arms, receipts=[self.receipt]))
         return R.record(self.dir / "job.json", REQUEST, self.job, self.bundle, self.cluster)
 
     def files(self):
@@ -278,7 +432,7 @@ class Record(Tmp):
         self.assertEqual(self.files(), first)
         got = json.loads(first["job.json"])["receipts"][0]
         self.assertEqual(got["limits"], dict(peak_ram_mib=320))
-        self.assertEqual(got["processor"]["type"], R.BOARD)
+        self.assertEqual(got["processor"]["type"], "Raspberry Pi 4 Model B")
         self.assertEqual(sorted(got["test"]), ["conformance/runner_lib.py", "hour99.py", "numpy.whl",
                                                "summarize.py", "task.py", "verify.py"])
         modes = json.loads(first["j-v3-detail.json"])["modes"]
@@ -289,7 +443,7 @@ class Record(Tmp):
             self.assertEqual(got[key], value)
 
     def refuses(self, words):
-        self.save("job.json", dict(schema="proof-ledger/1", job="j", receipts=[self.receipt]))
+        self.save("job.json", dict(schema="proof-ledger/1", job="j", arms=self.arms, receipts=[self.receipt]))
         before = self.files()
         with self.assertRaisesRegex(R.Refused, words):
             R.record(self.dir / "job.json", REQUEST, self.job, self.bundle, self.cluster)
@@ -313,6 +467,52 @@ class Record(Tmp):
         self.refuses("another bundle")
         self.result("75L", 0, pins=dict(modem_base=BASE, modem_cand=OTHER))
         self.refuses("other commits")
+
+    def test_refuses_flags_the_bytes_do_not_give(self):
+        for over, words in ((dict(payload="0"), "payload"), (dict(got=b"75L1"), "delivered bytes"),
+                            (dict(got_bytes=9), "delivered bytes"), (dict(wrong=5), "cand wrong is 5"),
+                            (dict(missing=8), "cand missing"), (dict(extra=8), "cand extra"),
+                            (dict(exact=False), "exact flag"), (dict(got=b"x-not-zlib"), "")):
+            self.result("75L", 0, **over)
+            if words:
+                self.refuses(words)
+            else:
+                with self.assertRaises(zlib.error):
+                    self.record()
+        self.result("75L", 0, got=zlib.compress(bytes(10 ** 6)))
+        self.refuses("size bound")
+
+    def test_refuses_arms_that_disagree(self):
+        for side, key, value, words in (("base", "commit", OTHER, "base arm does not name"),
+                                        ("cand", "commit", OTHER, "cand arm does not name"),
+                                        ("base", "cxxflags", "-DY", "base arm flags"),
+                                        ("cand", "cxxflags", "", "cand arm flags")):
+            good = copy.deepcopy(self.arms)
+            self.arms[side][key] = value
+            self.refuses(words)
+            self.arms = good
+
+    def test_status_follows_the_job(self):
+        good = dict(self.receipt)
+        for status, state, controller, words in (
+                ("complete", "completed", "completed", "the job gives incomplete"),
+                ("stopped", "completed", "completed", "the job gives incomplete"),
+                ("incomplete", "interrupted", "interrupted", "the job gives stopped"),
+                ("incomplete", "completed", "failed", "not the controller's"),
+                ("incomplete", "failed", "failed", "job state is failed")):
+            self.receipt = dict(good, status=status, cluster_state=state)
+            self.state(controller)
+            self.refuses(words)
+        self.receipt = dict(good, status="stopped", cluster_state="interrupted")
+        self.state("interrupted")
+        self.assertEqual(self.record(), "j-v3")
+
+    def test_board_is_the_one_the_model_check_admits(self):
+        self.assertEqual(R.board_of(ENROLL.encode()), "Raspberry Pi 4 Model B")
+        for text in ('# Raspberry Pi 4 Model B\n', 'x = "Raspberry Pi 4 Model B"\n',
+                     ENROLL + 'or row["model"] == "Other"\n', 'row["model"].startswith(("A", "B"))\n',
+                     'row["model"] in ("A", "B")\n'):
+            self.assertIsNone(R.board_of(text.encode()), text)
 
 
 if __name__ == "__main__":

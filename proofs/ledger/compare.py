@@ -2,14 +2,19 @@
 
     python3 -I compare.py RUN_A RUN_B [--ledger-dir DIR]
 
-Exit 0: compared, and the two candidates delivered the same in every mode complete in both runs. Exit 1: compared, and
-they differ. Exit 2: NOT COMPARABLE, with every reason. A fact that is absent is never taken as "same".
+Exit 0: all 99 modes compared, and the two candidates delivered the same in each.
+Exit 1: compared, and they differ.
+Exit 2: NOT COMPARABLE, with every reason. A fact that is absent is never taken as "same".
+Exit 3: the same in every mode compared, but some of the 99 modes were not compared.
 """
 import argparse
-import hashlib
 import json
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))      # python3 -I leaves the script's folder off the path
+sys.dont_write_bytecode = True
+import checks as K  # noqa: E402
 
 PROTOCOL = "99 modes x 60 separate transmissions of 60 s. NOT a continuous hour."
 MEASURING = ("task.py", "hour99.py", "verify.py", "summarize.py", "conformance/runner_lib.py",
@@ -27,13 +32,7 @@ def find(ledger_dir, run):
             hits += [r for r in data.get("receipts", []) if r.get("run") == run]
     if len(hits) != 1:
         return None, None
-    detail = None
-    ref = hits[0].get("detail") or {}
-    if ref.get("file"):
-        path = Path(ledger_dir) / Path(ref["file"]).name
-        if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == ref.get("sha256"):
-            detail = json.loads(path.read_bytes())
-    return hits[0], detail
+    return hits[0], K.load_detail(ledger_dir, hits[0])
 
 
 def reasons(a, b):
@@ -43,12 +42,19 @@ def reasons(a, b):
         if r is None:
             out.append(f"{name}: the ledger does not hold exactly one receipt with this run id")
             continue
-        if r.get("status") == "stopped" or r.get("cluster_state") == "interrupted":
+        if K.stopped(r):
             out.append(f"{name}: the run was stopped, it is not a result")
-        elif not r.get("status"):
-            out.append(f"{name}: run status is absent")
+        else:
+            if r.get("status") not in ("complete", "incomplete"):
+                out.append(f"{name}: run status is {r.get('status') or 'absent'}")
+            if r.get("cluster_state") != "completed":
+                out.append(f"{name}: cluster_state is {r.get('cluster_state') or 'absent'}, not completed")
+            if r.get("status") == "complete" and r.get("missing_segments"):
+                out.append(f"{name}: the status is complete but segments are missing")
         if d is None:
             out.append(f"{name}: detail file is absent or does not match its recorded SHA-256")
+        else:
+            out += [f"{name}: {why}" for why in K.detail_problems(r, d)]
         test = r.get("test") or {}
         absent = [n for n in MEASURING if not test.get(n)]
         if not any(n.endswith(".whl") and v for n, v in test.items()):
@@ -56,7 +62,8 @@ def reasons(a, b):
         if absent:
             out.append(f"{name}: measuring file hashes are absent: {', '.join(absent)}")
         for key in ("type", "arch"):
-            if not isinstance((r.get("processor") or {}).get(key), str):
+            value = (r.get("processor") or {}).get(key)
+            if not isinstance(value, str) or not value:
                 out.append(f"{name}: processor {key} is absent or mixed")
     ra, rb, da, db = a[1], b[1], a[2], b[2]
     if ra is None or rb is None:
@@ -126,7 +133,11 @@ def report(a, b):
     lines.append(f"Baselines delivered the same in {len(both) - len(base)} of {len(both)} modes complete in both runs."
                  + (f" They differ in: {', '.join(base)}." if base else ""))
     lines.append(f"Not compared, incomplete in either run: {', '.join(skipped) if skipped else 'none'}.")
-    return lines, 1 if differ else 0
+    if differ:
+        return lines, 1
+    if len(names) < K.MODES:
+        return lines + [f"Only {len(names)} of {K.MODES} modes were compared."], 3
+    return lines, 0
 
 
 def main(argv=None):

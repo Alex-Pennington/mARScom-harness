@@ -7,14 +7,19 @@ Scoped worker of `tyr-mARScom-harness-track-1228-2228`, branch `feat/run-ledger-
 ### What changed
 
 - `proofs/ledger/record.py` checks a receipt against the controller's files and records test-file hashes, build,
-  processor, memory limit and per-mode digests. `compare.py` compares two runs. `view.py` writes `proofs/RUNS.md`.
+  processor, memory limit and per-mode digests. It recomputes every result from the delivered bytes, and checks the
+  `arms` block and the status against the controller's job state.
+- `compare.py` compares two runs (exit 3: same, but not all 99 modes compared). `view.py` writes `proofs/RUNS.md`.
+  `checks.py` holds what both require of a receipt and its detail file: "passed" needs a checked, consistent record.
 - `ring84-hour99.json`: an `arms` block, the v2 and v3 receipts enriched, and the stopped first job added as
-  `ring84-hour99-v1` with its own summary file. `cores.json` lists the core commits of interest.
+  `ring84-hour99-v1` with its own summary file. The ring is exercised in 12 serial modes only. `cores.json` lists the
+  core commits of interest.
 
 ### Verified
 
-- `python3 -I proofs/ledger/test_ledger.py` on Gangleri (Python 3.12.3): 16 tests, OK. `view.py --check`: exit 0.
-- `record.py` accepted all three runs from the controller's files; a second pass gave identical files.
+- `python3 -I proofs/ledger/test_ledger.py` on Gangleri (Python 3.12.3): 27 tests, OK. `view.py --check`: exit 0.
+- `record.py` accepted all three runs from the controller's files; summary and detail files are unchanged.
+- `compare.py ring84-hour99-v2 ring84-hour99-v3`: same in 97 of 97 modes, 75S and 75L not compared, exit 3.
 - The first job's `summarize.py` output has the SHA-256 its end report states.
 
 ### Next
