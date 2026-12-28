@@ -23,7 +23,9 @@ LABELS = {'gangleri': 'A', 'har': 'B'}
 MAX_AGE = 300
 # appliance-core serves gale-web. Monotonic activation times are microseconds since
 # boot, immune to the wall clock stepping when the terminal synchronizes.
+# The core is a unit of the station's user (station_read.py reads it so too), the kiosk a unit of the system.
 UNITS = ('appliance-core.service', 'gale-kiosk.service')
+MANAGER = {'appliance-core.service': '--user', 'gale-kiosk.service': '--system'}
 PROBE = f"""disk=$(
 {ROOT_DISK}
 ) || exit 1
@@ -33,9 +35,7 @@ if [ "$disk" = encrypted ]; then
 else
   echo plain
 fi
-for unit in {' '.join(UNITS)}; do
-  systemctl show "$unit" -p ActiveState -p ActiveEnterTimestampMonotonic
-done
+{chr(10).join(f'systemctl {MANAGER[u]} show {u} -p ActiveState -p ActiveEnterTimestampMonotonic' for u in UNITS)}
 cut -d' ' -f1 /proc/uptime"""
 
 
