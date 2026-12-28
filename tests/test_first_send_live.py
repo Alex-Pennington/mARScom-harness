@@ -59,6 +59,27 @@ cut() { echo 600; }
                     self.assertEqual(rc, 0 if age == 100 else 2)
                     self.assertEqual(browser.called, age == 100)
 
+    def test_each_unit_is_read_from_its_own_manager(self):
+        # As systemd answers on a station: a manager that does not have the unit says inactive, 0.
+        fake = """
+findmnt() { echo 259:2; }
+lsblk() { echo part; echo disk; }
+systemctl() {
+  case "$*" in
+    '--user show appliance-core.service '*|'--system show gale-kiosk.service '*)
+      echo ActiveState=active; echo ActiveEnterTimestampMonotonic=5000000 ;;
+    *) echo ActiveState=inactive; echo ActiveEnterTimestampMonotonic=0 ;;
+  esac
+}
+cut() { echo 42.5; }
+"""
+        def remote(_, command):
+            result = subprocess.run(['sh', '-c', fake + command], capture_output=True, text=True)
+            return result.returncode, result.stdout
+
+        with patch.object(live.station_read, 'on', side_effect=remote):
+            self.assertEqual(live.boot('gangleri'), (42.5, ''))
+
     def test_disk_check_fails_closed(self):
         for reply in [(1, ''), (0, 'unknown')]:
             with patch.object(live.station_read, 'on', return_value=reply):
