@@ -17,7 +17,7 @@ Scoped worker of `tyr-mARScom-harness-track-1228-2228`, branch `feat/run-ledger-
 
 ### Verified
 
-- `python3 -I proofs/ledger/test_ledger.py` on Gangleri (Python 3.12.3): 27 tests, OK. `view.py --check`: exit 0.
+- `python3 -I proofs/ledger/test_ledger.py` on Gangleri (Python 3.12.3): 28 tests, OK. `view.py --check`: exit 0.
 - `record.py` accepted all three runs from the controller's files; summary and detail files are unchanged.
 - `compare.py ring84-hour99-v2 ring84-hour99-v3`: same in 97 of 97 modes, 75S and 75L not compared, exit 3.
 - The first job's `summarize.py` output has the SHA-256 its end report states.

@@ -141,6 +141,15 @@ class Compare(Tmp):
             self.refused(f"processor {key} is absent", lambda r: r["processor"].pop(key))
         self.refused("processor arch is absent or mixed", lambda r: r["processor"].update(arch=["a", "b"]))
 
+    def test_unrecorded_facts(self):
+        for key in ("modem_cand", "modem_base", "build", "bundle_sha256", "limits"):
+            with self.subTest(key):
+                self.refused("not recorded", lambda r: r.pop(key))
+        for key in ("kernel", "python"):
+            with self.subTest(key):
+                self.refused("not recorded", lambda r: r["processor"].pop(key))
+        self.refused("cand flags", lambda r: r["build"]["cxxflags"].pop("cand"))
+
     def test_modes_plan_and_input(self):
         self.refused("mode list differs", edit_detail=lambda d: d["modes"].reverse())
         self.refused("segment plan differs", edit_detail=lambda d: d.update(segment_s=30))

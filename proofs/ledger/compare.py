@@ -61,6 +61,11 @@ def reasons(a, b):
             absent.append("the NumPy wheel")
         if absent:
             out.append(f"{name}: measuring file hashes are absent: {', '.join(absent)}")
+        flags = (r.get("build") or {}).get("cxxflags") or {}
+        gone = [k for k, v in {"candidate commit": r.get("modem_cand"), **soft(r)}.items() if v is None or v == ""]
+        gone += [f"{arm} flags" for arm in ("base", "cand") if not isinstance(flags.get(arm), str)]
+        if gone:
+            out.append(f"{name}: not recorded: {', '.join(gone)}")
         for key in ("type", "arch"):
             value = (r.get("processor") or {}).get(key)
             if not isinstance(value, str) or not value:
@@ -118,7 +123,7 @@ def report(a, b):
     (na, ra, da), (nb, rb, db) = a, b
     lines.append(f"Candidates: {na} {ra.get('modem_cand')} / {nb} {rb.get('modem_cand')}")
     sa, sb = soft(ra), soft(rb)
-    diffs = [f"- {k}: {sa[k]} / {sb[k]}" for k in sa if sa[k] != sb[k] or sa[k] is None]
+    diffs = [f"- {k}: {sa[k]} / {sb[k]}" for k in sa if sa[k] != sb[k]]
     lines += ["Differences that do not block:"] + (diffs or ["- none"])
     both = complete_in_both(da, db)
     names = {x["mode"] for x, _ in both}
