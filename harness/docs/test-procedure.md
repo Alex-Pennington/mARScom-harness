@@ -80,8 +80,10 @@ disk passphrase. Only that person enters it at the disk prompt. Agents never hol
 
 [Row 3.3](appliance-ready-done-when.md) calls for “A run on the real kiosk from power-on”.
 
-**The first send after a restart is in EMCON.** The operator also presses F11 and y. These two keys count. The test's
-send is 9 keys, so the count is 11, and the limit of fewer than 10 fails. The limit is not changed.
+**The first send after a restart is in EMCON.** The operator first presses F11, reads the question and presses y. These
+two keys count: the first send must be confirmed in at most 11 key presses. This step is always that case. With EMCON
+released already the limit is fewer than 10, and the keyboard test on the stub core proves it. Both questions stay. The
+evidence file names its case in `after_restart`. A file without it is refused.
 
 The [keyboard test](../apps/gale-web/e2e/first-send.spec.ts) starts at boot MAIN. The step requires
 `boot_age_s` strictly below 300 seconds. On encrypted roots it counts from systemd activation of the

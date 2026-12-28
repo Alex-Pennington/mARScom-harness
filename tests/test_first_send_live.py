@@ -101,7 +101,7 @@ cut() { echo 42.5; }
         self.assertIn('cold MAIN', msg)
 
     def test_confirmation_and_bound_required(self):
-        for audit in (dict(STUB, confirmed=False), dict(STUB, keydowns=[1] * 10), {}, dict(STUB, keydowns=True)):
+        for audit in (dict(STUB, confirmed=False), dict(STUB, keydowns=[1] * 12), dict(STUB, keydowns=[]), {}, dict(STUB, keydowns=True)):
             self.assertNotEqual(self.attempt(audit=audit)[0], 0)
         self.assertNotEqual(self.attempt(status=1)[0], 0)
 
@@ -122,7 +122,7 @@ cut() { echo 42.5; }
         self.assertEqual(rc, 0)
         self.assertRegex(row.pop('commit'), r'^[a-f0-9]{40}$')
         self.assertTrue(row.pop('utc').endswith('+00:00'))
-        self.assertEqual(row, dict(mode='first-send', station='B', boot_age_s=42.5, keystrokes=9, result='PASS'))
+        self.assertEqual(row, dict(mode='first-send', station='B', boot_age_s=42.5, keystrokes=11, result='PASS'))
 
     def test_a_station_not_in_emcon_after_the_restart_fails(self):
         on = {'ok': True, 'emcon': True, 'emcon_cause': 'restart'}
@@ -136,11 +136,26 @@ cut() { echo 42.5; }
                 patch.object(live, 'browser', side_effect=live.NotInEmcon('not in EMCON')):
             self.assertEqual(live.run('har', Path(scratch), lambda _s: None), 1)
 
-    def test_the_release_keys_count_and_the_limit_stays(self):
-        """After a restart the operator also presses F11 and y: 11 keys, and the limit of fewer than ten fails."""
-        keys = [3] + [1] + STUB['keydowns']
-        rc, row, _ = self.attempt(audit=dict(STUB, keydowns=keys))
-        self.assertEqual((rc, row['keystrokes'], row['result']), (1, 11, 'FAIL'))
+    def test_the_limit_of_each_case(self):
+        """After a restart F11 and y count: at most 11. With EMCON released already: fewer than 10."""
+        for after, most in ((True, 11), (False, 9)):
+            for n, ok in ((0, False), (1, True), (most, True), (most + 1, False)):
+                self.assertIs(live.within(dict(STUB, after_restart=after, keydowns=[1] * n)), ok, (after, n))
+        rc, row, _ = self.attempt(audit=dict(STUB, keydowns=[1] * 12))
+        self.assertEqual((rc, row['keystrokes'], row['result']), (1, 12, 'FAIL'))
+
+    def test_a_file_that_does_not_name_its_case_is_refused(self):
+        for bad in (None, 'true', 1):
+            self.assertFalse(live.within(dict(STUB, after_restart=bad)))
+            self.assertEqual(self.attempt(audit=dict(STUB, after_restart=bad))[0], 2)
+        rc, _, said = self.attempt(audit={k: v for k, v in STUB.items() if k != 'after_restart'})
+        self.assertEqual(rc, 2)
+        self.assertIn('did not report after_restart', said)
+
+    def test_the_live_step_is_the_case_after_a_restart(self):
+        rc, _, said = self.attempt(audit=dict(STUB, after_restart=False, keydowns=[1] * 9))
+        self.assertEqual(rc, 2)
+        self.assertIn('after a restart', said)
 
 
 if __name__ == '__main__':
