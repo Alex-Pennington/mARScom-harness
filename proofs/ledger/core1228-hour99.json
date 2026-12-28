@@ -87,7 +87,7 @@
  "prior_evidence": [
   {
    "what": "p1-ring84-hour99-arm64-v3 (cluster PR #94): 8441166b against 10108a14 with the ring enabled, 99 modes identical, 5940 of 5940 segments accepted",
-   "why_not": "another candidate: it holds neither the 75 bps excision repair of PR #93 nor PR #91, and it enabled the ring, which this candidate ships disabled"
+   "why_not": "another candidate: it holds neither the 75 bps excision repair of PR #93 nor PR #91, and it enabled the ring, which this candidate ships disabled. That run exercised the ring in 12 serial modes only: 4800S is uncoded and uses no Viterbi decoder, and the 86 Appendix C and D receivers were the same binary in both arms"
   },
   {
    "what": "PR #93: test_m75 70/70, m75 and rx groups 24/24, 60 s messages through m110_lan exact, old against new excise() bit-identical on inputs with no silent frame, x86-64",

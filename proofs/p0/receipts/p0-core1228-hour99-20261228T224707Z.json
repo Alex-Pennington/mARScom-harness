@@ -1,0 +1,283 @@
+{
+ "checks": {
+  "candidate": {
+   "ahead_by": 7,
+   "as_shipped": true,
+   "behind_by": 0,
+   "files": [
+    "third_party/m110-modem/docs/m110a-75bps.md",
+    "third_party/m110-modem/src/m110a/m75_excise.h",
+    "third_party/m110-modem/src/modem/viterbi.h",
+    "third_party/m110-modem/test/test_m75.cpp",
+    "third_party/m110b-appc/src/appc_rx.cpp",
+    "third_party/m110b-appc/src/appc_rx.h"
+   ],
+   "macro": null,
+   "result": "pass"
+  },
+  "fixtures": {
+   "files": [
+    {
+     "blob": "b07582ce5c472bcf73a334fb92b43fbc877efa89",
+     "commit": "8441166b4dd64f29d19ceba52734959649945981",
+     "path": "conformance/runner_lib.py",
+     "repo": "Alex-Pennington/mARScom-modem"
+    },
+    {
+     "blob": "918e732bdf20f1d50a4eb2cb3517bdbae131eefa",
+     "commit": "8441166b4dd64f29d19ceba52734959649945981",
+     "path": "conformance/stream_rx.py",
+     "repo": "Alex-Pennington/mARScom-modem"
+    },
+    {
+     "blob": "ace271ff44209e119891f9a3da73f5264b46b2ce",
+     "commit": "8441166b4dd64f29d19ceba52734959649945981",
+     "path": "conformance/progress_lib.py",
+     "repo": "Alex-Pennington/mARScom-modem"
+    },
+    {
+     "blob": "539c044e0b9b679507bb100d2fc93c2013c1b802",
+     "commit": "8441166b4dd64f29d19ceba52734959649945981",
+     "path": "tools/live_110a.py",
+     "repo": "Alex-Pennington/mARScom-modem"
+    },
+    {
+     "blob": "de60223b35ecac434ff5eef2855cf3696ce82872",
+     "commit": "8441166b4dd64f29d19ceba52734959649945981",
+     "path": "tools/live_110d.py",
+     "repo": "Alex-Pennington/mARScom-modem"
+    },
+    {
+     "blob": "093f7329a5650fe7ea70724373aa5563b2ee9ad3",
+     "commit": "8441166b4dd64f29d19ceba52734959649945981",
+     "path": "tools/modem_payload.py",
+     "repo": "Alex-Pennington/mARScom-modem"
+    },
+    {
+     "blob": "b44a3306f02f748eec498df6b302b4c971ce2b15",
+     "commit": "8441166b4dd64f29d19ceba52734959649945981",
+     "path": "third_party/m110-modem/m110d_chan/main.cpp",
+     "repo": "Alex-Pennington/mARScom-modem"
+    },
+    {
+     "blob": "49df12564cf8f7ee3552674dacd9ff085842ae6a",
+     "check": "pattern_bytes equals hour99.payload for 600S, C3200VL, D7L segment 5",
+     "commit": "76dccac0736710b564671bb205f0e9b74951b72f",
+     "path": "tools/bench_set.py",
+     "repo": "Alex-Pennington/greybeard-radioberry"
+    }
+   ],
+   "numpy_wheel_sha256": "c181ba05ce8299c7aa3125c27b9c2167bca4a4445b7ce73d5febc411ca692e43",
+   "result": "pass"
+  },
+  "flags": {
+   "bundle_pins": "/home/rayven/greybeard-pi-cluster/.claude/worktrees/p1-core1228/.tmp/pins/pins.json",
+   "cmake_projects_with_flags": 2,
+   "macro": null,
+   "receivers_differ": [
+    "appc_rx",
+    "m110_lan"
+   ],
+   "result": "pass"
+  },
+  "modes": {
+   "counts": {
+    "appc": 31,
+    "appd": 55,
+    "serial": 13
+   },
+   "data_s_per_mode": 3600,
+   "manifest": {
+    "commit": "19fd35c8f00a3be7ee7ef8d773c66b6ce8e73d20",
+    "path": "workloads/mars-suite/recording-decode/modes.py",
+    "repository": "https://github.com/Alex-Pennington/greybeard-pi-cluster",
+    "why": "greybeard-radioberry bench-99.yml pins this commit and makes its hours from this list"
+   },
+   "result": "pass",
+   "segment_s": 60,
+   "segments": 60,
+   "tasks": 5940
+  },
+  "pins": {
+   "build_sh": {
+    "BASE": "8441166b4dd64f29d19ceba52734959649945981",
+    "CAND": "7277795f3b98a300d80f2be224141048cc38aed0"
+   },
+   "ledger": {
+    "cluster_at_design": "4e03a2d1691d8f8fa1066a89d6f55f66bf19303d",
+    "main_at_pin": "e51e98abe527e99fb74af5f0545552edd6b6795a",
+    "modem_base": "8441166b4dd64f29d19ceba52734959649945981",
+    "modem_cand": "7277795f3b98a300d80f2be224141048cc38aed0",
+    "prs": [
+     93,
+     90,
+     91
+    ],
+    "radioberry": "76dccac0736710b564671bb205f0e9b74951b72f",
+    "ref": "refs/heads/candidate/1228",
+    "verified_live": "2026-12-28: refs/heads/main = main_at_pin, refs/heads/candidate/1228 = modem_cand"
+   },
+   "live_main": "e51e98abe527e99fb74af5f0545552edd6b6795a",
+   "live_ref_head": "7277795f3b98a300d80f2be224141048cc38aed0",
+   "main_moved": false,
+   "note": "modem main is the one the candidate was pinned on",
+   "result": "pass"
+  },
+  "receipts": {
+   "cluster": {
+    "clone_head": "4e03a2d1691d8f8fa1066a89d6f55f66bf19303d",
+    "files_pinning_candidate": []
+   },
+   "decision": "no matching one-hour receipt: run P1",
+   "known_non_matching": [
+    {
+     "what": "p1-ring84-hour99-arm64-v3 (cluster PR #94): 8441166b against 10108a14 with the ring enabled, 99 modes identical, 5940 of 5940 segments accepted",
+     "why_not": "another candidate: it holds neither the 75 bps excision repair of PR #93 nor PR #91, and it enabled the ring, which this candidate ships disabled"
+    },
+    {
+     "what": "PR #93: test_m75 70/70, m75 and rx groups 24/24, 60 s messages through m110_lan exact, old against new excise() bit-identical on inputs with no silent frame, x86-64",
+     "why_not": "75 bps and unit tests only, x86, not 3,600 s in each of the 99 modes"
+    },
+    {
+     "what": "PR #91: 8 root and 3 waveform tests, appc_test 31/31 with identical logs on baseline and patched default; ARM64 recovery workload",
+     "why_not": "Appendix C only, short bursts, and on the older base without the excision repair"
+    },
+    {
+     "what": "PR #90: 198/198 64-byte payloads across 99 profiles, offline loopback, x86",
+     "why_not": "short loopback, no hour"
+    }
+   ],
+   "ledger_receipts": 0,
+   "result": "pass",
+   "reusable": []
+  },
+  "verifier": {
+   "cases": [
+    {
+     "case": "good",
+     "expect": "accept",
+     "got": "accept",
+     "said": "accept"
+    },
+    {
+     "case": "wrong-count",
+     "expect": "reject",
+     "got": "reject",
+     "said": "reject: cand: wrong is 1, the bytes give 0"
+    },
+    {
+     "case": "changed-bytes",
+     "expect": "reject",
+     "got": "reject",
+     "said": "reject: base: delivered bytes differ from the record"
+    },
+    {
+     "case": "other-task",
+     "expect": "reject",
+     "got": "reject",
+     "said": "reject: result is of another task"
+    },
+    {
+     "case": "false-identical",
+     "expect": "reject",
+     "got": "reject",
+     "said": "reject: cand: delivered bytes differ from the record"
+    },
+    {
+     "case": "other-binary",
+     "expect": "reject",
+     "got": "reject",
+     "said": "reject: cand: receiver binary is not the pinned one"
+    },
+    {
+     "case": "swapped-order",
+     "expect": "reject",
+     "got": "reject",
+     "said": "reject: arm order"
+    },
+    {
+     "case": "smoke-adverse",
+     "expect": "reject",
+     "got": "reject",
+     "said": "reject: smoke task must be exact in both arms and identical"
+    },
+    {
+     "case": "other-pins",
+     "expect": "reject",
+     "got": "reject",
+     "said": "reject: segment length or pins differ"
+    },
+    {
+     "case": "oversized-stream",
+     "expect": "reject",
+     "got": "reject",
+     "said": "reject: unreadable result: ValueError: got-cand.z gives more than 137536 bytes"
+    },
+    {
+     "case": "short-segment",
+     "expect": "reject",
+     "got": "reject",
+     "said": "reject: segment length or pins differ"
+    },
+    {
+     "case": "stream-over-cap",
+     "expect": "reject",
+     "got": "reject",
+     "said": "reject: unreadable result: ValueError: got-cand.z gives more than 137536 bytes"
+    },
+    {
+     "case": "stream-over-cap-measurement",
+     "expect": "reject",
+     "got": "reject",
+     "said": "reject: unreadable result: ValueError: got-cand.z gives more than 137536 bytes"
+    },
+    {
+     "case": "failed-cand-only",
+     "expect": "accept",
+     "got": "accept",
+     "said": "accept"
+    },
+    {
+     "case": "failed-base-only",
+     "expect": "accept",
+     "got": "accept",
+     "said": "accept"
+    },
+    {
+     "case": "failed-both",
+     "expect": "accept",
+     "got": "accept",
+     "said": "accept"
+    },
+    {
+     "case": "overlong-under-cap",
+     "expect": "accept",
+     "got": "accept",
+     "said": "accept"
+    }
+   ],
+   "result": "pass"
+  }
+ },
+ "harness_commit": "b39d4168ac3c6e07c0161d4ed45a5db9f970eb95",
+ "job": "core1228-hour99",
+ "job_files": {
+  "README.md": "ef3df77296391ab9d8c1ead076608e9b9c4de8f51fd7f821eb02645df13f99f9",
+  "build.sh": "8efc36bee6212ce5ab6da85c7fb4f82398cc24b464de44d5a29b7583f27d092f",
+  "findings-75L-memory.md": "caae06f7f8a7d2db3f04eb51b4421ae32556e88711f124f546dbff7ac3fbd045",
+  "gen_job.py": "cf48a9080a3fe1bd0354334f6656775bce3ef599fbc886c4ec3e4e0c239e9485",
+  "hour99.py": "1aad11b836c4e8ba990058a7e8878e94ca8c92306cf4e0b442664c0a522d5787",
+  "job.yaml": "41f00eee1b09eebcd708c091861b84be6d2d6910fb6d5607982c4df850d2e195",
+  "make_bundle.py": "0e29b235a860f59566144f926baa8d2ab44fe92f3a2d2ced229fdf6f8ec5199a",
+  "make_cases.py": "9f74f1785d2dd91d7cf97345a27b9c5c6f6aaf9a45b8299d79ce7188b793983f",
+  "submission.json": "3f5bbc9aebc060ffcec850d8208c5b3028b453e172085bc71a8f1e30827240cf",
+  "summarize.py": "043bb6e5ff34dd175fac177eabd4f7f5a45acac05e2704b5b23e1b023efedcf6",
+  "task.py": "20c23590eb0bd74e3396dbfc609b5ad1bfd833a26b680ec243e23323714e7202",
+  "verify.py": "85641efb3d21bc5a286194860c123c5aada362ce0215bda13cc644ec2893fef4"
+ },
+ "ledger": "proofs/ledger/core1228-hour99.json",
+ "ledger_sha256": "3d6243e89fd9dc4d0a0d4ff5c304872f58eb0cee544e7a82d3aad6679d2d0bc3",
+ "schema": "p0/1",
+ "started": "2026-12-28T22:47:07+00:00",
+ "verdict": "pass"
+}
