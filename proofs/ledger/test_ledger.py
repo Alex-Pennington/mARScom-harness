@@ -64,7 +64,9 @@ def short(receipt_, detail_, mode=1, n=1):
 
 def receipt(run):
     return dict(run=run, status="complete", cluster_state="completed", modem_base=BASE, modem_cand=CAND,
-                segments_accepted=5940, missing_segments={},
+                segments_planned=5940, segments_accepted=5940, missing_segments={}, differing_segments={},
+                failed_arm_segments={}, verdict_modes=dict(differs=[], failed=[], incomplete=[]),
+                summary=dict(file="s"),
                 verdicts=dict(identical=99, differs=0, failed=0, incomplete=0),
                 test={n: "h" for n in C.MEASURING + ("numpy.whl",)},
                 processor=dict(type="board", arch="arm", kernel="1", python="3"),
@@ -111,7 +113,8 @@ class Compare(Tmp):
             d["modes"][0]["arms"]["cand"].update(outcomes="p", wrong=7)
 
         def counts(r):
-            r.update(verdicts=dict(identical=98, differs=1, failed=0, incomplete=0))
+            r.update(verdicts=dict(identical=98, differs=1, failed=0, incomplete=0),
+                     verdict_modes=dict(differs=["M0"], failed=[], incomplete=[]))
         self.pair(counts, edit)
         code, out = self.run_it()
         self.assertEqual(code, 1, out)
@@ -177,7 +180,7 @@ class Compare(Tmp):
         self.refused("names run z", edit_detail=lambda d: d.update(run="z"))
         self.refused("accepted total", lambda r: r.update(segments_accepted=10))
         self.refused("accepted count", edit_detail=lambda d: d["modes"][5].update(accepted=59))
-        self.refused("segments are missing", lambda r: r.update(missing_segments={"M1": [0]}))
+        self.refused("missing_segments is not recorded as empty", lambda r: r.update(missing_segments={"M1": [0]}))
         self.pair()
         (self.dir / "b-detail.json").write_text("{}")
         self.assertIn("detail file is absent", self.run_it()[1])
@@ -187,8 +190,7 @@ class Compare(Tmp):
 
 
 def passing(**over):
-    r = dict(receipt("r1"), ended_utc="2030-01-01T00:00:00Z", segments_planned=5940, differing_segments={},
-             failed_arm_segments={}, verdict_modes=dict(differs=[], failed=[], incomplete=[]))
+    r = dict(receipt("r1"), ended_utc="2030-01-01T00:00:00Z")
     r.update(over)
     return r
 
@@ -259,6 +261,11 @@ class View(Tmp):
             d = K.load_detail(self.dir, r)
             r.pop(key)
             self.assertNotEqual(V.judge(r, d)[0], "passed", key)
+        for edit in (lambda r: r["processor"].update(type=None), lambda r: r["test"].update({"task.py": None}),
+                     lambda r: r.pop("summary")):
+            r = self.checked(passing())
+            edit(r)
+            self.assertEqual(V.judge(r, K.load_detail(self.dir, r))[0], "complete, not yet checked by record.py")
         r = passing()
         self.assertEqual(V.judge(r, None)[0], "complete, not yet checked by record.py")
         for key in list(r) + ["detail"]:
@@ -399,25 +406,36 @@ class Record(Tmp):
         (self.root / "requests" / REQUEST).mkdir(parents=True)
         self.state("completed")
         self.arms = dict(base=dict(commit=BASE, cxxflags=""), cand=dict(commit=CAND, cxxflags="-DX"))
-        (self.dir / "s.json").write_text("summary")
         self.receipt = dict(
             request=REQUEST, workload="p/w-v3", job_commit=commit, bundle_sha256=self.bsha, modem_base=BASE,
             modem_cand=CAND, segments_planned=4, segments_accepted=3, status="incomplete", cluster_state="completed",
-            summary=dict(file="proofs/ledger/s.json", sha256=sha(b"summary")),
+            started_utc="2030-01-01T00:00:00Z", ended_utc="2030-01-01T01:00:00Z",
+            summary=dict(file="proofs/ledger/s.json"),
             verdicts=dict(identical=1, differs=0, failed=0, incomplete=1),
             verdict_modes=dict(differs=[], failed=[], incomplete=["75L"]), missing_segments={"75L": [1]},
             differing_segments={}, failed_arm_segments={})
+        self.summarize()
+
+    def summarize(self):
+        """The summary of the results as they are now, and its hash in the receipt."""
+        modes = {}
+        for p in sorted((self.job / "accepted").glob("*.zip")):
+            with zipfile.ZipFile(p) as z:
+                data = z.read("attempt/result.json")
+            modes.setdefault(json.loads(data)["mode"], []).append(sha(data))
+        self.save("s.json", dict(modes=[dict(mode=m, results_sha256=h) for m, h in modes.items()]))
+        self.receipt["summary"]["sha256"] = sha((self.dir / "s.json").read_bytes())
 
     def state(self, status, **over):
-        job = dict(id=REQUEST, workload="p/w-v3", status=status, **over)
+        job = dict(id=REQUEST, workload="p/w-v3", status=status, started=1893456000.9, finished=1893459600.2) | over
         (self.root / "requests" / REQUEST / "job").write_text(json.dumps(job))
 
-    def result(self, mode, k, bundle=None, pins=None, got=None, payload=None, **over):
+    def result(self, mode, k, bundle=None, pins=None, got=None, payload=None, source=None, **over):
         sent = f"{mode}{k}".encode()
         got = sent if got is None else got
         arm = dict(got_sha256=sha(sent), got_bytes=len(sent), found=mode, messages=1, eom=True, failed=None,
                    exact=True, wrong=0, missing=0, extra=0)
-        r = dict(mode=mode, segment=k, input_sha256=f"{mode}{k}", pins=pins or self.pins["commits"],
+        r = dict(mode=mode, segment=k, input_sha256=sha(b"in" + sent) if source is None else source, pins=pins or self.pins["commits"],
                  payload_sha256=payload or sha(sent),
                  arms=dict(base=dict(arm, binary="bin-a"), cand=dict(arm, binary="bin-b") | over))
         m = dict(bundle=bundle or self.bsha, task=f"seg/{mode}/{k:02d}", arch="aarch64", kernel="1", python="3")
@@ -500,6 +518,21 @@ class Record(Tmp):
             self.arms[side][key] = value
             self.refuses(words)
             self.arms = good
+
+    def test_refuses_results_the_summary_does_not_hold(self):
+        self.result("75S", 1, source=sha(b"another input"))        # consistent in itself, but not what was summarized
+        self.refuses("not made from these results")
+        self.summarize()
+        self.assertEqual(self.record(), "j-v3")
+
+    def test_refuses_an_unrecorded_input(self):
+        self.result("75S", 1, source="")
+        self.summarize()
+        self.refuses("input's hash is not recorded")
+
+    def test_refuses_other_dates(self):
+        self.receipt["ended_utc"] = "2031-01-01T00:00:00Z"
+        self.refuses("ended_utc")
 
     def test_status_follows_the_job(self):
         good = dict(self.receipt)

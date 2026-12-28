@@ -51,7 +51,7 @@ A run is 99 modes x 60 separate transmissions of 60 s. It is NOT a continuous ho
 python3 -I proofs/ledger/record.py proofs/ledger/JOB.json REQUEST --job-dir JOBS/REQUEST-1 --bundle SHA256.zip --cluster CLUSTER_CLONE
 ```
 
-`record.py` writes nothing when the bundle, the accepted results, the figures recomputed from the delivered bytes, the
+`record.py` accepts only the result files that the summary lists by hash, and the controller's own dates. It writes nothing when the bundle, the accepted results, the figures recomputed from the delivered bytes, the
 recomputed counts, the `arms` block, the status against the controller's job state (`JOBS/../requests/REQUEST/job`) or the
 summary hash disagree with the receipt. It writes `ledger/RUN-detail.json`. It only reads the controller's files.
 

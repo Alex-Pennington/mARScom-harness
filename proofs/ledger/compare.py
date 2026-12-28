@@ -49,8 +49,8 @@ def reasons(a, b):
                 out.append(f"{name}: run status is {r.get('status') or 'absent'}")
             if r.get("cluster_state") != "completed":
                 out.append(f"{name}: cluster_state is {r.get('cluster_state') or 'absent'}, not completed")
-            if r.get("status") == "complete" and r.get("missing_segments"):
-                out.append(f"{name}: the status is complete but segments are missing")
+            if r.get("status") == "complete":
+                out += [f"{name}: {why}" for why in K.complete_problems(r)]
         if d is None:
             out.append(f"{name}: detail file is absent or does not match its recorded SHA-256")
         else:
@@ -138,6 +138,10 @@ def report(a, b):
     lines.append(f"Baselines delivered the same in {len(both) - len(base)} of {len(both)} modes complete in both runs."
                  + (f" They differ in: {', '.join(base)}." if base else ""))
     lines.append(f"Not compared, incomplete in either run: {', '.join(skipped) if skipped else 'none'}.")
+    for name, r in ((na, ra), (nb, rb)):
+        failed = (r.get("verdict_modes") or {}).get("failed")
+        if failed:
+            lines.append(f"{name}: both receivers failed in: {', '.join(failed)}. Sameness there is not a delivery.")
     if differ:
         return lines, 1
     if len(names) < K.MODES:

@@ -9,6 +9,7 @@ the controller's job state (JOBS/../requests/REQUEST/job), and the hash of the s
 RUN-detail.json next to the ledger file. It reads the job folder, the bundle and the clone, and never writes to them.
 """
 import argparse
+import datetime
 import hashlib
 import json
 import re
@@ -88,14 +89,15 @@ def check_bytes(z, name, r, key, H):
 
 
 def read_accepted(job_dir, bundle_sha, pins, H):
-    """{(mode, segment): result} and the sets of arch, kernel and python, from every accepted ZIP."""
-    seen, machines = {}, dict(arch=set(), kernel=set(), python=set())
+    """{(mode, segment): result}, {mode: result hashes} and the sets of arch, kernel and python, from every accepted ZIP."""
+    seen, hashes, machines = {}, {}, dict(arch=set(), kernel=set(), python=set())
     files = sorted((Path(job_dir) / "accepted").glob("*.zip"))
     need(files, "the job folder has no accepted result")
     for f in files:
         with zipfile.ZipFile(f) as z:
             m = json.loads(z.read("metrics.json"))
-            r = json.loads(z.read("attempt/result.json"))
+            raw = z.read("attempt/result.json")
+            r = json.loads(raw)
             need(m.get("bundle") == bundle_sha, f"{f.name}: ran another bundle")
             need(r.get("pins") == pins["commits"], f"{f.name}: names other commits")
             key = (r["mode"], r["segment"])
@@ -105,11 +107,22 @@ def read_accepted(job_dir, bundle_sha, pins, H):
             for arm in ARMS:
                 want = pins["binaries"][arm][RECEIVER[H.receiver(key[0])]]
                 need(r["arms"][arm]["binary"] == want, f"{f.name}: {arm} receiver is not the bundle's")
+            need(re.fullmatch(r"[0-9a-f]{64}", str(r.get("input_sha256"))), f"{f.name}: the input's hash is not recorded")
             check_bytes(z, f.name, r, key, H)
         for k in machines:
             machines[k].add(m.get(k))
         seen[key] = r
-    return seen, machines
+        hashes.setdefault(key[0], []).append(sha(raw))
+    return seen, hashes, machines
+
+
+def check_summary(path, receipt, hashes):
+    """The committed summary is the receipt's, and was made from exactly these result files."""
+    need(path.is_file() and sha(path.read_bytes()) == receipt["summary"]["sha256"],
+         "the summary file's SHA-256 is not the receipt's")
+    modes = json.loads(path.read_bytes())["modes"]
+    need({m["mode"]: sorted(m["results_sha256"]) for m in modes if m["results_sha256"]}
+         == {k: sorted(v) for k, v in hashes.items()}, "the summary file was not made from these results")
 
 
 def recompute(seen, H):
@@ -166,6 +179,9 @@ def check_state(job_dir, request, receipt, missing):
     need(state in ("completed", "interrupted"), f"the controller's job state is {state}")
     want = "stopped" if state == "interrupted" else "incomplete" if missing else "complete"
     need(receipt.get("status") == want, f"the receipt's status is {receipt.get('status')}, the job gives {want}")
+    for key, mine in (("started", "started_utc"), ("finished", "ended_utc")):
+        when = datetime.datetime.fromtimestamp(int(job[key]), datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        need(receipt.get(mine) == when, f"the receipt's {mine} is {receipt.get(mine)}, the job gives {when}")
 
 
 def detail_of(run, seen, H):
@@ -213,13 +229,11 @@ def record(ledger_path, request, job_dir, bundle, cluster, run=None):
         need(block.get("commit") == receipt[key], f"the ledger's {arm} arm does not name the receipt's commit")
         need(block.get("cxxflags") == flags[arm], f"the ledger's {arm} arm flags are not the bundle's")
     H = job_module(files["hour99.py"])
-    seen, machines = read_accepted(job_dir, bundle_sha, pins, H)
+    seen, hashes, machines = read_accepted(job_dir, bundle_sha, pins, H)
     got = recompute(seen, H)
     check_receipt(receipt, got)
     check_state(job_dir, request, receipt, got["missing_segments"])
-    summary = root / receipt["summary"]["file"]
-    need(summary.is_file() and sha(summary.read_bytes()) == receipt["summary"]["sha256"],
-         "the summary file's SHA-256 is not the receipt's")
+    check_summary(root / receipt["summary"]["file"], receipt, hashes)
 
     commit, folder = receipt["job_commit"], "workloads/" + receipt["workload"]
     files["summarize.py"] = show(cluster, commit, f"{folder}/summarize.py")

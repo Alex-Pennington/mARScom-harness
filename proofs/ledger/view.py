@@ -43,7 +43,9 @@ def judge(r, detail):
         return f"complete, not passed: {v['differs']} modes differ, {v['failed']} modes failed in both arms", []
     if v["differs"]:
         return f"complete, {v['differs']} modes differ", []
-    if not all(r.get(k) for k in ("run", "test", "build", "processor", "detail")):
+    test, p = r.get("test") or {}, r.get("processor") or {}
+    if not all(r.get(k) for k in ("run", "build", "detail", "summary", "bundle_sha256")) \
+            or not test or not all(test.values()) or not p.get("type") or not p.get("arch"):
         return "complete, not yet checked by record.py", []
     return "passed", []
 
