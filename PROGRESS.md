@@ -2,7 +2,7 @@
 
 ## 2026-12-28: run ledger
 
-Branch `feat/run-ledger-1228`.
+Scoped worker of `tyr-mARScom-harness-track-1228-2228`, branch `feat/run-ledger-1228`. Not pushed, not merged.
 
 ### What changed
 
@@ -16,6 +16,11 @@ Branch `feat/run-ledger-1228`.
 - `python3 -I proofs/ledger/test_ledger.py` on Gangleri (Python 3.12.3): 16 tests, OK. `view.py --check`: exit 0.
 - `record.py` accepted all three runs from the controller's files; a second pass gave identical files.
 - The first job's `summarize.py` output has the SHA-256 its end report states.
+
+### Next
+
+- `tyr-mARScom-harness-track-1228-2228` merges the branch and runs `view.py` again after the `core1228-hour99` ledger lands.
+  No issue filed.
 
 ## 2026-12-28
 
