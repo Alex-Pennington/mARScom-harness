@@ -29,7 +29,8 @@
    "features_on": [
     {
      "name": "75 bps excision repair",
-     "pr": 93
+     "pr": 93,
+     "limit": "by inference from an x86 model, only 4 of 120 segments at 75 bps reach the repaired path, and they were already exact without it; identical shows no harm there, not that the repair acted"
     }
    ],
    "not_exercised": [
