@@ -79,6 +79,12 @@ disk passphrase. Only that person enters it at the disk prompt. Agents never hol
    or `scripts/test-menu.sh first-send-live --station har` alone. Neither command reboots a station.
 
 [Row 3.3](appliance-ready-done-when.md) calls for “A run on the real kiosk from power-on”.
+
+**The first send after a restart is in EMCON.** The operator first presses F11, reads the question and presses y. These
+two keys count: the first send must be confirmed in at most 11 key presses. This step is always that case. With EMCON
+released already the limit is fewer than 10, and the keyboard test on the stub core proves it. Both questions stay. The
+evidence file names its case in `after_restart`. A file without it is refused.
+
 The [keyboard test](../apps/gale-web/e2e/first-send.spec.ts) starts at boot MAIN. The step requires
 `boot_age_s` strictly below 300 seconds. On encrypted roots it counts from systemd activation of the
 root mount (`-.mount`) after unlock, excluding the passphrase wait. On plain roots it uses kernel
@@ -707,6 +713,26 @@ The step names the other way as not run.
 cases the step does not: forwarding by a routing grant, and EMCON clearing
 every grant.
 
+## EMCON after a restart
+
+Each start of the core is in EMCON (radio silence). No setting skips this. So a step that restarts a core, or a run
+whose fresh setup did, proves the rule before it transmits (`tools/emcon_start.py`):
+
+1. `status.emcon` must read true and `status.emcon_cause` must read `restart`. No standing grant may be on.
+2. gale-key's last key must be older than the start of the core. In 10 s nothing may be sent, and no waiting message
+   may go. Har has no gale-key, so its proof is the core's own counts.
+3. F11 on the station's screen must ask, and EMCON must still be on. The log names the count and the modes. After y,
+   `status.emcon` must read false.
+
+Choice 6, choice 9, the matrix, the call phase of e19 and the named steps do this once, before their first step that
+transmits. The scan services step, the LQA by service step and the follow-on step do it after their own restarts. A
+station that is not in EMCON although its core started during the run is a FAIL. An EMCON that a person turned on is
+refused: a test does not release it.
+
+At the end of a run, ALE answers and the grants go off first. Then EMCON goes off only on a station that the run
+released. Choices 2, 3 and 4 leave each station in EMCON. An engineering take-over (e1 to e19) starts the core again at
+its end, so the station is then in EMCON. A take-over is refused with EMCON on: release it first with F11 and y.
+
 ## Choice 6: EMCON revokes every grant
 
 Choice 6 runs `tools/emcon_leg.py` after stage 5's step and before the
@@ -747,10 +773,10 @@ Har:
    mode, Acknowledge and routing go back as step 1 read them, each read
    back. Anything not back fails the step.
 
-At the run's end, before ALE answers and the standing grants go off,
-choice 6 sends `emcon` `N` through each station's core and reads `status`
-back. A station still in EMCON fails the run, and is named. The exit trap
-runs the same path.
+At the run's end, after ALE answers and the standing grants go off,
+choice 6 releases an EMCON that this step left on, with the two calls of
+the API, and reads `status` back. A station still in EMCON fails the run,
+and is named. The exit trap runs the same path.
 
 T1 proves the step first: `python3 tools/agent_walk.py t1 --emcon` runs
 `station_check` on the controller stand's two pages (the real core,

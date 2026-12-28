@@ -1,6 +1,6 @@
 // Only the Phase 8 disposable controller stand provides these synthetic identities.
 import { test, expect } from '@playwright/test';
-import { goTo, lineApi, PlaywrightUI, railEntry, yes } from './station';
+import { goTo, lineApi, PlaywrightUI, railEntry, releaseEmcon, yes } from './station';
 import { questionNames, QUESTION_LINES_EXPR, waitOut, wentOut, type AskedLine } from './roundtrip';
 
 test.skip(process.env.GALE_PHASE8 !== 'local-fixture', 'requires an isolated simulated radio pair');
@@ -35,7 +35,7 @@ async function release(sender: End, receiver: End, text: string) {
   expect(r.ok, String(r.error)).toBe(true);
   const id = String(r.id);
   expect((await api.call('hold', { id })).ok).toBe(true);
-  expect((await api.call('emcon', { on: 'N' })).ok).toBe(true);
+  await releaseEmcon(ui, api);
   await goTo(ui, 'MSG-OUTBOX');
   const row = page.locator(`[data-testid^="outbox-row-"][data-id="${id}"]`);
   await expect(row).toHaveAttribute('data-state', 'held');

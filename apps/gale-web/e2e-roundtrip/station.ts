@@ -18,6 +18,7 @@ import { conform } from '../src/core/contract';
 import type { ContractCommand } from '../src/core/core-api.gen';
 import { screenDef } from '../src/screens';
 import { tid } from '../src/testid';
+import { lead } from './sheet';
 
 export type Reply = Record<string, unknown>;
 
@@ -163,6 +164,25 @@ export async function yes(ui: StationUI, words: string): Promise<void> {
   await new Promise((r) => setTimeout(r, ARM_MS + 150));
   await ui.key('y');
   await until('the question to close after y', async () => (await q()) === null, 10_000, q);
+}
+
+/**
+ * Release EMCON as the operator does: F11, the question with its count and its modes (logged), then y. The core must
+ * read on until the y. Never the API's two calls where there is a screen.
+ */
+export async function releaseEmcon(ui: StationUI, api: StationAPI): Promise<void> {
+  const emcon = async () => (await api.call('status')).emcon;
+  const ask = lead('act.emcon.off.ask');
+  if (await emcon() !== true) throw new Error('EMCON is not on before F11');
+  await ui.key('F11');
+  const shown = await until(`the question "${ask}"`, async () => {
+    const q = await text(ui, 'confirm');
+    return q?.includes(ask) ? q : null;
+  }, 10_000);
+  if (await emcon() !== true) throw new Error('F11 released EMCON without the y');
+  console.log(`EMCON release accepted: ${shown.replace(/\s+/g, ' ')}`);
+  await yes(ui, ask);
+  await until('EMCON off after the y', async () => (await emcon()) === false, 10_000);
 }
 
 /** What the screen shows, as text: the frame's lines and the page text, for a capture. */

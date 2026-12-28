@@ -19,7 +19,7 @@ import { chromium, expect, test, type Browser, type Page } from '@playwright/tes
 import { KioskRelay, relayMethods, RelayUI } from './relay';
 import { standInRelay } from './standin';
 import { arqTrip, bothWays, capWait, composeTo, keepLink, resultText, roundTrip, STEPS, waitOut, wentOut, type RoundTripOptions, type RoundTripResult } from './roundtrip';
-import { goTo, lineApi, railEntry, PlaywrightUI, until, yes, type CallLog, type Station, type StationAPI } from './station';
+import { goTo, lineApi, railEntry, PlaywrightUI, releaseEmcon, until, yes, type CallLog, type Station, type StationAPI } from './station';
 import { lead, pattern, words } from './sheet';
 import { shownName } from '../src/core/services';
 
@@ -126,7 +126,7 @@ test('T1: a kiosk standing grant names its service until EMCON revokes it', asyn
     await expect(page.getByTestId('st-emcon')).toContainText(words('strip.emcon-on'));
     await expect(grants).toContainText(words('keying.none'));
   } finally {
-    expect((await api.call('emcon', { on: 'N' })).ok).toBe(true);
+    await releaseEmcon(ui, api);
   }
   await expect(page.getByTestId('st-emcon')).toHaveText(words('strip.emcon-off'));
   await expect(grants).toContainText(words('keying.none'));
@@ -316,7 +316,7 @@ test('T1: standing routing delivers a message from B through A to C over the sim
   try {
     await expect(remaining).toContainText(words('keying.none'));
   } finally {
-    expect((await a.api.call('emcon', { on: 'N' })).ok).toBe(true);
+    await releaseEmcon(a.ui, a.api);
   }
   await expect(remaining).toContainText(words('keying.none'));
   // Revoking the grants leaves routing configured. Restore the bench settings
