@@ -12,8 +12,11 @@ State on 2026-12-28, branch `work/P0-1-worker`.
   D0S/3, D12L/0) were all exact and identical in both arms, and all were accepted. Only `m110_lan` differs between the
   arms on x86.
 * Cluster submission: scratch clone `proofs/.work/greybeard-pi-cluster`, branch `submit/p1-ring84-hour99-arm64` (pushed
-  to GitHub). Build 1 failed on the 80-text-file rule (the NumPy sources). It is fixed: the wheel now ships whole. Build 2
-  is run 52289528696.
+  to GitHub). Build 1 failed on the 80-text-file rule (the NumPy sources). It is fixed: the wheel now ships whole. Build 2,
+  run 52289528696, **built and ran the smoke task on arm64**: seg/2400S/00 was exact in both arms and identical, and the
+  serial receiver binaries differ between the arms. It failed only on the temporary x86 qualify cases, as expected. The
+  real smoke attempt is in the clone at `.tmp/submit/marscom-modem/p1-ring84-hour99-arm64/smoke/`.
+* The coordinator accepted the m110d_chan channel swap for the first comparison (question dialog, 2026-12-28).
 
 ## Next, in order
 
