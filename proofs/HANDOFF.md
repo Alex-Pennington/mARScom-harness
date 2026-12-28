@@ -68,10 +68,23 @@ State on 2026-12-28.
   `./fleet stop --job 1798462248805693016-e04942f64318` (MANAGEMENT.md:407), and a queued job's name is closed, so a
   resubmit needs a new job name. Fresh clone of the cluster: `proofs/.work/greybeard-pi-cluster` (ignored).
 
+## State on 2026-12-28 (work/P1-v2-submit, based on b828f29)
+
+* The cluster job is renamed `marscom-modem/p1-ring84-hour99-arm64-v2`, because a queued job's name is closed (the first
+  job, request `1798462248805693016-e04942f64318`, keeps `p1-ring84-hour99-arm64`; Tyr owns stopping it). The harness folder
+  `proofs/p1/ring84-hour99/` keeps its path. gen_job.py, README.md, build.sh and job.yaml carry the new name. Modes,
+  segments and steps are unchanged. The older entries in this file keep the old name: they describe the first job.
+* Three tests in `proofs/p0/test_preflight.py` called set_arms() before any attempt existed; each now writes its own attempt first.
+* make_cases.py rerun on the real arm64 smoke attempt: 17 cases, no change. P0 against the bundle pins and a fresh cluster
+  clone: `proofs/p0/receipts/p0-ring84-hour99-20261228T130019Z.json`.
+* Submit waits for Tyr's "submit". Then, in the clone `proofs/.work/greybeard-pi-cluster`: `python3 -B provision/submit.py
+  marscom-modem/p1-ring84-hour99-arm64-v2`. The review limits of the cluster do not apply to this job (Alex: "What I said was
+  those rules don't apply to the work that that I instantiate.").
+
 ## Steps left for JOB: ENDED
 
 1. Tyr: tests pass on Gangleri; the stop is run on the controller; the new job name is agreed.
-2. In the clone, copy the job folder under the new name, then `python3 -B provision/submit.py marscom-modem/NEWNAME`
+2. In the clone, the job folder is `marscom-modem/p1-ring84-hour99-arm64-v2`; run `python3 -B provision/submit.py marscom-modem/p1-ring84-hour99-arm64-v2`
    and follow it to QUEUED (builds, reviews, merge).
 3. At `JOB: ENDED`, comment `Question for Tyr:` asking for `summarize.py` output and its SHA-256, as the job README says.
 4. Write the receipt into `proofs/ledger/ring84-hour99.json` `receipts[]`: kind P1, status, the cluster PR, job commit,

@@ -13,7 +13,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hour99 as H  # noqa: E402
 
-JOB = "p1-ring84-hour99-arm64"
+JOB = "p1-ring84-hour99-arm64-v2"
 SMOKE = ("2400S", 0)        # its own group, so that the measurement also runs 4800S, the first task of "serial"
 FIRST = {"slow": ("75L", 1), "serial": ("4800S", 0), "appc": ("C9600VL", 0), "appd": ("D12L", 0)}
 RESOURCES = dict(cpus=1, peak_ram_mib=320, scratch_mib=128, timeout_seconds=3600, output_mib=2, min_available_mib=675,

@@ -1,4 +1,4 @@
-# p1-ring84-hour99-arm64
+# p1-ring84-hour99-arm64-v2
 
 On identical synthetic input, does the mARScom-modem candidate of PR #90 (issue #84, the fixed-lag Viterbi survivor ring,
 enabled) deliver exactly what the baseline delivers, in each of the 99 station modes, over 3,600 s of data per mode?
