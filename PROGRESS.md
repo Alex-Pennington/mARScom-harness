@@ -1,5 +1,54 @@
 # Progress
 
+## 2026-12-28: wrap of `tyr-mARScom-harness-track-1228-2228`
+
+### What changed
+
+- PR #41 is merged: the record, comparison and view of the 99-hour runs. The entry "run ledger" below has the details.
+
+### Verified
+
+- `python3 -I proofs/ledger/test_ledger.py` on Gangleri: 31 tests, OK. `python3 -I proofs/ledger/view.py --check`: exit 0.
+- An agent that did not write the work recomputed all three runs from the controller's receipts: no mismatch.
+
+### Next
+
+- `tyr-mARScom-modem-land-1228-2215` lands the `core1228-hour99` entry and its result. No issue opened or closed.
+
+### Sessions started
+
+- No session of its own. Four subagents, all finished: builder, checker, fixer, second checker. Nothing to stop.
+- Tokens, measured before the wrap: coordinator 33 requests, 6,433,084 tokens, peak context 256,306, no compaction.
+  Subagents: 19 requests and 2,256,610; 13 and 1,764,259; 10 and 1,237,394; 16 and 1,691,032.
+
+## 2026-12-28: run ledger
+
+Scoped worker of `tyr-mARScom-harness-track-1228-2228`, branch `feat/run-ledger-1228`.
+
+### What changed
+
+- `proofs/ledger/record.py` checks a receipt against the controller's files and records test-file hashes, build,
+  processor, memory limit and per-mode digests. It recomputes every result from the delivered bytes, and checks the
+  `arms` block and the status against the controller's job state.
+- `compare.py` compares two runs (exit 3: same, but not all 99 modes compared). `view.py` writes `proofs/RUNS.md`.
+  `checks.py` holds what both require of a receipt and its detail file: "passed" needs a checked, consistent record.
+- `ring84-hour99.json`: an `arms` block, the v2 and v3 receipts enriched, and the stopped first job added as
+  `ring84-hour99-v1` with its own summary file. The ring is exercised in 12 serial modes only. `cores.json` lists the
+  core commits of interest.
+
+### Verified
+
+- `python3 -I proofs/ledger/test_ledger.py` on Gangleri (Python 3.12.3): 31 tests, OK. `view.py --check`: exit 0.
+- `record.py` accepted all three runs from the controller's files; summary and detail files are unchanged.
+- `compare.py ring84-hour99-v2 ring84-hour99-v3`: same in 97 of 97 modes, 75S and 75L not compared, exit 3.
+- The first job's `summarize.py` output has the SHA-256 its end report states.
+
+### Next
+
+- The `core1228-hour99` run (branch `proof/core1228-hour99`): its owner adds the receipt when the run ends, then runs
+  `record.py` and `view.py` (`proofs/README.md`, "Add a run"). `RUNS.md` needs `view.py` as soon as that ledger lands.
+- No issue filed.
+
 ## 2026-12-28
 
 Session `scoped-worker-p0-1-worker-worker-1228-0611`, branch `work/P0-1-worker`. Handed to `tyr-harness-1228-1212`.

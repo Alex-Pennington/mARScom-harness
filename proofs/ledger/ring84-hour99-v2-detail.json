@@ -1,0 +1,2087 @@
+{
+ "schema": "p1-run-detail/1",
+ "run": "ring84-hour99-v2",
+ "segments_per_mode": 60,
+ "segment_s": 60,
+ "modes": [
+  {
+   "mode": "75S",
+   "accepted": 59,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 59,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 59,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "75L",
+   "accepted": 57,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 57,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 57,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "150S",
+   "accepted": 60,
+   "inputs": "8432534694c4363bbbdbc34194d22f2b09b0bda54602631c7cd030a1ba72404a",
+   "arms": {
+    "base": {
+     "outcomes": "ea16e84d66d1a0f3a240517a01c5b92aa78ee70cba72f596e2d6889f1e464065",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "ea16e84d66d1a0f3a240517a01c5b92aa78ee70cba72f596e2d6889f1e464065",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "150L",
+   "accepted": 60,
+   "inputs": "d8b8e0ab929dd0ad0f09c72c006463038000a3da050949cfffa9d4da6a3e0b47",
+   "arms": {
+    "base": {
+     "outcomes": "577054d28e05c0159727e78b68fb17d36199817d96913faa99a8df53977917c9",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "577054d28e05c0159727e78b68fb17d36199817d96913faa99a8df53977917c9",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "300S",
+   "accepted": 60,
+   "inputs": "cacb2b48de7f83e141f8044d9526b0b720a3d51a41479be04e3071b2dad6167a",
+   "arms": {
+    "base": {
+     "outcomes": "8bb2b734c7e814bac0a89d08c61595fa7b17ae9d4e035b33315770e6dbac1677",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "8bb2b734c7e814bac0a89d08c61595fa7b17ae9d4e035b33315770e6dbac1677",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "300L",
+   "accepted": 60,
+   "inputs": "2bef1b6b185c5f29d56342a9d9949ae9eb7764eb15064f46ae7cb3402982656d",
+   "arms": {
+    "base": {
+     "outcomes": "325a13028c45cfc8c8e99bb654d1797df4fdc8165c695cfc53be899347a5a217",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "325a13028c45cfc8c8e99bb654d1797df4fdc8165c695cfc53be899347a5a217",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "600S",
+   "accepted": 60,
+   "inputs": "b25288eaf0c896b5a882af2f2b6a088388f3db971fd32435e13841d100f9fd66",
+   "arms": {
+    "base": {
+     "outcomes": "ac7201cc9fd35256d415cba50657a07e3b52182510fe600fa2c52d2128ac418a",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "ac7201cc9fd35256d415cba50657a07e3b52182510fe600fa2c52d2128ac418a",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "600L",
+   "accepted": 60,
+   "inputs": "b8fd51034346efb2e9e661957b75389554d933851daaa7c87012ef82199cbccc",
+   "arms": {
+    "base": {
+     "outcomes": "2f5dfd73aa6cbb99787828b30838200c7215ddcd0edd229a5c8959710879afb5",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "2f5dfd73aa6cbb99787828b30838200c7215ddcd0edd229a5c8959710879afb5",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "1200S",
+   "accepted": 60,
+   "inputs": "dbfe7e0501da47861930f40e6e1bbc20d320873b373ed70a1e0f511e2b9022f5",
+   "arms": {
+    "base": {
+     "outcomes": "b2dad3766e4cf526058dfafbebb2a20942dd5515e5f209bf1c519ec5c5f5e02c",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "b2dad3766e4cf526058dfafbebb2a20942dd5515e5f209bf1c519ec5c5f5e02c",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "1200L",
+   "accepted": 60,
+   "inputs": "5277e0e2921bcaf27540950b6cfc3bbd21cf1e3cc79fbbcded6fed39f4b345f0",
+   "arms": {
+    "base": {
+     "outcomes": "c2ea5fbe150c7a5edd618b77750745069d810570bf706b04e751437a4c76f3db",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "c2ea5fbe150c7a5edd618b77750745069d810570bf706b04e751437a4c76f3db",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "2400S",
+   "accepted": 60,
+   "inputs": "9c6fab6fc282bc7e3ffd6fb851da1d5cb21ce7e99b8f0f19e3957817a67b7873",
+   "arms": {
+    "base": {
+     "outcomes": "06a1ab1c3bae62b94fbac3cbcb88a8fb1c8d03f3ec7fe79cb44dc0e03fd1d4f3",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "06a1ab1c3bae62b94fbac3cbcb88a8fb1c8d03f3ec7fe79cb44dc0e03fd1d4f3",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "2400L",
+   "accepted": 60,
+   "inputs": "6aa4fc4395536bacfe9bfcdd0203e0639f6926a8bee9c564d172965cf44f3967",
+   "arms": {
+    "base": {
+     "outcomes": "7184dcaaf20ff30634f50833b5e6b5845cfccd16ece28de1e5af27eed09fb753",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "7184dcaaf20ff30634f50833b5e6b5845cfccd16ece28de1e5af27eed09fb753",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "4800S",
+   "accepted": 60,
+   "inputs": "8acea991250d54f5a381c8a1cfcfd72c9d2d508defa1b25c39b2f1dc94386253",
+   "arms": {
+    "base": {
+     "outcomes": "7bb9edeb1781d9378994553e3ca5e1ceee16710df419dee2c537ac642bec9618",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "7bb9edeb1781d9378994553e3ca5e1ceee16710df419dee2c537ac642bec9618",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C3200US",
+   "accepted": 60,
+   "inputs": "d7f994f40babb67acf8d5a820bf1fe7d050ab2c9a46f773a1043a3d42fe79dc3",
+   "arms": {
+    "base": {
+     "outcomes": "a134a45ab40ad910dee9448e3fb3e413b5e001b07e1b356a87b8edd0d8cdcefb",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "a134a45ab40ad910dee9448e3fb3e413b5e001b07e1b356a87b8edd0d8cdcefb",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C3200VS",
+   "accepted": 60,
+   "inputs": "1c6271d02119e727a4cf11be9e1c742f248a96d9072c101f56eeaa0ecf21867e",
+   "arms": {
+    "base": {
+     "outcomes": "144500fb9542acd00d06605f4370d11a292651a5d17582de3f8214f134a332d6",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "144500fb9542acd00d06605f4370d11a292651a5d17582de3f8214f134a332d6",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C3200S",
+   "accepted": 60,
+   "inputs": "672ad2cd24d52af30a17e94455eff5ebaf95ef264120b1da3700ed69dde28479",
+   "arms": {
+    "base": {
+     "outcomes": "7f6fbd29ffb2020f06f995ff85b597d25bf60ac978b6ae33943d6851396b3a10",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "7f6fbd29ffb2020f06f995ff85b597d25bf60ac978b6ae33943d6851396b3a10",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C3200M",
+   "accepted": 60,
+   "inputs": "80d63f8f05ef3c709c376babafaf08f9d4cfdf18b63a3162a4b8a210637c2829",
+   "arms": {
+    "base": {
+     "outcomes": "013390e592bddeb9561e9c168d2aa77bafa03cadd29837a95f9c67e9d475f3d9",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "013390e592bddeb9561e9c168d2aa77bafa03cadd29837a95f9c67e9d475f3d9",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C3200L",
+   "accepted": 60,
+   "inputs": "23ea90079f275f8ac4fd0760bfa557529603b408c678bd5758af36efa6d37904",
+   "arms": {
+    "base": {
+     "outcomes": "a7f59e87cb22c81c6fc80228428e8fd80a1e6394bbac0f44314587a126103713",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "a7f59e87cb22c81c6fc80228428e8fd80a1e6394bbac0f44314587a126103713",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C3200VL",
+   "accepted": 60,
+   "inputs": "df16ab8948014b1ed80f03bf8f4aa9c5f314d3d635357e89d67d97f1ce8f47a3",
+   "arms": {
+    "base": {
+     "outcomes": "93e8c18a8764d6febd6cc40c81245ff84b335a369716b0ce349963111aca42ea",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "93e8c18a8764d6febd6cc40c81245ff84b335a369716b0ce349963111aca42ea",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C4800US",
+   "accepted": 60,
+   "inputs": "8eeeaff2c00fe3709119ee597c35b55e9a9528f1af7913f53a85311c1aaddb8f",
+   "arms": {
+    "base": {
+     "outcomes": "12a3a36469a4c3cb69b8222aa648e3138df04150af22f466b05d14cbe0e16eda",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "12a3a36469a4c3cb69b8222aa648e3138df04150af22f466b05d14cbe0e16eda",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C4800VS",
+   "accepted": 60,
+   "inputs": "fde2f57458eb1ba55f2a97ea5d726590ced1fb515f45aa0a6ffff00d048727de",
+   "arms": {
+    "base": {
+     "outcomes": "dc41f9689458556f46513aeec6951d2ce4c2c56720d89a038f6ddefda9b41e8d",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "dc41f9689458556f46513aeec6951d2ce4c2c56720d89a038f6ddefda9b41e8d",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C4800S",
+   "accepted": 60,
+   "inputs": "208a023b773f6f773d7d82c4bb643efe976346b95b281a651ff86d2c1893ab55",
+   "arms": {
+    "base": {
+     "outcomes": "7bb9edeb1781d9378994553e3ca5e1ceee16710df419dee2c537ac642bec9618",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "7bb9edeb1781d9378994553e3ca5e1ceee16710df419dee2c537ac642bec9618",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C4800M",
+   "accepted": 60,
+   "inputs": "b5a602ac308ab4f2e5060510735a8d3db231a5ad3184ef4ada7318d56ecce5ef",
+   "arms": {
+    "base": {
+     "outcomes": "354dd50eee6b761760e211710c307616b2e81e18d2626f569c2eb995ad910500",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "354dd50eee6b761760e211710c307616b2e81e18d2626f569c2eb995ad910500",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C4800L",
+   "accepted": 60,
+   "inputs": "9ca8180862504dc87a6fa2fb5b47a664dadf3dd351fb422532b395f92f3f43c3",
+   "arms": {
+    "base": {
+     "outcomes": "42323ad77c6258f397f274f2232a2e56cedb4d5b73f85f5b15dd0ad26421ba1c",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "42323ad77c6258f397f274f2232a2e56cedb4d5b73f85f5b15dd0ad26421ba1c",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C4800VL",
+   "accepted": 60,
+   "inputs": "452f3c38710761ec4d7c0b1dae07b52a8ade4641a661022898676bfd654eea27",
+   "arms": {
+    "base": {
+     "outcomes": "8b56b6315a77d1ebc8499cb9db043cfdcd76ff746aabfff03f7f89195b1fe6b9",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "8b56b6315a77d1ebc8499cb9db043cfdcd76ff746aabfff03f7f89195b1fe6b9",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C6400US",
+   "accepted": 60,
+   "inputs": "3a9b742cb7e9115a29487df07f9b4aa9520ab3a5be25d46ee8ecce18f13e8ff9",
+   "arms": {
+    "base": {
+     "outcomes": "0c14f2844d2bcdbd702e588bb83f7d323a247b91187ca97d3e824e3f69e09ba3",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "0c14f2844d2bcdbd702e588bb83f7d323a247b91187ca97d3e824e3f69e09ba3",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C6400VS",
+   "accepted": 60,
+   "inputs": "5e1644d8885c60deb9ccb7c2214270d546f702e6b605f61438765581321ae276",
+   "arms": {
+    "base": {
+     "outcomes": "56f5cb947acf1799f946d1c98a41b2827bf4c5f37f9f13bd5f444ccc61dea988",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "56f5cb947acf1799f946d1c98a41b2827bf4c5f37f9f13bd5f444ccc61dea988",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C6400S",
+   "accepted": 60,
+   "inputs": "4588e12cee7b13d89fe4a02e4ff521646b09d392fc482a8442fa726a96093e6f",
+   "arms": {
+    "base": {
+     "outcomes": "a4185c9d069d61e051262d7cd2e5cb62f1628bbb898361a79aba3dff59a8e807",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "a4185c9d069d61e051262d7cd2e5cb62f1628bbb898361a79aba3dff59a8e807",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C6400M",
+   "accepted": 60,
+   "inputs": "6b6bb364d330fa4fb08939702e05c862bb7f78f78ca4f549005f8796abd2f36c",
+   "arms": {
+    "base": {
+     "outcomes": "1418050f359c8627c28abd9e01af64d29319d563ef35dd5f8a4f9faeb8fc71cb",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "1418050f359c8627c28abd9e01af64d29319d563ef35dd5f8a4f9faeb8fc71cb",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C6400L",
+   "accepted": 60,
+   "inputs": "5416a4c13a3c217ddd7e7608c671efa373205376e61235deb21b48ddd7831141",
+   "arms": {
+    "base": {
+     "outcomes": "96c42d0a07a53ed5f28f6a9797b7421492794c929ae55360ec49c3caddbf4faf",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "96c42d0a07a53ed5f28f6a9797b7421492794c929ae55360ec49c3caddbf4faf",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C6400VL",
+   "accepted": 60,
+   "inputs": "a0754dfa7aed018111387713f1a9eba423b4f35d50dad0b1ce1acd15c9705f82",
+   "arms": {
+    "base": {
+     "outcomes": "b2b7f3e0351b6f2830652376d664ef17cf474bd76800f54a381bd67a6ca28e01",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "b2b7f3e0351b6f2830652376d664ef17cf474bd76800f54a381bd67a6ca28e01",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C8000US",
+   "accepted": 60,
+   "inputs": "ea3e6ae78c85f4d30e2215989ee3d21d877fd24882312217776cf5a05d6ccff4",
+   "arms": {
+    "base": {
+     "outcomes": "f10d6fce17427a282f41421a623c6e2adfe008794467bfbfeac72f9a468f3edc",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "f10d6fce17427a282f41421a623c6e2adfe008794467bfbfeac72f9a468f3edc",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C8000VS",
+   "accepted": 60,
+   "inputs": "70717c49ebfacf7de646c993bf63c7433f55652dce5fdd39b9d0b999d65e03f8",
+   "arms": {
+    "base": {
+     "outcomes": "ee9b9dd5fdbd400c675cabcf625acac7765c48cf7e1f8f062c03cf3b6d2d14ba",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "ee9b9dd5fdbd400c675cabcf625acac7765c48cf7e1f8f062c03cf3b6d2d14ba",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C8000S",
+   "accepted": 60,
+   "inputs": "3be05c5a422c26ccdfa4c81e2a0813a643d8d82cf74c6fc4d3e12f8ddb113271",
+   "arms": {
+    "base": {
+     "outcomes": "44f36620948bb7e3d5e33fe11f79fd52f595e2867658626d53aaa80f32bd3a77",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "44f36620948bb7e3d5e33fe11f79fd52f595e2867658626d53aaa80f32bd3a77",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C8000M",
+   "accepted": 60,
+   "inputs": "2138645da3473348fb8424fe1671cb61044e3a8e1e35616e64f0a2c472ae2e29",
+   "arms": {
+    "base": {
+     "outcomes": "ea36c2223c817b34d6b3416578700a6158d0bd3541430ce3ad983356eae3bb34",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "ea36c2223c817b34d6b3416578700a6158d0bd3541430ce3ad983356eae3bb34",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C8000L",
+   "accepted": 60,
+   "inputs": "6540989dd84ce5ef9bb03fa43b9becee4f76d7a01a0f3769339f3253f12d06e8",
+   "arms": {
+    "base": {
+     "outcomes": "ef066a735775507a110efb8bf355c9a93dbcf2eb87cc66904c54c4d53129bdd6",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "ef066a735775507a110efb8bf355c9a93dbcf2eb87cc66904c54c4d53129bdd6",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C8000VL",
+   "accepted": 60,
+   "inputs": "53513e55b2a663554f7dba8ab2313c7e7326f971d1daa6a6f044fe4db0b56528",
+   "arms": {
+    "base": {
+     "outcomes": "1649ceea6a3bca170c966722414a1b2edceb897d71b3f75f8f9811a41f1e0918",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "1649ceea6a3bca170c966722414a1b2edceb897d71b3f75f8f9811a41f1e0918",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C9600US",
+   "accepted": 60,
+   "inputs": "f1683c78226c7ddfd1a4752dd68ece14826a6b3f7f27ab4b3a203e0e48ee4c6d",
+   "arms": {
+    "base": {
+     "outcomes": "8192b8e0f3fd407fef2a99e580328bc431513fe5f4b62c3096582d0ffb37fa55",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "8192b8e0f3fd407fef2a99e580328bc431513fe5f4b62c3096582d0ffb37fa55",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C9600VS",
+   "accepted": 60,
+   "inputs": "62ae80c9b3e943c276499a2ad86b0370bb86186995f28b25eeabf4a71b8037f2",
+   "arms": {
+    "base": {
+     "outcomes": "438c3991d77b5ce7f7a261b9712eec765463c44f3f060cf85c7c8ba4d73f0b30",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "438c3991d77b5ce7f7a261b9712eec765463c44f3f060cf85c7c8ba4d73f0b30",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C9600S",
+   "accepted": 60,
+   "inputs": "1b4615b0a9c0c3f1b44f4e9fecc0e4d21516d4bd2c33855e5bdb3c945a33c67c",
+   "arms": {
+    "base": {
+     "outcomes": "dc36b0cdcc366f9689368579a36b42ed73ced5a4154de794d58b6e6939445a0c",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "dc36b0cdcc366f9689368579a36b42ed73ced5a4154de794d58b6e6939445a0c",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C9600M",
+   "accepted": 60,
+   "inputs": "1d0bfb2c1134de150d79434fee6da5243edc31ec2e2e56da4ddb9c842c8eb2ce",
+   "arms": {
+    "base": {
+     "outcomes": "a9aa0e13a1c445b9f32a68486cfcd4b7dafb9a8f901ba2d70bf4ba3301a7cf57",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "a9aa0e13a1c445b9f32a68486cfcd4b7dafb9a8f901ba2d70bf4ba3301a7cf57",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C9600L",
+   "accepted": 60,
+   "inputs": "d6cd75d77503a5c4df2c4ff1f833818191d3943e5af90ff9590eb1f70c9cda98",
+   "arms": {
+    "base": {
+     "outcomes": "4f1a67793899e2099ca2fe03075c9b52a52e0e8fca4727b761791e0dede08bdd",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "4f1a67793899e2099ca2fe03075c9b52a52e0e8fca4727b761791e0dede08bdd",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C9600VL",
+   "accepted": 60,
+   "inputs": "201c630405b8427585475de469cd96e8f0e19f72cdf97463dd394fa46fac58e4",
+   "arms": {
+    "base": {
+     "outcomes": "0c1ea7574d45e27bec7a51a17a4cb39ca4c386f370ef67123568beff3ab558af",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "0c1ea7574d45e27bec7a51a17a4cb39ca4c386f370ef67123568beff3ab558af",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C12800US",
+   "accepted": 60,
+   "inputs": "109f4137779f13549c476ca9b7fa23ea95ae661b8fd5814959781ed550c6395b",
+   "arms": {
+    "base": {
+     "outcomes": "a67ea2a71890899292bccb875da7fe610a000479e380a6a7d541b09008b5a41d",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "a67ea2a71890899292bccb875da7fe610a000479e380a6a7d541b09008b5a41d",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D0S",
+   "accepted": 60,
+   "inputs": "ac1ebcbdb5074e4be6c3226270bb0fb5c7f2c4ef25d3486e6a0c7a971667866d",
+   "arms": {
+    "base": {
+     "outcomes": "4ef48be882a906546e33036ea4b118536eee7621f9097d2ba9f7c84bb3bdfa80",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "4ef48be882a906546e33036ea4b118536eee7621f9097d2ba9f7c84bb3bdfa80",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D0M",
+   "accepted": 60,
+   "inputs": "3f0eb79c07a2f6e200b403bc0ad8386fbb4a8854a2977e3e605b76842e136ec4",
+   "arms": {
+    "base": {
+     "outcomes": "fbbb85b9ca65110b91d53feaa62f3cc416b98a137dc4be735379313684fc842a",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "fbbb85b9ca65110b91d53feaa62f3cc416b98a137dc4be735379313684fc842a",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D0L",
+   "accepted": 60,
+   "inputs": "6d55f6c7338a24c7f16b7fe9fc7ac967757bd5c86f3791a939b73d16d1bd1dde",
+   "arms": {
+    "base": {
+     "outcomes": "c737a6bccb7dc330ed09a8c68468d709e0f3e41405a11f5a25b77ccc8d3c5053",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "c737a6bccb7dc330ed09a8c68468d709e0f3e41405a11f5a25b77ccc8d3c5053",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D1U",
+   "accepted": 60,
+   "inputs": "59dc3de22d6ae22ba1a89876bc03598b0820a4ab89e55afa7227f8b423b27584",
+   "arms": {
+    "base": {
+     "outcomes": "5bd0cbcc728f10b12b9bfd9b2f6a564fcc4fc2f0b01cfc2891637acf72f1fd0d",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "5bd0cbcc728f10b12b9bfd9b2f6a564fcc4fc2f0b01cfc2891637acf72f1fd0d",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D1S",
+   "accepted": 60,
+   "inputs": "be2acea530c799b0066b52aea2365413c75a27eb6b8042f78b935c02bfac78c2",
+   "arms": {
+    "base": {
+     "outcomes": "808e8fe2ed17bc155d9f9ef1a4744b7d9c398203f6b4963e4a53b0275fe7acfc",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "808e8fe2ed17bc155d9f9ef1a4744b7d9c398203f6b4963e4a53b0275fe7acfc",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D1M",
+   "accepted": 60,
+   "inputs": "8d8599d77f6ed8c00eade7e805b10a44acb458f32cde5a05fcd137544b43d08b",
+   "arms": {
+    "base": {
+     "outcomes": "115037d0ceec0d335f326b8b8d6f4ab0dc48f3b32b4a380ab7df7c7d9de11c88",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "115037d0ceec0d335f326b8b8d6f4ab0dc48f3b32b4a380ab7df7c7d9de11c88",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D1L",
+   "accepted": 60,
+   "inputs": "a09726ed8988d3085b790c90cea4fd0b3b624883c24b5c472b39652e22b398d9",
+   "arms": {
+    "base": {
+     "outcomes": "2bca08ab50e2786d2472ac85d082705d156b1585305abee788daca52b41e1db2",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "2bca08ab50e2786d2472ac85d082705d156b1585305abee788daca52b41e1db2",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D2U",
+   "accepted": 60,
+   "inputs": "a16516933cb5fdd572579c48e6c3c616772880bcaafb73276b48c80fb3dc4283",
+   "arms": {
+    "base": {
+     "outcomes": "1c8531d9579778b4e98691517efaa01c64aad4523b3c0578227e5bc8b162704c",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "1c8531d9579778b4e98691517efaa01c64aad4523b3c0578227e5bc8b162704c",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D2S",
+   "accepted": 60,
+   "inputs": "a6a00f96b14f8a3d8d4b9219558b10232497f73c2493a79d40217194192dfa32",
+   "arms": {
+    "base": {
+     "outcomes": "34008fdd1fe816e672a3ce0c3daf5576ad2c55aef3a1d95874184570e0afe447",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "34008fdd1fe816e672a3ce0c3daf5576ad2c55aef3a1d95874184570e0afe447",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D2M",
+   "accepted": 60,
+   "inputs": "89ed116cc2ff66327bc9d444ba2e1b0940b1a5a115180368bac43b0307464be9",
+   "arms": {
+    "base": {
+     "outcomes": "4885d3771acd7e431a685593b299dcce71906d810b694106713635191fe0dda4",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "4885d3771acd7e431a685593b299dcce71906d810b694106713635191fe0dda4",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D2L",
+   "accepted": 60,
+   "inputs": "6c5d0779dc02fad3adc06a7fcd091a147de22ebc4b33d429fbd9807d09d542de",
+   "arms": {
+    "base": {
+     "outcomes": "7da29bfcec9fdd2560ee990100e6352467c428b6a97e5de4eac1a679beb97e4a",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "7da29bfcec9fdd2560ee990100e6352467c428b6a97e5de4eac1a679beb97e4a",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D3U",
+   "accepted": 60,
+   "inputs": "bb52b159ed10c9b07676441503af92560a54d9f30c77b1666f3c538f7d539af2",
+   "arms": {
+    "base": {
+     "outcomes": "22bcc71026795ef9e1d44b180be1435104127b142758f911379d812fb8c10733",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "22bcc71026795ef9e1d44b180be1435104127b142758f911379d812fb8c10733",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D3S",
+   "accepted": 60,
+   "inputs": "7cce9bc5ce38f26f0baf5de118c490d95ad48fccc878a706e0934aa8f84b4ab5",
+   "arms": {
+    "base": {
+     "outcomes": "228b2e2c5f033f21ad0aeb5a49007c1d38f8570537720f19c96e7673bd8d6311",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "228b2e2c5f033f21ad0aeb5a49007c1d38f8570537720f19c96e7673bd8d6311",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D3M",
+   "accepted": 60,
+   "inputs": "2960098bc703a195e4a0e5eebb7186fdcfc6ded46cf09d03fa1422922d42e222",
+   "arms": {
+    "base": {
+     "outcomes": "b00693aec8d6e20ed9fbe56f164e48f6c1528d9e40c72eaeeeedd4d18019cee8",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "b00693aec8d6e20ed9fbe56f164e48f6c1528d9e40c72eaeeeedd4d18019cee8",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D3L",
+   "accepted": 60,
+   "inputs": "ecf462dd2cda5c89e8f6568407f89ab108062c9404c35612a4bdff36cd58b5b4",
+   "arms": {
+    "base": {
+     "outcomes": "87c26f884084e9ccd8674a346684ff1501f472a087a5793ee13922300ee11909",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "87c26f884084e9ccd8674a346684ff1501f472a087a5793ee13922300ee11909",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D4U",
+   "accepted": 60,
+   "inputs": "9125afe9fc9094f98ae71cd4b998cd4db94134aacd44c8657a486285d228eaf9",
+   "arms": {
+    "base": {
+     "outcomes": "7544d3c5b3abd45f9acd4795178159ca2effe97aa34af4e64f490c42f142d834",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "7544d3c5b3abd45f9acd4795178159ca2effe97aa34af4e64f490c42f142d834",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D4S",
+   "accepted": 60,
+   "inputs": "336410bf346efd47643c2b6fb6335cc3a8bbb87a563be59978d2ee1e5593acb5",
+   "arms": {
+    "base": {
+     "outcomes": "7305a044b67da033d55c9adb215580510973040d4f7d6e8f9a73a640264b260f",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "7305a044b67da033d55c9adb215580510973040d4f7d6e8f9a73a640264b260f",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D4M",
+   "accepted": 60,
+   "inputs": "a89b8f2414e775dc89ede04951d0b71e910c46897781f4279ab11163dfafd24c",
+   "arms": {
+    "base": {
+     "outcomes": "9778c772d145d72cec41b08b85e19b1e306bdd0d1996eedbe1ea1b465938bed4",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "9778c772d145d72cec41b08b85e19b1e306bdd0d1996eedbe1ea1b465938bed4",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D4L",
+   "accepted": 60,
+   "inputs": "f33ed5874a63c6f1a7b7ca9cce8def495b4fc1cb8b262ad0053177b188d767b9",
+   "arms": {
+    "base": {
+     "outcomes": "d6c5f77cdd81261d0490f8e0db711c87a4f1b4067f71b63d9094cd33c6a75349",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "d6c5f77cdd81261d0490f8e0db711c87a4f1b4067f71b63d9094cd33c6a75349",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D5U",
+   "accepted": 60,
+   "inputs": "3a865460a5960eef085c53c9d7b137a652f2a6c30dee6cb6c7badc9a4cb8b449",
+   "arms": {
+    "base": {
+     "outcomes": "1636d605b20a89f7a6ae9603bacb2938412523cded44464a33c4669809ddbacb",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "1636d605b20a89f7a6ae9603bacb2938412523cded44464a33c4669809ddbacb",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D5S",
+   "accepted": 60,
+   "inputs": "f63771ba1c5a98955f7113a8232fe4ce6b9ff0aae44b90c3f037699160db7bcb",
+   "arms": {
+    "base": {
+     "outcomes": "0e7e02ca26b5888f2ada6f9c529e138d6895233e4d96a12dd02689f3cafa0c78",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "0e7e02ca26b5888f2ada6f9c529e138d6895233e4d96a12dd02689f3cafa0c78",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D5M",
+   "accepted": 60,
+   "inputs": "ebf86f6b4469deba97260cec35384d8c64f7e9783d6f57c7b1408278b2874c87",
+   "arms": {
+    "base": {
+     "outcomes": "013c724664a0616e7186a17d34905c853536d4c6875fbf683e1b4a76dd59457a",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "013c724664a0616e7186a17d34905c853536d4c6875fbf683e1b4a76dd59457a",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D5L",
+   "accepted": 60,
+   "inputs": "5bdeb88bc01a0ed2350c6e3fcc89a3eb92ca4fed0d6eacf3723ed088261d2e43",
+   "arms": {
+    "base": {
+     "outcomes": "0e34b9b0d24624c16ae62956c03b0058423c701b5578b42abd1f8fda7c2c4819",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "0e34b9b0d24624c16ae62956c03b0058423c701b5578b42abd1f8fda7c2c4819",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D6U",
+   "accepted": 60,
+   "inputs": "5a471ef062861dcf58baa33a2a1a7a317a9769866e8038ecc1ff42d61ec96452",
+   "arms": {
+    "base": {
+     "outcomes": "7506687e96dd07c495e1ffa1dccc16b7eec458d85590332f661180710daa96e1",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "7506687e96dd07c495e1ffa1dccc16b7eec458d85590332f661180710daa96e1",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D6S",
+   "accepted": 60,
+   "inputs": "13d56debc80011c515102ff2eaffb1b89ee35147af1bc7f9e6d949e6ee59026f",
+   "arms": {
+    "base": {
+     "outcomes": "692828040534ff3615515eb00f1f9b93709e2ae47355f56c9ffdd75ce3fd58a4",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "692828040534ff3615515eb00f1f9b93709e2ae47355f56c9ffdd75ce3fd58a4",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D6M",
+   "accepted": 60,
+   "inputs": "d2520a6b950c985882e9479554d7da8ab578a38dab969ee5f668a73da061f3c4",
+   "arms": {
+    "base": {
+     "outcomes": "9836794000c4a81a1454326f5380bd4d5149da3c430d148bf7de58f638505472",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "9836794000c4a81a1454326f5380bd4d5149da3c430d148bf7de58f638505472",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D6L",
+   "accepted": 60,
+   "inputs": "364b10dc9e6b69290784823a592b9d03094a74af28eff38bd551426e2108ddf1",
+   "arms": {
+    "base": {
+     "outcomes": "05eb78afb508337deb2e0287084e7aa5715fcf171ec015465c4a34e35a8308d5",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "05eb78afb508337deb2e0287084e7aa5715fcf171ec015465c4a34e35a8308d5",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D7U",
+   "accepted": 60,
+   "inputs": "02932dc7d3e9302ad3c6edee66d20c752bd5d7e660dfb0015bf250a9b52d5f6e",
+   "arms": {
+    "base": {
+     "outcomes": "84e91d7d8b745f5fa985fd271fd2f7049e3068e8f2c55393addf790f1a2cccfc",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "84e91d7d8b745f5fa985fd271fd2f7049e3068e8f2c55393addf790f1a2cccfc",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D7S",
+   "accepted": 60,
+   "inputs": "dc3693a348341df9d6bdbe76c9c7fa91208113fd3d91a8139b9df5904408da0d",
+   "arms": {
+    "base": {
+     "outcomes": "6e0aa74efd0f365b13b028cc9501942996add9cf04ccb2aa44f4f93622fb5b8a",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "6e0aa74efd0f365b13b028cc9501942996add9cf04ccb2aa44f4f93622fb5b8a",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D7M",
+   "accepted": 60,
+   "inputs": "f262344092f5be7e645b817513daeb7c01159978e1b1f5a008f550fa52873b4e",
+   "arms": {
+    "base": {
+     "outcomes": "847ae770540081b7a0eb7a66e3a7456809f32d0f65fc1f2792a357167701c26b",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "847ae770540081b7a0eb7a66e3a7456809f32d0f65fc1f2792a357167701c26b",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D7L",
+   "accepted": 60,
+   "inputs": "686c2e28a4353b6d02f560e7cc63c10f248a14dd381a39c001c34ce0d453acef",
+   "arms": {
+    "base": {
+     "outcomes": "5cfa942473e6b637e10f04009ee8ab24dbf534fd75d64e923868d19178dbe477",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "5cfa942473e6b637e10f04009ee8ab24dbf534fd75d64e923868d19178dbe477",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D8U",
+   "accepted": 60,
+   "inputs": "6e4861856ae37c4a84ec282b34f0ce41f71124fed0115953e2c6198c4e1215fb",
+   "arms": {
+    "base": {
+     "outcomes": "415930f119dfe5ab7588a751315ed8bc99f34810c5e244666649b165d4481831",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "415930f119dfe5ab7588a751315ed8bc99f34810c5e244666649b165d4481831",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D8S",
+   "accepted": 60,
+   "inputs": "6b01446427b29b112ce13b4dc72e1566a955fa9374d49c27a8a2dd6491bfa79f",
+   "arms": {
+    "base": {
+     "outcomes": "3069589245fc261bb2d86dabf9b7c0f7621770d75b72eb6a51eeed672982a00a",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "3069589245fc261bb2d86dabf9b7c0f7621770d75b72eb6a51eeed672982a00a",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D8M",
+   "accepted": 60,
+   "inputs": "cddf7a6e8a63f75de07689729336dffffeb5cce10a90d64ee6f4f6a2c58657e1",
+   "arms": {
+    "base": {
+     "outcomes": "8bcf0568529dbb47168acfc189c71881e9ad568ed7f6d512d54902c5e9ccb874",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "8bcf0568529dbb47168acfc189c71881e9ad568ed7f6d512d54902c5e9ccb874",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D8L",
+   "accepted": 60,
+   "inputs": "81836624b2e704918b05c6bfb62c0a2f3a2c71100ed0de438145fb41729b86f5",
+   "arms": {
+    "base": {
+     "outcomes": "44bc18e3c6adf070dd5b56eb6185a0b166129a279f5856cc6477c2189c70a484",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "44bc18e3c6adf070dd5b56eb6185a0b166129a279f5856cc6477c2189c70a484",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D9U",
+   "accepted": 60,
+   "inputs": "681007999f2e9854cda9bc85458be570ea5f43893fd093f32fc20f31f1f94c0a",
+   "arms": {
+    "base": {
+     "outcomes": "778275a67a03e43cb394d118030ced041f1900e4bdc6620577178cfd9af9af87",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "778275a67a03e43cb394d118030ced041f1900e4bdc6620577178cfd9af9af87",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D9S",
+   "accepted": 60,
+   "inputs": "1843d5ec055e110b4fc8ed16b8b29e3f553d1b2bcbfbf41989ddf03d05b66e98",
+   "arms": {
+    "base": {
+     "outcomes": "c066b7d4ed93f6bb2aa2a58fefa0ba61b4db5f906b7fad28512dcca4e6892685",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "c066b7d4ed93f6bb2aa2a58fefa0ba61b4db5f906b7fad28512dcca4e6892685",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D9M",
+   "accepted": 60,
+   "inputs": "7a923ec1a2324d4c7eb43c2864c33384a4077890e8b771123bb7351790691d09",
+   "arms": {
+    "base": {
+     "outcomes": "a6322d8df9ce3335b2c53786d677411c7208ac1bf42c0ec560c9389ac3bde852",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "a6322d8df9ce3335b2c53786d677411c7208ac1bf42c0ec560c9389ac3bde852",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D9L",
+   "accepted": 60,
+   "inputs": "c377cc085f748f8f4f4b4ff34d0bf26c2c1b61270592cde8efa605fbd7f4551e",
+   "arms": {
+    "base": {
+     "outcomes": "c4cb1da9bd4f6a9ea56c80d57a3afe214ad601bd472c3151c199920cd506ec59",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "c4cb1da9bd4f6a9ea56c80d57a3afe214ad601bd472c3151c199920cd506ec59",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D10U",
+   "accepted": 60,
+   "inputs": "a7174d69a61b3d52a19ada736f2505a80445a78f3d5ac3b9093588f0da6ff1fe",
+   "arms": {
+    "base": {
+     "outcomes": "ef2eddc2e07cca6e4485e7ea6ab39f11e39303a97a2681da25aa792545f1adab",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "ef2eddc2e07cca6e4485e7ea6ab39f11e39303a97a2681da25aa792545f1adab",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D10S",
+   "accepted": 60,
+   "inputs": "4be2a2bbbcc4ec00a4f4a6bdbd5e5c575f9f5659b59ddc11c551df1cfcf3b9ba",
+   "arms": {
+    "base": {
+     "outcomes": "f9319f8f744f468fc0e83f5c1089d6fe866007cb616c3512c3f0eb956ed83f08",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "f9319f8f744f468fc0e83f5c1089d6fe866007cb616c3512c3f0eb956ed83f08",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D10M",
+   "accepted": 60,
+   "inputs": "db548cb1f3018c90b88978e2d8c0381030db658e3216a37f422efae49008763f",
+   "arms": {
+    "base": {
+     "outcomes": "6a7f3ca7c4c357f40b67a907da378631e73e0093db44b40edd08a0b09d0e4e06",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "6a7f3ca7c4c357f40b67a907da378631e73e0093db44b40edd08a0b09d0e4e06",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D10L",
+   "accepted": 60,
+   "inputs": "510c8551e541af0b1118ea1a8c5e62f259c8290abd2b5546315efeb6c7702b9a",
+   "arms": {
+    "base": {
+     "outcomes": "90ce64a9bccbdfa043a2dfe4ee5c645d17ec9b59c124cba5190342b91307289a",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "90ce64a9bccbdfa043a2dfe4ee5c645d17ec9b59c124cba5190342b91307289a",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D11U",
+   "accepted": 60,
+   "inputs": "9254c9ff0da57f0aa23fe0cb28748ee94d2fb3cccaec66e6bf27662861c12f69",
+   "arms": {
+    "base": {
+     "outcomes": "3f3eb21760b66d366dec55c4d7cf58f154340f1dabea599fd34b7f8cb7ff2d50",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "3f3eb21760b66d366dec55c4d7cf58f154340f1dabea599fd34b7f8cb7ff2d50",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D11S",
+   "accepted": 60,
+   "inputs": "f8c6544ffdcbf7b6099e02892a1f22221203a6c21387dfbf5ea18faac55331b7",
+   "arms": {
+    "base": {
+     "outcomes": "af151b0697c43d1005da5647c1d35fe06e94e7ff5ff7ad4a7b95bad90411decb",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "af151b0697c43d1005da5647c1d35fe06e94e7ff5ff7ad4a7b95bad90411decb",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D11M",
+   "accepted": 60,
+   "inputs": "3dab4b5b7c3bab066a594b746d935b86ce6f33c4c12193149d9297660d9533db",
+   "arms": {
+    "base": {
+     "outcomes": "6c418d64ce774dccda624a6bed3010a2b96bbc53ccea28fb1387e545a5b13e11",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "6c418d64ce774dccda624a6bed3010a2b96bbc53ccea28fb1387e545a5b13e11",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D11L",
+   "accepted": 60,
+   "inputs": "7a913b48240c2a7b9f6ec594081338583728f2dfa7c20f15ccfc7333066487f3",
+   "arms": {
+    "base": {
+     "outcomes": "09da568f5933d0b73744b785af31c6920c2d038d5d2744545403db9d8fcb1498",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "09da568f5933d0b73744b785af31c6920c2d038d5d2744545403db9d8fcb1498",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D12U",
+   "accepted": 60,
+   "inputs": "c9cd923b74e8088411bc6ece7b1c70ee8587bcf9f99dafc25ad88b70ac5d8d6f",
+   "arms": {
+    "base": {
+     "outcomes": "6afd3951af8374e26b75966648bf8ff8df123e0bbee771bd602a0539c4cbb8e6",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "6afd3951af8374e26b75966648bf8ff8df123e0bbee771bd602a0539c4cbb8e6",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D12S",
+   "accepted": 60,
+   "inputs": "59a45bedbe5ed8e29d62e5408d7a79493f429a1e790de1818a55505be7757102",
+   "arms": {
+    "base": {
+     "outcomes": "179b9c0143a700c028300e3fb11dfe0ef0c500ea96567e7e7d67a967c9526301",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "179b9c0143a700c028300e3fb11dfe0ef0c500ea96567e7e7d67a967c9526301",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D12M",
+   "accepted": 60,
+   "inputs": "bd44f66009d356008194689f0c821f31ed3028fe4635e41704c657e4b59d0185",
+   "arms": {
+    "base": {
+     "outcomes": "50fedd2ccd2cc43d5b94b99129acae8ca71c1dda0da49b49bf1a008148ac56b7",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "50fedd2ccd2cc43d5b94b99129acae8ca71c1dda0da49b49bf1a008148ac56b7",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D12L",
+   "accepted": 60,
+   "inputs": "61f903f325ff872eefbcdc032399cdbc5e1c38ef76359517eba521321b21ccbc",
+   "arms": {
+    "base": {
+     "outcomes": "1020f3efd7cd0407172161a0c554e4c9265031b2bf96844b4cc664a1a7fe2098",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "1020f3efd7cd0407172161a0c554e4c9265031b2bf96844b4cc664a1a7fe2098",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D13U",
+   "accepted": 60,
+   "inputs": "d44b6ed6d5d28945ae9cf7c36fd7c00e87482dbab8645b3224d3bca82d604282",
+   "arms": {
+    "base": {
+     "outcomes": "58c274c91439411a4061215451d725c4684e91fe3434811c73fcf0164df9d4cd",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "58c274c91439411a4061215451d725c4684e91fe3434811c73fcf0164df9d4cd",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D13S",
+   "accepted": 60,
+   "inputs": "27145d7c21c8335e67daa3f987e8bad7e558931abab4f2cece4434167433793e",
+   "arms": {
+    "base": {
+     "outcomes": "94cd6867a214ddd5d1a76728951647c30753adc55fa3e885260523aaf77c244a",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "94cd6867a214ddd5d1a76728951647c30753adc55fa3e885260523aaf77c244a",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D13M",
+   "accepted": 60,
+   "inputs": "f374f7d6ec5adc05ce73dccbe7b08cd8b18171e63bb104e5e6710e1783efb8d1",
+   "arms": {
+    "base": {
+     "outcomes": "365b9f81f68212427608431baa2b06849b4747e64dc8f3a672e854abd9c05d77",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "365b9f81f68212427608431baa2b06849b4747e64dc8f3a672e854abd9c05d77",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D13L",
+   "accepted": 60,
+   "inputs": "9cb1b4c5b58662c8972cc0ab544a320bae8e77423ebd3a59cd0f7132d524e760",
+   "arms": {
+    "base": {
+     "outcomes": "db6bce87693fe9c46c20df43bb1d5939633520d0c3b68105a83a91e22503e969",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": "db6bce87693fe9c46c20df43bb1d5939633520d0c3b68105a83a91e22503e969",
+     "exact": 60,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  }
+ ]
+}

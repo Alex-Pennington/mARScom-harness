@@ -1,0 +1,2087 @@
+{
+ "schema": "p1-run-detail/1",
+ "run": "ring84-hour99-v1",
+ "segments_per_mode": 60,
+ "segment_s": 60,
+ "modes": [
+  {
+   "mode": "75S",
+   "accepted": 59,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 59,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 59,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "75L",
+   "accepted": 57,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 57,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 57,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "150S",
+   "accepted": 2,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 2,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 2,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "150L",
+   "accepted": 1,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 1,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 1,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "300S",
+   "accepted": 2,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 2,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 2,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "300L",
+   "accepted": 1,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 1,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 1,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "600S",
+   "accepted": 2,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 2,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 2,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "600L",
+   "accepted": 2,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 2,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 2,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "1200S",
+   "accepted": 1,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 1,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 1,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "1200L",
+   "accepted": 1,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 1,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 1,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "2400S",
+   "accepted": 1,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 1,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 1,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "2400L",
+   "accepted": 1,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 1,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 1,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "4800S",
+   "accepted": 1,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 1,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 1,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C3200US",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C3200VS",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C3200S",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C3200M",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C3200L",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C3200VL",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C4800US",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C4800VS",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C4800S",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C4800M",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C4800L",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C4800VL",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C6400US",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C6400VS",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C6400S",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C6400M",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C6400L",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C6400VL",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C8000US",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C8000VS",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C8000S",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C8000M",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C8000L",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C8000VL",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C9600US",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C9600VS",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C9600S",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C9600M",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C9600L",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C9600VL",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "C12800US",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D0S",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D0M",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D0L",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D1U",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D1S",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D1M",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D1L",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D2U",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D2S",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D2M",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D2L",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D3U",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D3S",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D3M",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D3L",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D4U",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D4S",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D4M",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D4L",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D5U",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D5S",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D5M",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D5L",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D6U",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D6S",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D6M",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D6L",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D7U",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D7S",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D7M",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D7L",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D8U",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D8S",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D8M",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D8L",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D9U",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D9S",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D9M",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D9L",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D10U",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D10S",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D10M",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D10L",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D11U",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D11S",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D11M",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D11L",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D12U",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D12S",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D12M",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D12L",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D13U",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D13S",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D13M",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  },
+  {
+   "mode": "D13L",
+   "accepted": 0,
+   "inputs": null,
+   "arms": {
+    "base": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    },
+    "cand": {
+     "outcomes": null,
+     "exact": 0,
+     "wrong": 0,
+     "missing": 0,
+     "extra": 0
+    }
+   }
+  }
+ ]
+}

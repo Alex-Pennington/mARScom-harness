@@ -35,5 +35,44 @@ copied unchanged into greybeard-pi-cluster `workloads/marscom-modem/` for submis
 ## Ledger
 
 `ledger/JOB.json` holds the exact baseline and candidate, the protocol, prior evidence and why it does not answer the
-question, and one receipt per run: the P0 receipt hash, the cluster pull request, bundle SHA-256, job commit, summary
-SHA-256 and the per-mode verdicts.
+question, the `arms` block (commit, flags, features on and what is NOT exercised for each side), and one receipt per run:
+the P0 receipt hash, the cluster pull request, bundle SHA-256, job commit, summary SHA-256 and the per-mode verdicts.
+`ledger/cores.json` lists the core commits of interest. [`RUNS.md`](RUNS.md) is the plain view of all of it.
+
+A run is 99 modes x 60 separate transmissions of 60 s. It is NOT a continuous hour.
+
+### Add a run
+
+1. Add the receipt to `ledger/JOB.json` `receipts[]`, with its summary file from the job's `summarize.py`. A stopped run
+   gets a receipt too, with status `stopped`.
+2. Check it and add its measuring-file hashes, build, processor, memory limit and per-mode digests:
+
+```sh
+python3 -I proofs/ledger/record.py proofs/ledger/JOB.json REQUEST --job-dir JOBS/REQUEST-1 --bundle SHA256.zip --cluster CLUSTER_CLONE
+```
+
+`record.py` accepts only the result files that the summary lists by hash, and the controller's own dates. It writes nothing when the bundle, the accepted results, the figures recomputed from the delivered bytes, the
+recomputed counts, the `arms` block, the status against the controller's job state (`JOBS/../requests/REQUEST/job`) or the
+summary hash disagree with the receipt. It writes `ledger/RUN-detail.json`. It only reads the controller's files.
+
+A `features_on` entry may carry `limit`, how far the run exercised it. A `not_exercised` entry is a string, or
+`{name, pr, why}` with `pr` and `why` optional.
+
+### Compare two runs
+
+```sh
+python3 -I proofs/ledger/compare.py ring84-hour99-v2 ring84-hour99-v3
+```
+
+Exit 0: all 99 modes compared, and the candidates delivered the same in each. Exit 1: they differ. Exit 2: NOT
+COMPARABLE, with the reasons. Exit 3: the same in every mode compared, but some modes were not compared. An absent fact
+is never taken as "same".
+
+### Regenerate the view
+
+```sh
+python3 -I proofs/ledger/view.py
+python3 -I proofs/ledger/view.py --check
+```
+
+`--check` exits 1 when `RUNS.md` is stale. Tests: `python3 -I proofs/ledger/test_ledger.py`.

@@ -1,0 +1,22 @@
+[
+ {
+  "commit": "8441166b4dd64f29d19ceba52734959649945981",
+  "what": "modem main before PR #93"
+ },
+ {
+  "commit": "10108a145847b6289dad0a79e87206e9a10f9016",
+  "what": "PR #90 head"
+ },
+ {
+  "commit": "95399150d23827278cef861b7bb5316a81360720",
+  "what": "PR #91 head"
+ },
+ {
+  "commit": "e51e98abe527e99fb74af5f0545552edd6b6795a",
+  "what": "main after PR #93, the 75 bps repair"
+ },
+ {
+  "commit": "7277795f3b98a300d80f2be224141048cc38aed0",
+  "what": "PRs #90, #91 and #93 together, branch candidate/1228"
+ }
+]
