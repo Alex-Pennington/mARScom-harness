@@ -1,0 +1,44 @@
+{
+ "schema": "proof-ledger/1",
+ "job": "ring84-hour99",
+ "question": "On identical synthetic input, does the candidate (PR #90, Viterbi survivor ring enabled) deliver exactly what the baseline delivers, in each of the 99 modes, over 3,600 s of data per mode?",
+ "pins": {
+  "pr": 90,
+  "issue": 84,
+  "modem_base": "8441166b4dd64f29d19ceba52734959649945981",
+  "modem_cand": "10108a145847b6289dad0a79e87206e9a10f9016",
+  "radioberry": "76dccac0736710b564671bb205f0e9b74951b72f",
+  "cluster_at_design": "09a315c58a52d20dbcee422a20b5838cb56fa5c1",
+  "verified_live": "2026-12-28: refs/heads/main = modem_base, refs/pull/90/head = modem_cand"
+ },
+ "candidate": {
+  "files": ["third_party/m110-modem/src/modem/viterbi.h"],
+  "macro": "M110A_RESEARCH_SURVIVOR_RING",
+  "cxxflags": "-DM110A_RESEARCH_SURVIVOR_RING, both CMake projects, clean build directories"
+ },
+ "mode_manifest": {
+  "repository": "https://github.com/Alex-Pennington/greybeard-pi-cluster",
+  "commit": "19fd35c8f00a3be7ee7ef8d773c66b6ce8e73d20",
+  "path": "workloads/mars-suite/recording-decode/modes.py",
+  "why": "greybeard-radioberry bench-99.yml pins this commit and makes its hours from this list"
+ },
+ "protocol": {
+  "sources": [
+   "greybeard-radioberry docs/HOURS_99.md (the hour, the pattern, the bench cable, hours_decode.py's exact rule)",
+   "mARScom-modem conformance/README.md (stream receive path, positional error count)",
+   "greybeard-pi-cluster workloads/README.md (submission, limits)"
+  ],
+  "duration": "segmented: 60 transmissions of 60 s of data per mode, 3,600 s of data in all; NOT one continuous reception",
+  "why_segmented": "A continuous serial hour needs 1.4 to 7.3 GB in the live receiver (HOURS_99.md); a board admits a task at most 675 MiB and one hour of run time.",
+  "channel": "bench cable of HOURS_99.md: player filter, 20 Hz offset, 50 ppm, 40 dB in 3 kHz; noise seeded per segment",
+  "regression_criterion": "candidate delivered bytes, mode, message count, EOM and error state equal the baseline's for the same input file",
+  "exactness_criterion": "hours_decode.py: right mode, one message, EOM, no wrong, missing or extra bit",
+  "not_claimed": "conformance to a MIL-STD table row (the table's channel and BER line are not this test), RF, real time, interoperability, speed"
+ },
+ "prior_evidence": [
+  {"what": "PR #90 body: 198/198 64-byte payloads across 99 profiles, offline loopback, x86", "why_not": "short loopback, no hour"},
+  {"what": "tests/sindri/84 decision-byte identity (257,285 bytes) and 30 whole/stream pairs", "why_not": "kernel and short-message study"},
+  {"what": "greybeard-pi-cluster sindri-viterbi-ring-arm64 (cluster PR #89)", "why_not": "a different study: kernel timing and 34 short cases, not 3,600 s per mode"}
+ ],
+ "receipts": []
+}
