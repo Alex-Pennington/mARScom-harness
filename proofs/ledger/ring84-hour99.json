@@ -52,5 +52,71 @@
    "why_not": "a different study: kernel timing and 34 short cases, not 3,600 s per mode"
   }
  ],
- "receipts": []
+ "receipts": [
+  {
+   "kind": "P1",
+   "status": "incomplete",
+   "status_note": "2 of 99 modes incomplete: 4 segments have no accepted result. Not a complete one-hour receipt, so P0 does not reuse it.",
+   "workload": "marscom-modem/p1-ring84-hour99-arm64-v2",
+   "request": "1798463773434984090-0d7b7549ac85",
+   "cluster_state": "completed",
+   "cluster_pr": "https://github.com/Alex-Pennington/greybeard-pi-cluster/pull/93",
+   "job_commit": "d752183de2d4644d2396f4a853afd3ea4c27e835",
+   "bundle_sha256": "da67097ba80835961f99d2e3ba0088c2334e1273fe47fd60109051d351bf47d9",
+   "modem_base": "8441166b4dd64f29d19ceba52734959649945981",
+   "modem_cand": "10108a145847b6289dad0a79e87206e9a10f9016",
+   "started_utc": "2026-12-28T13:17:24Z",
+   "ended_utc": "2026-12-28T15:51:02Z",
+   "segments_planned": 5940,
+   "segments_accepted": 5936,
+   "summary": {
+    "file": "proofs/ledger/ring84-hour99-v2-summary.json",
+    "sha256": "4e6e2899a14d4edbcaddad91c30e696be47e63ed10d2defc246dd097dc309573",
+    "schema": "p1-ring84-summary/1"
+   },
+   "verdicts": {
+    "differs": 0,
+    "failed": 0,
+    "identical": 97,
+    "incomplete": 2
+   },
+   "verdict_modes": {
+    "differs": [],
+    "failed": [],
+    "incomplete": [
+     "75L",
+     "75S"
+    ]
+   },
+   "missing_segments": {
+    "75L": [
+     11,
+     27,
+     30
+    ],
+    "75S": [
+     43
+    ]
+   },
+   "differing_segments": {},
+   "failed_arm_segments": {},
+   "missing_cause": {
+    "state": "task-side finding; arm and peak NOT DETERMINABLE",
+    "controller_message": [
+     "ValueError",
+     "Wrong boot, assignment or exit"
+    ],
+    "controller_raise": "greybeard-pi-cluster provision/general_job.py:681-684",
+    "worker_reason": "Resident memory (provision/general_worker.py:521): task process tree over peak_ram_mib 320, killed at 27.9 to 32.9 s; 3 attempts of each task, each on a different board",
+    "accepted_peak_kib_max": 259096,
+    "other_failed_attempts": "5, reason Health (provision/general_worker.py:464), one board, all retried and accepted",
+    "settled_by": "a rerun with a higher peak_ram_mib or the peak logged; not run"
+   },
+   "end_report": "https://github.com/Alex-Pennington/greybeard-pi-cluster/pull/93#issuecomment-8156262540",
+   "p0_receipt": {
+    "file": "proofs/p0/receipts/p0-ring84-hour99-20261228T130019Z.json",
+    "sha256": "fe2426744b5db0393852de905c6d42257bf71396024b25a773543e0ed8f6beda"
+   }
+  }
+ ]
 }

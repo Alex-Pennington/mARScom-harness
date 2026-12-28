@@ -89,7 +89,23 @@ State on 2026-12-28.
   The lane was held by the operator at queue time, so nothing starts until the hold ends.
 * No change was made to the harness job folder for this submission.
 
-## Steps left for JOB: ENDED (v2 job)
+## State on 2026-12-28 (work/P1-v2-receipt): JOB CLOSED
+
+* The v2 job ENDED `completed`: 5936 of 5940 tasks accepted, 17 failed attempts. Cluster PR #93, request
+  `1798463773434984090-0d7b7549ac85`. Detailed end report (the answer to the timer's question):
+  https://github.com/Alex-Pennington/greybeard-pi-cluster/pull/93#issuecomment-8156262540
+* summarize.py output is `proofs/ledger/ring84-hour99-v2-summary.json`, SHA-256 `4e6e2899...c309573`. Verdicts: identical 97,
+  differs 0, failed 0, incomplete 2 (`75L` missing 11, 27, 30; `75S` missing 43). Every accepted segment was exact and
+  identical in both arms.
+* Receipt written into `proofs/ledger/ring84-hour99.json` `receipts[]`, status `incomplete` (not `complete`, so P0 does not
+  reuse it as a one-hour result). It links P0 receipt `p0-ring84-hour99-20261228T130019Z.json` with its hash.
+* The four missing segments failed all 3 attempts with the controller's generic "Wrong boot, assignment or exit"
+  (general_job.py:681-684). The receipts say `Resident memory` (general_worker.py:521): the task tree went over
+  `peak_ram_mib` 320 at about 33 s, on three different boards each. A task-side finding. Which arm, and the peak, are NOT
+  DETERMINABLE; a rerun with a higher limit would settle it. Not run: the segments are open for Tyr and the owner.
+* Steps left: open the harness PR for this branch; the owner decides whether to rerun the four segments.
+
+## Steps left for JOB: ENDED (v2 job) (done, see above)
 
 1. The operator releases the Pi lane hold; the request runs by itself. Its end is posted as a comment on PR #93.
 2. At `JOB: ENDED`, comment `Question for Tyr:` asking for `summarize.py` output and its SHA-256, as the job README says.
