@@ -181,6 +181,32 @@ class Release(Case):
             self.assertEqual((run.doc['tied'], run.doc['evidence']['files']), (True, 1))
             self.assertEqual(self.verify(run), 0, self.lines)
 
+    def t2(self, text):
+        """A T2 as tools/agent_walk.py writes its summary: the one before is kept as prev.json."""
+        for stem, before in (('last', 'prev.json'), ('preflight', 'preflight.prev.json')):
+            path = self.results / f'../prekey/one-t2/{stem}.json'
+            if path.exists():
+                os.replace(path, path.parent / before)
+            self.log(f'../prekey/one-t2/{stem}.json', text)
+
+    def test_a_later_run_does_not_change_the_evidence_of_a_run(self):
+        first = self.begin()
+        self.t2('one')
+        self.t2('two')      # the run has now a prev.json of its own
+        first.end(0)
+        later = self.begin()
+        self.t2('three')
+        later.end(0)
+        rr.send(self.lines.append, self.spool, self.env)
+        self.assertEqual(self.verify(first), 0, self.lines)
+        self.assertIn('PASS  4 of 4 evidence files', self.lines)
+        kept = self.spool / first.id / 'prekey/one-t2'
+        self.assertEqual((kept / 'prev.json').read_text(), 'one')
+        (kept / 'prev.json').write_text('other')
+        (kept / 'preflight.json').unlink()
+        self.assertEqual(self.verify(first), 1)
+        self.assertIn('FAIL  2 of 4 evidence files', self.lines)
+
     def test_verify_finds_evidence_that_changed_or_is_gone(self):
         run = self.begin()
         one, two = self.log('T0/runs/new/x.log'), self.log('T0/runs/new/y.log')

@@ -342,8 +342,8 @@ record stays on its own computer.
   frequencies. `local/test-results/runs/RUN/evidence.sha256` lists each file that the run wrote in
   `local/test-results`, `local/test-menu`, `local/fresh`, `local/prekey` and the step folders `local/*-leg`. A text
   result (`.log`, `.txt`, `.json`, `.jsonl`, `.md`, `.out`, `.err`) is listed with its sha256. Each other file is listed
-  with its size and time of change, and is never opened, so that a recording is never hashed. The text files that the
-  next run replaces (`last.*`) are copied there. The record has the sha256 of the list. All runs of a checkout add rows to
+  with its size and time of change, and is never opened, so that a recording is never hashed. The text files that a
+  later run replaces (`last.*`, `prev.*`, `preflight.*`) are copied there, and the list names the copies. The record has the sha256 of the list. All runs of a checkout add rows to
   one table, `local/test-results/modes/rows.jsonl`. `verify` accepts rows that were added to it after the run, and says how
   many. It fails when a row of the run itself was changed, moved or removed. When two separate runs of one
   checkout overlap, the evidence is `null`, because it cannot be known which run wrote a file.

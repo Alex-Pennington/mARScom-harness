@@ -504,26 +504,30 @@ class StandEmcon(unittest.TestCase):
     def test_a_stand_releases_only_a_core_that_started_in_emcon(self):
         import types
         import rt_stand
-        for first, ok in (({"emcon": True, "emcon_cause": "restart"}, True), ({"emcon": False, "emcon_cause": ""}, False)):
+        for first, ok in (({"emcon": True, "emcon_cause": "restart"}, True), ({"emcon": False, "emcon_cause": ""}, False),
+                          ({"emcon": True, "emcon_cause": "operator"}, False)):
             asked, said = [], []
 
             def api(**req):
                 asked.append(req)
-                if req["cmd"] == "status":
+                if req["cmd"] == "status":  # read before anything that releases
                     return dict({"ok": True}, **first)
                 if req.get("confirm") == "Y":
                     return {"ok": True, "emcon": False}
                 return {"ok": True, "emcon": True, "prepare_id": "p", "confirm": {
                     "waiting": 0, "queued": 0, "written": 0, "answers": 0, "timed": 0, "automatic": []}}
             stand = types.SimpleNamespace(out=said.append, participants=lambda: [types.SimpleNamespace(call="A", api=api)])
+            for name in ("release_station", "prove_emcon"):     # the stand's own code, not a copy of it
+                setattr(stand, name, types.MethodType(getattr(rt_stand.Stand, name), stand))
             if ok:
                 rt_stand.Stand.release_emcon(stand)
-                self.assertEqual(len(asked), 3)
+                self.assertEqual([(r["cmd"], r.get("confirm")) for r in asked],
+                                 [("status", None), ("emcon", None), ("emcon", "Y")])
                 self.assertIn("0 message(s) wait", said[0])
             else:
                 with self.assertRaises(rt_stand.StandError):
                     rt_stand.Stand.release_emcon(stand)
-                self.assertEqual(len(asked), 1)
+                self.assertEqual([r["cmd"] for r in asked], ["status"])
 
 
 if __name__ == "__main__":
