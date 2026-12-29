@@ -78,3 +78,58 @@ Session `scoped-worker-p0-1-worker-worker-1228-0611`, branch `work/P0-1-worker`.
 - Cluster PR Alex-Pennington/greybeard-pi-cluster#92 is CHANGES NEEDED: six review findings, listed in
   `proofs/HANDOFF.md`. Owner now: `tyr-harness-1228-1212`. No issue filed: the PR thread carries them.
 - After the fixes: resubmit, queue, the end report, the ledger receipt, the harness PR.
+
+## 2026-12-29
+
+Session `tyr-harness-p0p1-1228-1212` (Tyr; host Munin). It took over the ring84-hour99 P0/P1 proofs for mARScom-modem
+PR #90 from `scoped-worker-p0-1-worker-worker-1228-0611`, and landed them through PR #40.
+
+### What changed
+
+- `proofs/p1/ring84-hour99/`: all six findings of the cluster's first review fixed (submission.json also_read, bounded
+  reads, process-tree reaping, README declarations). The P1 verdict is recomputed from the two arms: one failed arm
+  gives `differs`, two give `failed`, and the task's `identical` flag is not trusted. An overlong stream under
+  4 x segment + 64 KiB is a measurement, and every refusal carries a reason. `peak_ram_mib` goes from 320 to 448, and
+  the job is named `-v3`. Alex agreed to the verdict rules and the limit in Tyr's question dialog; his agreement is
+  recorded on PR #40.
+- `proofs/p1/ring84-hour99/findings-75L-memory.md`: on 75L/11, 75L/27, 75L/30 and 75S/43, the baseline receiver's
+  75 bps excision fires falsely at stream_rx's digital-zero tail, and allocates about 88 MiB, in both arms. An
+  independent review reproduced it. The modem side is repaired in mARScom-modem PR 93, by its own Ymir.
+- `proofs/ledger/ring84-hour99.json`: a v2 receipt (`incomplete`: 97 identical, 2 incomplete) and a v3 receipt
+  (`complete`), each with its summary file.
+- The first submission's checker had a false pass and hid crashes. Cluster request 1798462248805693016-e04942f64318 was
+  stopped on the controller (`./fleet stop`), on Alex's ruling.
+
+### Verified
+
+- v3 cluster request 1798477692502301797-c925a4172938 (greybeard-pi-cluster PR #94): `./fleet result` on Saga shows
+  status completed, 5940 of 5940 accepted, 0 missing, 0 failed tasks.
+- `summarize.py` on the 5940 accepted results: verdicts identical 99, differs 0, failed 0, incomplete 0, refused 0.
+  The summary file in `proofs/ledger/ring84-hour99-v3-summary.json` has SHA-256 c8909626…822b8f9a, re-hashed by Tyr.
+  The highest peak, 75S/43, is 335.1 MiB, against the 448 MiB limit.
+- `python3 -W error::ResourceWarning -I proofs/p0/test_preflight.py`: 25 tests OK on Munin, run on the last tree that
+  changed the tested code. That receipt is reused here; the code has not changed since.
+- `python3 -I proofs/p0/preflight.py ... --pins ... --cluster ...`: all 7 checks pass on the final v3 job. Receipt:
+  `proofs/p0/receipts/p0-ring84-hour99-20261228T171412Z.json`.
+- PR #40 is merged `--no-ff`, on main at both saga and GitHub.
+
+### Sessions started
+
+- `ymir-mARScom-modem-coordinator-1228-75l` (job 62bb56f0, on Saga): it reported the modem fault fixed in
+  mARScom-modem PR 93. Its state now is not known from this host. Stop it on Saga with `claude stop 62bb56f0`.
+- `tyr-radioberry-hours21-1229` (job 55720647, Munin): running the 21-hour Radioberry decode for Alex. Stop it with
+  `claude stop 55720647`.
+- In-process scoped workers and review agents: all finished.
+
+### Tokens
+
+- `~/claude-doctor/tools/weekly-tokens.py` is missing on Munin (`ls`: No such file or directory). Not recorded.
+
+### Next
+
+- Worktrees `P0-1-review-fixes`, `P1-failed-verdict`, `P1-v2-submit` and `P1-v3` stay. Each holds an ignored scratch
+  clone of greybeard-pi-cluster (clean, pushed), and the removal guard refuses a nested repository. `P0-1-worker`
+  belongs to the session that handed over.
+- Open in mARScom-modem, owned by its Ymir: a 75L burst that ends in noise still makes a false excision hit in 4 of 30
+  messages.
+- No follow-up issues: the open ones are outside this work.
