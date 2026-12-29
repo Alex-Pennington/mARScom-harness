@@ -5,7 +5,7 @@ touches the harness steps, modem code or live configuration.
 
 | Tier | What it proves | Where it runs | Result |
 |---|---|---|---|
-| P0 | The comparison is set up right: live pins, a candidate that changes only what it should and only behind its macro, the build flags, the pinned upstream fixtures, the 99-mode manifest, existing receipts, and a verifier that rejects wrong results | Saga, reads GitHub | `p0/receipts/p0-JOB-TIME.json`, exit 0 or 1 |
+| P0 | The comparison is set up right: live pins, a candidate that changes only what it should (behind its macro, or the ledger's exact file list when it is built as shipped), the build flags, the pinned upstream fixtures, the 99-mode manifest, existing receipts, and a verifier that rejects wrong results | Saga, reads GitHub | `p0/receipts/p0-JOB-TIME.json`, exit 0 or 1 |
 | P1 | On identical synthetic input, candidate and baseline deliver the same bytes in each of the 99 modes, over 3,600 s of data per mode | The ARM64 boards of greybeard-pi-cluster, through its reviewed submission | `ledger/JOB.json`: pins, per-mode verdicts, receipt links and hashes |
 
 ## P0

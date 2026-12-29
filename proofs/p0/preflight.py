@@ -5,10 +5,14 @@
 
 It checks, for the job folder given:
 
-  pins       the baseline and candidate commits in the ledger, build.sh and the live refs agree; the pull request is open
-  candidate  the candidate changes only the files the ledger allows, adds lines only behind the ledger's macro, removes none
+  pins       the baseline and candidate commits in the ledger, build.sh and the live refs agree; the pull request is open,
+             or, when the ledger pins a branch ("ref") in place of one, the branch is at the candidate
+  candidate  the candidate changes only the files the ledger allows, adds lines only behind the ledger's macro, removes none.
+             When the ledger says the candidate is built as shipped (macro null, as_shipped true), it is instead a
+             descendant of the baseline that changes exactly the ledger's files
   flags      build.sh builds the candidate clean, with the macro in both CMake projects, and the baseline without it;
-             with --pins, the built bundle's pins.json names the same commits and a serial receiver that differs
+             with --pins, the built bundle's pins.json names the same commits and a serial receiver that differs.
+             As shipped: build.sh builds both arms with no flag, and pins.json names exactly the ledger's differing receivers
   fixtures   every pinned upstream file the bundle takes exists at its pinned commit
   modes      hour99.MODES is the 99-mode list that HOURS_99.md is made from; job.yaml has every mode x segment once, with
              the job's seeds, and the smoke task
@@ -70,6 +74,16 @@ def check_pins(job, ledger, _a):
     if (vals["BASE"], vals["CAND"]) != (want["modem_base"], want["modem_cand"]):
         raise Fail(f"build.sh pins {vals} differ from the ledger {want}")
     out["live_main"] = ls_remote(MODEM, "refs/heads/main")
+    if ("pr" in want) == ("ref" in want):
+        raise Fail("the ledger pins needs a pull request (pr) or a branch (ref), and only one")
+    if "ref" in want:
+        out["live_ref_head"] = ls_remote(MODEM, want["ref"])
+        if out["live_ref_head"] != want["modem_cand"]:
+            raise Fail(f"{want['ref']} is {out['live_ref_head']}, the ledger pins {want['modem_cand']}: the candidate moved")
+        out["main_moved"] = out["live_main"] != want["main_at_pin"]
+        out["note"] = ("modem main has moved since the candidate was pinned; the candidate is tested as pinned"
+                       if out["main_moved"] else "modem main is the one the candidate was pinned on")
+        return out
     out["live_pr_head"] = ls_remote(MODEM, f"refs/pull/{want['pr']}/head")
     pr = gh_json(f"repos/{MODEM}/pulls/{want['pr']}")
     out["pr_state"], out["pr_head_sha"] = pr["state"], pr["head"]["sha"]
@@ -90,6 +104,12 @@ def check_candidate(_job, ledger, _a):
     if files != sorted(ledger["candidate"]["files"]):
         raise Fail(f"candidate changes {files}, the ledger allows {ledger['candidate']['files']}")
     macro, added, removed = ledger["candidate"]["macro"], 0, 0
+    if macro is None:                                  # built as shipped: the file list is the whole allowance
+        if ledger["candidate"].get("as_shipped") is not True:
+            raise Fail("the ledger names no macro and does not say the candidate is built as shipped")
+        if cmp["behind_by"] != 0:
+            raise Fail(f"the candidate is {cmp['behind_by']} commits behind the baseline, so the file list is not the whole difference")
+        return dict(files=files, macro=None, as_shipped=True, ahead_by=cmp["ahead_by"], behind_by=cmp["behind_by"])
     for f in cmp["files"]:
         depth = 0
         for line in f.get("patch", "").splitlines():
@@ -117,7 +137,13 @@ def check_candidate(_job, ledger, _a):
 def check_flags(job, ledger, a):
     text, _ = build_values(job)
     macro = ledger["candidate"]["macro"]
-    need = [f'build cand "$CAND" "-D{macro}"', 'build base "$BASE" ""']
+    flag = "" if macro is None else f"-D{macro}"
+    need = [f'build cand "$CAND" "{flag}"', 'build base "$BASE" ""']
+    if macro is None:
+        if ledger["candidate"].get("as_shipped") is not True:
+            raise Fail("the ledger names no macro and does not say the candidate is built as shipped")
+        if re.search(r"(?<![\w-])-D(?!CMAKE_|MODEM_AIR=)", text):
+            raise Fail("build.sh defines something beyond the CMake settings: the candidate is not built as shipped")
     missing = [n for n in need if n not in text]
     if missing:
         raise Fail(f"build.sh lacks {missing}")
@@ -132,7 +158,15 @@ def check_flags(job, ledger, a):
         p = ledger["pins"]
         if (pins["commits"]["modem_base"], pins["commits"]["modem_cand"]) != (p["modem_base"], p["modem_cand"]):
             raise Fail("the bundle's pins.json names other commits")
-        if pins["candidate_cxxflags"] != f"-D{macro}" or "m110_lan" not in pins["receivers_differ"]:
+        if macro is None:
+            want = ledger["candidate"]["receivers_differ"]
+            if pins["candidate_cxxflags"] != "" or pins["receivers_differ"] != want:
+                raise Fail(f"the bundle has flags {pins['candidate_cxxflags']!r} and differing receivers "
+                           f"{pins['receivers_differ']}; as shipped they are none and {want}")
+            same = [r for r in ("m110_lan", "appc_rx", "m110d_rx") if pins["binaries"]["base"][r] == pins["binaries"]["cand"][r]]
+            if sorted(want + same) != ["appc_rx", "m110_lan", "m110d_rx"]:
+                raise Fail(f"the bundle's binary hashes are identical for {same}, which contradicts receivers_differ {want}")
+        elif pins["candidate_cxxflags"] != f"-D{macro}" or "m110_lan" not in pins["receivers_differ"]:
             raise Fail("the bundle's serial receivers are identical, or its flags differ: the ring is not in the candidate")
         out.update(bundle_pins=a.pins, receivers_differ=pins["receivers_differ"])
     else:
@@ -227,6 +261,7 @@ def check_verifier(job, _ledger, a):
         raise Fail("verify.py reads the bundle's pins.json: give --pins, from the built bundle")
     import shutil
     import tempfile
+    (ROOT / ".work").mkdir(exist_ok=True)
     bundle = Path(tempfile.mkdtemp(prefix="p0-verify-", dir=ROOT / ".work"))
     for f in ("verify.py", "hour99.py"):
         shutil.copy(job / f, bundle / f)

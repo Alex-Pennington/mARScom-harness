@@ -1,0 +1,221 @@
+{
+ "schema": "proof-ledger/1",
+ "job": "core1228-hour99",
+ "question": "On identical synthetic input, does the modem core candidate 7277795f, built as shipped with no macro and no option set, deliver what the baseline delivers, in each of the 99 modes, over 3,600 s of data per mode?",
+ "pins": {
+  "ref": "refs/heads/candidate/1228",
+  "prs": [
+   93,
+   90,
+   91
+  ],
+  "modem_base": "8441166b4dd64f29d19ceba52734959649945981",
+  "modem_cand": "7277795f3b98a300d80f2be224141048cc38aed0",
+  "main_at_pin": "e51e98abe527e99fb74af5f0545552edd6b6795a",
+  "radioberry": "76dccac0736710b564671bb205f0e9b74951b72f",
+  "cluster_at_design": "4e03a2d1691d8f8fa1066a89d6f55f66bf19303d",
+  "verified_live": "2026-12-28: refs/heads/main = main_at_pin, refs/heads/candidate/1228 = modem_cand"
+ },
+ "arms": {
+  "base": {
+   "commit": "8441166b4dd64f29d19ceba52734959649945981",
+   "cxxflags": "",
+   "features_on": [],
+   "not_exercised": []
+  },
+  "cand": {
+   "commit": "7277795f3b98a300d80f2be224141048cc38aed0",
+   "cxxflags": "",
+   "features_on": [
+    {
+     "name": "75 bps excision repair",
+     "pr": 93,
+     "limit": "by inference from an x86 model, only 4 of 120 segments at 75 bps reach the repaired path, and they were already exact without it; identical shows no harm there, not that the repair acted"
+    }
+   ],
+   "not_exercised": [
+    {
+     "name": "Viterbi survivor ring",
+     "pr": 90,
+     "why": "macro M110A_RESEARCH_SURVIVOR_RING not set"
+    },
+    {
+     "name": "Appendix C buffered probe recovery",
+     "pr": 91,
+     "why": "RxConfig::busy_recovery is off by default"
+    }
+   ]
+  }
+ },
+ "candidate": {
+  "files": [
+   "third_party/m110-modem/docs/m110a-75bps.md",
+   "third_party/m110-modem/src/m110a/m75_excise.h",
+   "third_party/m110-modem/src/modem/viterbi.h",
+   "third_party/m110-modem/test/test_m75.cpp",
+   "third_party/m110b-appc/src/appc_rx.cpp",
+   "third_party/m110b-appc/src/appc_rx.h"
+  ],
+  "macro": null,
+  "as_shipped": true,
+  "cxxflags": "none in either arm, clean build directories; no option set",
+  "receivers_differ": [
+   "appc_rx",
+   "m110_lan"
+  ],
+  "not_exercised": "the survivor ring of PR #90 (macro M110A_RESEARCH_SURVIVOR_RING) and the buffered probe recovery of PR #91 (RxConfig::busy_recovery, off by default)"
+ },
+ "mode_manifest": {
+  "repository": "https://github.com/Alex-Pennington/greybeard-pi-cluster",
+  "commit": "19fd35c8f00a3be7ee7ef8d773c66b6ce8e73d20",
+  "path": "workloads/mars-suite/recording-decode/modes.py",
+  "why": "greybeard-radioberry bench-99.yml pins this commit and makes its hours from this list"
+ },
+ "protocol": {
+  "sources": [
+   "greybeard-radioberry docs/HOURS_99.md (the hour, the 2047 pattern and bit order, the bench-cable figures, hours_decode.py's exact rule); the pattern is checked against bench_set.py at the radioberry pin by P0",
+   "mARScom-modem conformance/README.md (stream receive path, positional error count)",
+   "greybeard-pi-cluster workloads/README.md (submission, limits)"
+  ],
+  "duration": "segmented: 60 transmissions of 60 s of data per mode, 3,600 s of data in all; NOT one continuous reception",
+  "why_segmented": "A continuous serial hour needs 1.4 to 7.3 GB in the live receiver (HOURS_99.md); a board admits a task at most 675 MiB and one hour of run time.",
+  "channel": "the modem's conformance simulator m110d_chan (baseline build, the runner's run_m110d_chan and flags) with the HOURS_99.md bench-cable figures: one path, --foff 20, --ppm 50, --snr 40 --noise-bw 3000, seeded per segment",
+  "regression_criterion": "candidate delivered bytes, mode, message count, EOM and error state equal the baseline's for the same input file",
+  "exactness_criterion": "hours_decode.py: right mode, one message, EOM, no wrong, missing or extra bit",
+  "not_claimed": "conformance to a MIL-STD table row (the table's channel and BER line are not this test), RF, real time, interoperability, speed",
+  "deviation_from_hours_99": "The bench cable's player filter (greybeard-radioberry rb_play.py and the modules it imports, about 100 KiB) is not applied: with it the review text was 345 KiB of the cluster's 320 KiB. Same impairment figures, different implementation."
+ },
+ "prior_evidence": [
+  {
+   "what": "p1-ring84-hour99-arm64-v3 (cluster PR #94): 8441166b against 10108a14 with the ring enabled, 99 modes identical, 5940 of 5940 segments accepted",
+   "why_not": "another candidate: it holds neither the 75 bps excision repair of PR #93 nor PR #91, and it enabled the ring, which this candidate ships disabled. That run exercised the ring in 12 serial modes only: 4800S is uncoded and uses no Viterbi decoder, and the 86 Appendix C and D receivers were the same binary in both arms"
+  },
+  {
+   "what": "PR #93: test_m75 70/70, m75 and rx groups 24/24, 60 s messages through m110_lan exact, old against new excise() bit-identical on inputs with no silent frame, x86-64",
+   "why_not": "75 bps and unit tests only, x86, not 3,600 s in each of the 99 modes"
+  },
+  {
+   "what": "PR #91: 8 root and 3 waveform tests, appc_test 31/31 with identical logs on baseline and patched default; ARM64 recovery workload",
+   "why_not": "Appendix C only, short bursts, and on the older base without the excision repair"
+  },
+  {
+   "what": "PR #90: 198/198 64-byte payloads across 99 profiles, offline loopback, x86",
+   "why_not": "short loopback, no hour"
+  }
+ ],
+ "receipts": [
+  {
+   "kind": "P1",
+   "status": "complete",
+   "status_note": "All 99 modes have a verdict and none is incomplete: 99 identical, 0 differs, 0 failed, 0 incomplete; 5940 of 5940 segments accepted.",
+   "workload": "marscom-modem/p1-core1228-hour99-arm64",
+   "request": "1798507275325435494-43725d159e9e",
+   "cluster_state": "completed",
+   "cluster_pr": "https://github.com/Alex-Pennington/greybeard-pi-cluster/pull/96",
+   "job_commit": "4df89785153dc332fa0af416e1bc449c6545edb7",
+   "bundle_sha256": "9e21953919de39bee9f14c31ac13d11b6b7390ebdc866e1a6aa85405b04acafc",
+   "modem_base": "8441166b4dd64f29d19ceba52734959649945981",
+   "modem_cand": "7277795f3b98a300d80f2be224141048cc38aed0",
+   "started_utc": "2026-12-29T01:21:44Z",
+   "ended_utc": "2026-12-29T03:44:24Z",
+   "segments_planned": 5940,
+   "segments_accepted": 5940,
+   "summary": {
+    "file": "proofs/ledger/core1228-hour99-summary.json",
+    "sha256": "62d05c1b0a51d64dc64477476fa27be623017956d54cc5260306190d7a60251c",
+    "schema": "p1-ring84-summary/1"
+   },
+   "verdicts": {
+    "differs": 0,
+    "failed": 0,
+    "identical": 99,
+    "incomplete": 0
+   },
+   "verdict_modes": {
+    "differs": [],
+    "failed": [],
+    "incomplete": []
+   },
+   "missing_segments": {},
+   "differing_segments": {},
+   "failed_arm_segments": {},
+   "peak_ram": {
+    "limit_mib": 448,
+    "max_kib": 343920,
+    "max_task": "seg/75S/43",
+    "four_segments_kib": {
+     "75L/11": 338936,
+     "75L/27": 339352,
+     "75L/30": 332696,
+     "75S/43": 343920
+    },
+    "max_other_kib": 259092,
+    "tasks_over_320_mib": 4
+   },
+   "failed_attempts": {
+    "count": 0,
+    "reason": "none",
+    "tasks": []
+   },
+   "p0_receipt": {
+    "file": "proofs/p0/receipts/p0-core1228-hour99-20261228T224707Z.json",
+    "sha256": "a7e9a79292bb3c605edfca4f79c08750203c90d41e729b1b1eb74d578121da19"
+   },
+   "run": "core1228-hour99-v1",
+   "test": {
+    "conformance/progress_lib.py": "605fd4d54686c5ebf544f523525682fdf108971b311de9e133fadfb3674a8c72",
+    "conformance/runner_lib.py": "9ed8024815339995c050c3f9e30fe7f86816dea3bbaa14daa990b250ddd7c2ef",
+    "conformance/stream_rx.py": "b585aaa8bd869d00ce4f6b30ed7f42a7868c231827684e74b2dbdd2e8211a492",
+    "hour99.py": "1aad11b836c4e8ba990058a7e8878e94ca8c92306cf4e0b442664c0a522d5787",
+    "numpy-2.1.3-cp313-cp313-manylinux_2_17_aarch64.manylinux2014_aarch64.whl": "c181ba05ce8299c7aa3125c27b9c2167bca4a4445b7ce73d5febc411ca692e43",
+    "summarize.py": "043bb6e5ff34dd175fac177eabd4f7f5a45acac05e2704b5b23e1b023efedcf6",
+    "task.py": "20c23590eb0bd74e3396dbfc609b5ad1bfd833a26b680ec243e23323714e7202",
+    "tools/live_110a.py": "f37fcd348d25956abbdbc8fab94b20de18a7020d9dba9365f72dfd0a7b38abcd",
+    "tools/live_110d.py": "704f8dc9dadb8d7bfd05f86af711fdba98d3d88d912c69184dadf408bcb2e5da",
+    "tools/modem_payload.py": "d49a76ed39a5871f2c7f2505c5745589743c31a7222bf4285671638c95d6abdb",
+    "verify.py": "85641efb3d21bc5a286194860c123c5aada362ce0215bda13cc644ec2893fef4"
+   },
+   "build": {
+    "cxxflags": {
+     "base": "",
+     "cand": ""
+    },
+    "binaries": {
+     "base": {
+      "appc_rx": "5668d375f9ec1f6085bb378c118df6403c41f4e7f74e42b2aded61e2e1c8d14f",
+      "appc_tx": "da79b56a8d87808aa517cd92ed4dacc17be44b70794b07b7ffa42093868b6040",
+      "m110_lan": "25d3616dc8bded75588d3a1ba66368479ea9e98e01248b266003b520ebefef07",
+      "m110d_chan": "097348f314ceb1008b425f4571ce1f2e3af120ce972e2c130c5fa47a70dee0af",
+      "m110d_rx": "b6a0492c0d8e1829e38fe198f73fd37d3f95ade0ae5f53b61ae112051e844c7e",
+      "m110d_tx": "34f6a6c60f74b2dbc91fd56de1fc7511a11fb83b70f6d918d288988fff9523b9",
+      "modem_tx_wav": "0c58824fab2b236a2c23bee8b8b14c987f3ad6f9c347397d431c6c41e14eb8fc"
+     },
+     "cand": {
+      "appc_rx": "e2c7d00441059b74b22924015e8cc89a3a6b97469dc1243c4930d0e454e5d00a",
+      "m110_lan": "9ae51a6266ab474b4a5112adb287424534feea496c1433c71d92a69f44d52333",
+      "m110d_rx": "b6a0492c0d8e1829e38fe198f73fd37d3f95ade0ae5f53b61ae112051e844c7e"
+     }
+    },
+    "receivers_differ": [
+     "appc_rx",
+     "m110_lan"
+    ]
+   },
+   "processor": {
+    "type": "Raspberry Pi 4 Model B",
+    "arch": "aarch64",
+    "kernel": "6.18.65+rpt-rpi-v8",
+    "python": "3.13.5",
+    "source": "type: greybeard-pi-cluster provision/enroll.py at the job commit enrols no other model; arch, kernel and python: every accepted metrics.json"
+   },
+   "limits": {
+    "peak_ram_mib": 448
+   },
+   "detail": {
+    "file": "proofs/ledger/core1228-hour99-v1-detail.json",
+    "sha256": "e544b78d1d39f189e806c61d93b197458bfa7fae168db2ce6982ff3076424c61"
+   },
+   "end_report": "https://github.com/Alex-Pennington/greybeard-pi-cluster/pull/96#issuecomment-8173528016"
+  }
+ ]
+}
