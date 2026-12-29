@@ -15,12 +15,37 @@ Limits of every run:
 
 ## Which core commit last passed
 
-- 10108a145847b6289dad0a79e87206e9a10f9016
-- run ring84-hour99-v3, ended 2026-12-28T19:31:04Z
-- switched on: Viterbi survivor ring (PR #90; 12 serial modes only)
+- 7277795f3b98a300d80f2be224141048cc38aed0
+- run core1228-hour99-v1, ended 2026-12-29T03:44:24Z
+- switched on: 75 bps excision repair (PR #93; by inference from an x86 model, only 4 of 120 segments at 75 bps reach the repaired path, and they were already exact without it; identical shows no harm there, not that the repair acted) (default build)
 - passed means the candidate delivered the same as the baseline; exact segments: baseline 5940, candidate 5940, of 5940
 
 ## Runs, newest first
+
+### core1228-hour99-v1: passed
+
+- Date: 2026-12-29T01:21:44Z to 2026-12-29T03:44:24Z
+- Processor: Raspberry Pi 4 Model B, aarch64, kernel 6.18.65+rpt-rpi-v8, Python 3.13.5
+- Baseline: 8441166b4dd64f29d19ceba52734959649945981
+  - flags: none
+  - features on: none (default build)
+  - NOT exercised: nothing listed
+- Candidate: 7277795f3b98a300d80f2be224141048cc38aed0
+  - flags: none
+  - features on: 75 bps excision repair (PR #93; by inference from an x86 model, only 4 of 120 segments at 75 bps reach the repaired path, and they were already exact without it; identical shows no harm there, not that the repair acted) (default build)
+  - NOT exercised:
+    - Viterbi survivor ring (PR #90): macro M110A_RESEARCH_SURVIVOR_RING not set
+    - Appendix C buffered probe recovery (PR #91): RxConfig::busy_recovery is off by default
+- Segments accepted: 5940 of 5940
+- Modes: 99 identical, 0 differs, 0 failed, 0 incomplete
+- Exact segments: baseline 5940, candidate 5940
+- Missing segments: none
+- Evidence:
+  - [cluster pull request](https://github.com/Alex-Pennington/greybeard-pi-cluster/pull/96)
+  - [summary](ledger/core1228-hour99-summary.json)
+  - [per-mode digests](ledger/core1228-hour99-v1-detail.json)
+  - [P0 receipt](p0/receipts/p0-core1228-hour99-20261228T224707Z.json)
+  - [ledger](ledger/core1228-hour99.json)
 
 ### ring84-hour99-v3: passed
 
@@ -116,26 +141,12 @@ Limits of every run:
   - [ledger](ledger/ring84-hour99.json)
   - No P0 receipt is linked to this run.
 
-## Prepared, not run
-
-### core1228-hour99: prepared, not run
-
-- Baseline: 8441166b4dd64f29d19ceba52734959649945981
-  - features on: none (default build)
-  - NOT exercised: nothing listed
-- Candidate: 7277795f3b98a300d80f2be224141048cc38aed0
-  - features on: 75 bps excision repair (PR #93; by inference from an x86 model, only 4 of 120 segments at 75 bps reach the repaired path, and they were already exact without it; identical shows no harm there, not that the repair acted) (default build)
-  - NOT exercised:
-    - Viterbi survivor ring (PR #90): macro M110A_RESEARCH_SURVIVOR_RING not set
-    - Appendix C buffered probe recovery (PR #91): RxConfig::busy_recovery is off by default
-- [ledger](ledger/core1228-hour99.json)
-
 ## Core commits
 
 ### 8441166b: modem main before PR #93
 
 - Commit: 8441166b4dd64f29d19ceba52734959649945981
-- Only served as the baseline: exact in 5940 of 5940 accepted segments in ring84-hour99-v3. No passing run as candidate.
+- Only served as the baseline: exact in 5940 of 5940 accepted segments in core1228-hour99-v1. No passing run as candidate.
 
 ### 10108a14: PR #90 head
 
@@ -160,5 +171,6 @@ Limits of every run:
 ### 7277795f: PRs #90, #91 and #93 together, branch candidate/1228
 
 - Commit: 7277795f3b98a300d80f2be224141048cc38aed0
-- Has no run.
-- Prepared, not run: core1228-hour99.
+- Passed as candidate in core1228-hour99-v1, with this switched on: 75 bps excision repair (PR #93; by inference from an x86 model, only 4 of 120 segments at 75 bps reach the repaired path, and they were already exact without it; identical shows no harm there, not that the repair acted) (default build).
+- Runs as candidate, newest first:
+  - core1228-hour99-v1: passed; switched on: 75 bps excision repair (PR #93; by inference from an x86 model, only 4 of 120 segments at 75 bps reach the repaired path, and they were already exact without it; identical shows no harm there, not that the repair acted) (default build)
