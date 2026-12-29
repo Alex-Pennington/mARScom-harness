@@ -214,7 +214,8 @@
    "detail": {
     "file": "proofs/ledger/core1228-hour99-v1-detail.json",
     "sha256": "e544b78d1d39f189e806c61d93b197458bfa7fae168db2ce6982ff3076424c61"
-   }
+   },
+   "end_report": "https://github.com/Alex-Pennington/greybeard-pi-cluster/pull/96#issuecomment-8173528016"
   }
  ]
 }

@@ -42,6 +42,7 @@ Limits of every run:
 - Missing segments: none
 - Evidence:
   - [cluster pull request](https://github.com/Alex-Pennington/greybeard-pi-cluster/pull/96)
+  - [end report](https://github.com/Alex-Pennington/greybeard-pi-cluster/pull/96#issuecomment-8173528016)
   - [summary](ledger/core1228-hour99-summary.json)
   - [per-mode digests](ledger/core1228-hour99-v1-detail.json)
   - [P0 receipt](p0/receipts/p0-core1228-hour99-20261228T224707Z.json)
