@@ -85,6 +85,14 @@ two keys count: the first send must be confirmed in at most 11 key presses. This
 released already the limit is fewer than 10, and the keyboard test on the stub core proves it. Both questions stay. The
 evidence file names its case in `after_restart`. A file without it is refused.
 
+**The named station sends, and the other one must receive.** Both stations must be up; only the sender needs the reboot.
+To is a one-letter name in the sender's station book. The step uses a name that is there for the other station, or adds
+one and removes it at the end. The step passes only when, for the same attempt, the count of keys is in its limit and
+the other station has a new received message with the sender's message ID and exact text. A `sent` or `unacked` state
+on the sender is not delivery. The result file keeps three records apart: `keystrokes`, `received` and the state that
+the sender's OUTBOX shows (`screen_state`, `screen_receipted`). It holds no call, address, ID or text. The step refuses
+before the first key when the sender's keyer does not answer, or when no one service is worked on both stations.
+
 The [keyboard test](../apps/gale-web/e2e/first-send.spec.ts) starts at boot MAIN. The step requires
 `boot_age_s` strictly below 300 seconds. On encrypted roots it counts from systemd activation of the
 root mount (`-.mount`) after unlock, excluding the passphrase wait. On plain roots it uses kernel
