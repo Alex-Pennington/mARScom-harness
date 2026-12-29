@@ -28,8 +28,8 @@ prepare-suite.sh puts beside the station checkout. "tied" is true only when the 
 the start and at the end of the run, false when it was not, and null with no receipt.
 
 The evidence stays on this computer, because a log can hold calls and frequencies: local/test-results/runs/RUN/ has
-the record, a list of each result file and log that the run wrote, and a copy of the text files that the next run
-replaces. The list has the sha256 of a text result only. Each other file, so each recording, is listed by size and time
+the record, a list of each result file and log that the run wrote, and a copy of the text files that a later run
+replaces (REPLACED), so that the run keeps them. The list has the sha256 of a text result only. Each other file, so each recording, is listed by size and time
 and is never opened. The record has the sha256 of that list.
 
 A record that cannot be written or sent prints a line. It never changes the result of a run.
@@ -61,6 +61,9 @@ START_S = 3                 # and the send at the start, which the run waits for
 # The only files whose content is read for the evidence. A recording must never be hashed (Alex), also one that lies in
 # a result folder by accident, so each other file is known by its name, size and time of change and is never opened.
 TEXT = {'.log', '.txt', '.json', '.jsonl', '.md', '.out', '.err'}
+# The text files that a later run writes again under the same name: the summaries (stems last and preflight) and the one
+# before, which the summary writer keeps as prev.json. The run lists its own copy of each, not the file itself.
+REPLACED = ('last.', 'prev.', 'preflight.')
 # The one table that all runs of a checkout add rows to (tools/mode_table.py of the assembled suite). It is the only
 # file in which verify accepts rows that came after the run.
 SHARED_ROWS = 'local/test-results/modes/rows.jsonl'
@@ -311,8 +314,9 @@ class Run:
         return not any(root(run) != mine and overlaps(doc) for run, doc in docs.items())
 
     def keep(self):
-        """Keep the evidence of this run: the list of its files, and a copy of each last.* text file. A text result is
-        listed with its sha256, each other file with its size and time of change, and is never opened."""
+        """Keep the evidence of this run: the list of its files, and a copy of each text file that a later run replaces.
+        A text result is listed with its sha256, each other file with its size and time of change, and is never
+        opened."""
         if not self.alone():
             return None
         home = self.path.with_suffix('')
@@ -325,7 +329,7 @@ class Run:
                         or path.stat().st_mtime < self.span[0] - .02 or path.suffix == '.lock'):
                     continue
                 text = path.suffix.lower() in TEXT
-                if text and path.name.startswith('last.'):      # the next run replaces it
+                if text and path.name.startswith(REPLACED):     # a later run writes this name again
                     copy = home / path.relative_to(base.parent)
                     copy.parent.mkdir(parents=True, exist_ok=True)
                     path = Path(shutil.copy2(path, copy))
