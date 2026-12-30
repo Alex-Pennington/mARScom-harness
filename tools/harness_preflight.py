@@ -105,6 +105,8 @@ def t1(case=None, core=None, services=None, modem=None, running=False, build=Tru
         web('T1')
 
 
+CHAIN_WEB = 'apps/gale-web/dist'  # what t0:build makes
+
 def unit(tier, files):
     """Check unit inputs and return (tier, path, builder) for the plan's build and final check."""
     if tier.startswith('unit:m110-modem-'):
@@ -156,6 +158,13 @@ def unit(tier, files):
     }
     for name in ('test_ale_link.py', 'test_s5066_ale.py'):
         required[name] = [program('ale-link', override='ALE_LINK')]
+    if tier == 'unit:keying-chain':
+        # The chain's case skips without these, so a missing one refuses the run here.
+        if not (ROOT / CHAIN_WEB / 'index.html').is_file():
+            raise Refusal(tier, f'{CHAIN_WEB}/index.html missing', 'python3 -I tools/harness.py run t0:build')
+        required['test_setup_never_keys.py'] = [*service_bins,
+                                                *(program(n) for n in ('ale-link', 's5066-node', 's5066-channel')),
+                                                program('m110_lan', modem, builder='modem')]
     programs = []
     # Check the ARQ pair first so a skipped remote SIS test cannot be hidden by another missing build.
     for path in sorted(files, key=lambda p: not p.endswith('/test_arq_ctl.py')):
