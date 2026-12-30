@@ -124,8 +124,12 @@ class Manifest(unittest.TestCase):
         in_t0 |= {f for t in self.m['targets'] if t['kind'] == 't1' for f in t.get('files', [])}   # T1's own cases
         for f in unit:
             self.assertTrue(os.path.isfile(os.path.join(ROOT, f)), f'{f} is in the manifest, not on disk')
+        # unit:keying-chain is one class of unit:keying's file, which skips there for want of its programs.
+        chain = self.m['by_id']['unit:keying-chain']
+        self.assertEqual((chain['run'], chain['classes']), (['tests/test_setup_never_keys.py'], ['RestartChain']))
+        unit = [f for t in self.m['targets'] if t['kind'] == 'unit' and t is not chain for f in t['run']]
         for f in set(unit):
-            targets = [t for t in self.m['targets'] if t['kind'] == 'unit' and f in t['run']]
+            targets = [t for t in self.m['targets'] if t['kind'] == 'unit' and f in t['run'] and t is not chain]
             if not any('classes' in t for t in targets):
                 self.assertEqual(unit.count(f), 1, f)
                 continue
