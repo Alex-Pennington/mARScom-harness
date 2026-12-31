@@ -15,6 +15,8 @@ def load(path=MANIFEST):
         if 'paths_from' in t:
             t['paths'].extend(m['by_id'][t['paths_from']]['paths'])
     m['order'] = {t['id']: i for i, t in enumerate(m['targets'])}
+    # `units`: every unit target, computed here so that a new target is in it with no list to keep.
+    m.setdefault('systems', {})['units'] = [t['id'] for t in m['targets'] if t['kind'] == 'unit']
     return m
 
 
