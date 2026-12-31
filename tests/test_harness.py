@@ -1916,6 +1916,87 @@ class PreKeyCheck(unittest.TestCase):
         self.assertTrue({'manifest', 'core', 'tables'} <= names)
 
 
+class Completeness(unittest.TestCase):
+    """The unit group as a named run: what did not run is said, and a skip is counted with its reason."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR') or None)
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.good = self.script('good.py', """import unittest
+class T(unittest.TestCase):
+    def test_passes(self): pass
+    def test_skips(self):
+        \'\'\'A test with a description.\'\'\'
+        self.skipTest('no vectors here')
+class C(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls): raise unittest.SkipTest("no core's binary")
+    def test_x(self): pass
+unittest.main()
+""")
+        self.needy = self.script('needy.py', 'raise SystemExit(1)\n')
+        self.m = {'by_id': {'unit:x': {'run': [self.good, self.needy]}}, 'order': {'unit:x': 0},
+                  'file_needs': {self.needy: ['env:FAKE_CHECKOUT']}}
+
+    def script(self, name, text):
+        path = self.tmp / name
+        path.write_text(text)
+        return str(path)
+
+    def run_unit(self, **env):
+        runner = harness.Runner(self.m, out=lambda *_: None, env=dict(PATH=os.environ['PATH'], **env))
+        return runner, runner.run_unit(['unit:x'])
+
+    def test_a_file_without_its_input_is_not_run_and_is_named(self):
+        for env in ({}, {'FAKE_CHECKOUT': str(self.tmp / 'gone')}):
+            runner, results = self.run_unit(**env)
+            result, _, note = results['unit:x']
+            self.assertEqual((result, harness.exit_code(results)), (harness.NOT_RUN, 2))
+            self.assertIn(f'{self.needy}: NOT RUN, needs FAKE_CHECKOUT', note)
+            self.assertEqual(runner.not_run, [(self.needy, 'FAKE_CHECKOUT')])
+        runner, results = self.run_unit(FAKE_CHECKOUT=str(self.tmp))
+        self.assertEqual((results['unit:x'][0], runner.not_run), (harness.FAIL, []))
+
+    def test_the_summary_gives_the_skips_and_what_did_not_run(self):
+        runner, results = self.run_unit()
+        self.assertEqual(dict(runner.skips), {'no vectors here': 1, "no core's binary": 1})
+        m = dict(self.m, by_id={'unit:x': dict(self.m['by_id']['unit:x'], kind='unit', needs=[])})
+        out = self.tmp / 'out'
+        with mock.patch.object(harness.test_slot, 'publish_pass'):
+            harness.write_summary(m, ['unit:x'], results, ['units'], 1, str(out), not_run=runner.not_run,
+                                  skips=runner.skips)
+        text = (out / 'last.txt').read_text()
+        for line in ('skipped tests: 2', "1 x no core's binary", 'NOT COMPLETE: these files did not run',
+                     f'{self.needy}: needs FAKE_CHECKOUT'):
+            self.assertIn(line, text)
+        doc = json.loads((out / 'last.json').read_text())
+        self.assertEqual((doc['skipped']['total'], doc['not_run']),
+                         (2, [{'file': self.needy, 'needs': 'FAKE_CHECKOUT'}]))
+
+    def test_a_skip_whose_reason_is_not_read_is_still_counted(self):
+        runner = harness.Runner(self.m, out=lambda *_: None, env={})
+        runner.count_skips('Ran 3 tests in 1s\n\nOK (skipped=3)\n')
+        self.assertEqual(dict(runner.skips), {'reason not read': 3})
+
+    def test_the_rehearsal_needs_its_two_programs_and_a_user_manager(self):
+        m = harness.load()
+        needs = m['file_needs']['tests/test_rehearse_sis.py']
+        runner = harness.Runner(m, env={'GALE_REHEARSE_BUILD': str(self.tmp)})
+        with mock.patch.object(harness.subprocess, 'run', return_value=mock.Mock(returncode=1)):
+            self.assertEqual(len(runner.missing_needs('tests/test_rehearse_sis.py')), len(needs))
+        for name in ('appliance-core', 'm110a_tx_file'):
+            os.chmod(self.script(name, ''), 0o755)
+        with mock.patch.object(harness.subprocess, 'run', return_value=mock.Mock(returncode=0)):
+            self.assertEqual(runner.missing_needs('tests/test_rehearse_sis.py'), [])
+
+    def test_units_is_every_unit_target_and_each_need_is_of_a_unit_file(self):
+        m = harness.load()
+        self.assertEqual(harness.expand(m, ['units']), [t['id'] for t in m['targets'] if t['kind'] == 'unit'])
+        ran = {f for t in m['targets'] if t['kind'] == 'unit' for f in t['run']}
+        self.assertEqual(set(m['file_needs']) - ran, set())
+
+
 class ParallelUnits(unittest.TestCase):
     def setUp(self):
         self.load = self.enterContext(mock.patch.object(harness.os, 'getloadavg', return_value=(0, 0, 0)))
