@@ -240,6 +240,10 @@
   "tools/proofs_check.py",
   "tools/soft_onair.py"
  ],
+ "file_needs": {
+  "conformance/test_summary_page.py": ["env:GREYBEARD_PI_CLUSTER"],
+  "tests/test_rehearse_sis.py": ["rehearsal:GALE_REHEARSE_CORE:appliance-core", "rehearsal:GALE_M110A_TX_FILE:m110a_tx_file", "user-systemd"]
+ },
  "targets": [
   {"id": "t0:core-api-json", "kind": "t0", "run": "core-api-json", "slot": true, "paths": ["apps/gale-web/**", "docs/core-api.json"], "needs": []},
   {"id": "t0:testids", "kind": "t0", "run": "testids", "slot": true, "paths": ["apps/gale-web/**"], "needs": []},

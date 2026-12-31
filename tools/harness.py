@@ -33,7 +33,7 @@ Both include choice6 with --stations.
 """
 from concurrent.futures import ThreadPoolExecutor
 import ast
-from collections import deque
+from collections import Counter, deque
 import contextlib
 import hashlib
 import fnmatch
@@ -352,6 +352,8 @@ class Runner:
         self.fds = ()
         self.interrupted = False
         self.record = None     # this run's record (tools/run_record.py)
+        self.not_run = []      # (unit file, what it needs): the run is not complete
+        self.skips = Counter()  # reason: the number of unit tests skipped for it
 
     def check_interrupt(self):
         if self.interrupted:
@@ -410,16 +412,62 @@ class Runner:
             slot = 'gate'
         return [sys.executable, '-I', os.path.join(TOOLS, 'agent_walk.py'), tier, '--slot', slot, *args]
 
+    def missing_needs(self, path):
+        """What the unit file needs (the manifest's file_needs) and is not there, as the names to show.
+
+        env:NAME is a variable that names a file or folder that is there. rehearsal:VAR:NAME is the program NAME of
+        the rehearsal build, or the one VAR names. user-systemd is a user systemd manager."""
+        missing = []
+        for need in self.m.get('file_needs', {}).get(path, []):
+            kind, _, rest = need.partition(':')
+            if kind == 'env':
+                if not os.path.exists(self.env.get(rest) or ''):
+                    missing.append(rest)
+            elif kind == 'rehearsal':
+                var, _, program = rest.partition(':')
+                build = self.env.get('GALE_REHEARSE_BUILD') or Path.home() / '.cache/greybeard-ale/rehearse'
+                if not os.access(self.env.get(var) or Path(build) / program, os.X_OK):
+                    missing.append(f'{program} ({var} or the rehearsal build)')
+            elif kind == 'user-systemd':
+                try:
+                    ok = subprocess.run(['systemd-run', '--user', '--collect', '--quiet', '--wait', 'true'],
+                                        env=self.env, capture_output=True, timeout=60).returncode == 0
+                except (OSError, subprocess.SubprocessError):
+                    ok = False
+                if not ok:
+                    missing.append('a user systemd manager')
+            else:
+                raise UsageError(f'file_needs of {path}: no kind {kind}')
+        return missing
+
+    def count_skips(self, text):
+        """Add the file's skipped tests: the number from unittest's last result line, the reasons from -v."""
+        total = re.findall(r'^(?:OK|FAILED) \(.*?skipped=(\d+)', text, re.M)
+        if not total:
+            return
+        reasons = [r[1] for r in re.findall(r'\.\.\. skipped ([\'"])(.*)\1$', text, re.M)][:int(total[-1])]
+        self.skips.update(reasons)
+        if int(total[-1]) > len(reasons):
+            self.skips['reason not read'] += int(total[-1]) - len(reasons)
+
     # Each returns {tid: (result, seconds, note)}.
     def run_unit(self, tids):
         tids = sorted(tids, key=self.m['order'].__getitem__)
         files = [(tid, f) for tid in tids for f in self.m['by_id'][tid]['run']]
-        completed = self.unit_files(files)
+        missing = {f: self.missing_needs(f) for _, f in files}
+        completed = self.unit_files([(tid, f) for tid, f in files if not missing[f]])
         res = {}
         for tid in tids:
-            bad, starts, ends, notes = [], [], [], []
+            bad, starts, ends, notes, absent = [], [], [], [], False
             for f in self.m['by_id'][tid]['run']:
+                if missing[f]:
+                    needs = ', '.join(missing[f])
+                    absent = True
+                    self.not_run.append((f, needs))
+                    notes.append(f'{f}: NOT RUN, needs {needs}')
+                    continue
                 rc, text, start, end = completed[tid, f]
+                self.count_skips(text)
                 starts.append(start)
                 ends.append(end)
                 if rc is None:
@@ -429,8 +477,8 @@ class Runner:
                     bad.append(FAIL)
                     last = '\n'.join(text.splitlines()[-40:])
                     notes.append(f'{f} exit {rc}: {last}')
-            result = FAIL if FAIL in bad else HARNESS if bad else PASS
-            res[tid] = (result, round(max(ends) - min(starts), 1), '; '.join(notes))
+            result = FAIL if FAIL in bad else HARNESS if bad else NOT_RUN if absent else PASS
+            res[tid] = (result, round(max(ends) - min(starts), 1) if starts else 0, '; '.join(notes))
         return res
 
     def unit_files(self, files):
@@ -494,6 +542,9 @@ class Runner:
                             for name in ('appc_rx', 'appc_tx'):
                                 env.setdefault(name.upper(), os.path.join(
                                     env.get('GALE_TEST_BUILD') or os.path.join(REPO, 'build'), name))
+                        with contextlib.suppress(OSError):    # -v gives the reason of each skipped test
+                            if 'unittest.main(' in (Path(REPO) / key[1]).read_text(errors='replace'):
+                                classes = ['-v', *classes]
                         p = test_slot.start_command([sys.executable, '-I', key[1], *classes], cwd=REPO,
                                                     env=dict(env, GALE_UNIT_WORKERS=str(capacity), GALE_LOAD_LIMIT=str(guard.limit)),
                                                     pass_fds=self.fds,
@@ -723,7 +774,20 @@ def reusable_tiers(m, plan, head):
     return reused
 
 
-def write_summary(m, plan, results, wanted, seconds, out_dir=None, *, commit=None, reused=None, remote_t1=False):
+def completeness(not_run, skips):
+    """The lines that say what of the unit files did not run: skipped tests and files that are NOT RUN."""
+    lines = []
+    if skips:
+        lines.append(f'skipped tests: {sum(skips.values())}')
+        lines += [f'  {n} x {reason}' for reason, n in skips.most_common()]
+    if not_run:
+        lines.append('NOT COMPLETE: these files did not run')
+        lines += [f'  {f}: needs {needs}' for f, needs in sorted(set(not_run))]
+    return lines
+
+
+def write_summary(m, plan, results, wanted, seconds, out_dir=None, *, commit=None, reused=None, remote_t1=False,
+                  not_run=(), skips=None):
     out_dir = out_dir or SUMMARY_DIR
     os.makedirs(out_dir, exist_ok=True)
     rows = [{'target': t, 'result': results[t][0], 'seconds': results[t][1], 'note': results[t][2]}
@@ -731,6 +795,10 @@ def write_summary(m, plan, results, wanted, seconds, out_dir=None, *, commit=Non
     rc = exit_code(results)
     doc = {'wanted': wanted, 'exit': rc, 'seconds': round(seconds, 1), 'targets': rows,
            'ended': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
+    if skips:
+        doc['skipped'] = {'total': sum(skips.values()), 'reasons': dict(skips)}
+    if not_run:
+        doc['not_run'] = [{'file': f, 'needs': needs} for f, needs in sorted(set(not_run))]
     if 'GALE_DEPLOY_COMMIT' in os.environ:
         doc['pinned_commit'] = os.environ['GALE_DEPLOY_COMMIT']
     elif commit and test_slot.clean_commit(REPO) == commit:
@@ -756,6 +824,7 @@ def write_summary(m, plan, results, wanted, seconds, out_dir=None, *, commit=Non
         for r in rows:
             f.write(f'{r["result"]:8} {r["target"]}' + (f' ({r["seconds"]:g} s)' if r['seconds'] is not None else '')
                     + (f': {r["note"]}' if r['note'] else '') + '\n')
+        f.writelines(line + '\n' for line in completeness(not_run, skips))
         f.write(f'exit {rc} in {seconds:.0f} s\n')
     return rc
 
@@ -1322,7 +1391,9 @@ def run_plan(m, plan, wanted, slot_kind, out, runner, remote, reuse, notices, ch
             with run_record.quiet(run_record.note):
                 runner.record.step(tid, result, seconds)
     rc = write_summary(m, full_plan, results, wanted, time.time() - started, commit=head,
-                       reused=reused, remote_t1='t1' in distant)
+                       reused=reused, remote_t1='t1' in distant, not_run=runner.not_run, skips=runner.skips)
+    for line in completeness(runner.not_run, runner.skips):
+        out(line)
     out(f'harness: exit {rc} in {time.time() - started:.0f} s ({os.path.join(SUMMARY_DIR, "last.txt")})')
     return rc
 

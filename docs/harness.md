@@ -54,6 +54,30 @@ including individual unit results. T0 walk summaries return to `T0/` or `T0-only
 `harness/remote/<target>/`. The worktree's `harness/remote.lock` serializes host use. The harness
 deletes the host on exit and cleans up a leftover from the same worktree on the next remote launch.
 
+## The unit group
+
+`units` names every target of kind `unit`. No other level holds them: T0, T1 and T6 do not run them.
+Run it from a clean checkout of the candidate. `unit:keying-chain` needs the web build of `t0:build`.
+
+```sh
+export MARSCOM_AGENT=agent-1
+python3 -I tools/harness.py run t0:build --no-reuse
+python3 -I tools/harness.py run units --no-reuse
+python3 -I tools/run_record.py show 1             # the run id is the name of the newest file in local/test-results/runs
+python3 -I tools/run_record.py verify RUN
+```
+
+The run makes one run record, which `verify` checks as it checks a T0 or T1 run. Read the exit code and
+the end of the output (also in `local/test-results/harness/last.txt`):
+
+- **NOT COMPLETE** lists each unit file that did not run because something is not there, and what it needs.
+  Its target ends NOT RUN and the run ends with exit 2. This is not a pass. Give what it needs, then run
+  that target again. The list of what a file needs is `file_needs` in `tools/harness_targets.json`:
+  `env:NAME` (a variable that names a file or folder), `rehearsal:VAR:PROGRAM` (a program of
+  `scripts/rehearse_sis.sh`) and `user-systemd`.
+- **skipped tests** gives the number and each reason. A skipped test does not stop a PASS. Examine the
+  reasons. `conformance/test_summary_page.py` needs `GREYBEARD_PI_CLUSTER`, a checkout of greybeard-pi-cluster.
+
 ## Appendix D receiver gate
 
 Changes anywhere under `third_party/m110-modem/src/m110d/` select
