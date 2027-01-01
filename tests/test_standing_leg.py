@@ -361,7 +361,7 @@ class TestMessages(unittest.TestCase):
         self.addCleanup(setattr, sl, "bbs_grant_walk", self.grant)
         self.walked = []
 
-        def fake_cancel(io, drv, mid, final=("cancelled",)):   # the kiosk's x and y: the core cancels it
+        def fake_cancel(io, drv, mid, final=("cancelled",), out=None):   # the kiosk's x and y: the core cancels it
             self.walked.append((io.station, mid))
             next(m for m in io.rows if m["id"] == mid)["state"] = "cancelled"
             return f"{mid} cancelled from MSG-OUTBOX (x, y); the core reads cancelled", ["F5", "x", "y"]
@@ -483,6 +483,59 @@ class TestMessages(unittest.TestCase):
         self.assertTrue(any("auto-QSL reply" in line and initial in line and final in line for line in self.lines))
         self.assertEqual(rx.rows[0]["state"], "written")
 
+    def test_a_message_with_the_transmitter_is_cancelled_after_written_ends(self):
+        self.check_handed(["written", "sent"], 0, "cancelled", 2)
+
+    def test_an_ack_while_the_walk_waits_settles_the_reply_with_no_second_cancel(self):
+        self.check_handed(["acked"], 0, "acked", 1, final=sl.QSL_FINAL)
+
+    def test_a_message_that_stays_written_fails_the_cancel(self):
+        with patch.object(sl, "WRITTEN_END_S", -1):
+            self.check_handed(["written"], 1, "written", 1)
+
+    def check_handed(self, ends, expected_rc, state, asked, final=("cancelled",)):
+        """The core refuses the first y: mid is with the transmitter. ends: the states it reads next."""
+        import agent_walk as aw
+
+        io, mid, y, peeks = Core("har"), "reply", [], []
+        io.rows = [{"id": mid, "state": "written", "body": "QSL"}]
+        api = io.api
+
+        def read(req):
+            if req["cmd"] != "get":
+                return api(req)
+            if y and peeks:   # the walk waits: the result comes
+                io.rows[0]["state"] = ends.pop(0) if ends else io.rows[0]["state"]
+            reply = api(req)
+            if y:
+                reply["events"] = [{"text": f"cancel by operator {sl.REFUSED_HANDED}"}]
+            return reply
+
+        def confirm(drv, press, question):
+            y.append(question)
+            if len(y) > 1:
+                io.rows[0]["state"] = "cancelled"
+
+        class Drv:
+            def do(self, op):
+                peeks.append(op)
+
+        io.api = read
+        with patch.object(aw, "_walk", lambda drv, steps: (steps(lambda key: None), [])), \
+                patch.object(aw, "_wait_screen"), patch.object(aw, "_select_where"), \
+                patch.object(aw, "_answer_y", confirm), patch.object(sl, "WRITTEN_POLL_S", 0), \
+                patch.object(sl, "walk_on", lambda io, fn: fn(Drv())):
+            sl.outbox_cancel_walk = self.cancel
+            rc = 0
+            try:
+                sl.walk_on(io, lambda d: sl.outbox_cancel_walk(io, d, mid, final, out=self.lines.append))
+            except aw.DriverError as e:
+                rc = 1
+                self.assertIn("still reads written", str(e))
+        self.assertEqual((rc, io.rows[0]["state"], len(y)), (expected_rc, state, asked))
+        self.assertEqual(len(self.lines), 1)
+        self.assertIn(f'wait up to {sl.WRITTEN_END_S} s for the end of "written"', self.lines[0])
+
     def test_a_passing_direction_with_a_settled_qsl_cancels_nothing(self):
         rx, tx = Core("har"), Core("gangleri")
 
@@ -497,7 +550,7 @@ class TestMessages(unittest.TestCase):
     def test_a_cancel_that_fails_fails_the_direction_naming_the_id(self):
         rx, tx = Core("har"), Core("gangleri")
 
-        def refuse(io, drv, mid):
+        def refuse(io, drv, mid, out=None):
             raise RuntimeError("the question never opened")
         sl.outbox_cancel_walk = refuse
 
