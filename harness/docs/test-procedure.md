@@ -939,7 +939,14 @@ radio is in memory mode. It keys and tunes nothing, so it asks for no DUMMY LOAD
 names addresses and counts, never a dial.
 
 Exit 0 pass, 1 fail (a pair still differs after its write: the radio did not take it), 2 refused (a read failed, the
-radio is in memory mode or keyed, or gale-rx did not answer: nothing was written), 3 driver error. T2 runs the same read
+radio is in memory mode or keyed, or gale-rx did not answer: nothing was written), 3 driver error.
+
+In choice 6 alone, the step then starts the transmit services `gale-key-approver`, `gale-key` and `gale-appa-tx` on each
+station that has them installed and does not run them (`station_read.start_keyers`). The installer does not enable them,
+so a restart of the computer stops them. All run: nothing is done. It starts one only under the station lock and with
+Har's DUMMY LOAD confirmed, because a first start can raise the PTT line for a moment. A unit that does not become active
+stops the run (exit 2) and is named. Har keys through its Pi and has no gale-key unit: that is not a failure. No pass
+limit changes: a unit that stops later is still a failure. T2 runs the same read
 with no write (`frontend` check of `tools/agent_walk.py`): it fails naming the pairs that differ. gale-rx also sets the
 front end at its start, and the tuner protocol (`tools/ldg_tuner_protocol.py`) sets it before anything else and refuses
 (exit 2) or fails (exit 1) before it keys. T1 runs the case on the controller stand

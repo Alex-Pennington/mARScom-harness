@@ -39,6 +39,9 @@ Each line is "STATION: what: value", or a fault line ("STATION: ..." only, for -
 is "station read: ..." with the verdict. Nothing here writes on a station or takes the lock
 (install.sh --verify, run on an installed station, writes only its own verify.diff). Values are states,
 commits and unit names only: no call or address is read or printed.
+
+One function writes on a station: start_keyers, which choice 6 alone calls (tools/frontend_leg.py), under the station
+lock, to start the transmit services that are installed and not running.
 """
 import argparse
 import concurrent.futures
@@ -50,6 +53,7 @@ import shlex
 import socket
 import subprocess
 import sys
+import time
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -64,6 +68,24 @@ ROUND_TRIP_UNITS = ("gale-roundtrip.service", "gale-roundtrip-preflight.service"
 ENG_MARKER = "/run/greybeard-eng/active"                                            # test-menu.sh's ENG_MARKER
 UNITS_UP = ("appliance-core.service", "gale-rx.service")   # a station with either down is not in a known state
 UNITS_SEEN = ("gale-key.service",)                        # reported only (Har has no gale-key unit)
+# The transmit services. scripts/install.sh installs them and does not enable them, so they do not run after a restart
+# of the computer (issue #30).
+KEYERS = ("gale-key-approver.service", "gale-key.service", "gale-appa-tx.service")
+KEYER_WAIT_S = 30          # the most time that a unit can stay "activating"
+# T6's dummy-load rule (scripts/test-menu.sh har_dummy): Har's core holds the confirmed DUMMY LOAD step.
+DUMMY_HOST = "har"
+DUMMY_ASK = """import json, socket
+s = socket.create_connection(("127.0.0.1", 4100), 10)
+s.sendall(b'{"cmd":"steps"}\\n')
+b = b""
+while not b.endswith(b"\\n"):
+    c = s.recv(1 << 20)
+    if not c:
+        break
+    b += c
+d = ((json.loads(b).get("steps") or {}).get("dummy_load") or {})
+print("confirmed" if d.get("ok") is True and d.get("written") else "none")
+"""
 LOCK = os.environ.get("GALE_STATION_LOCK") or os.path.expanduser("~/t9-station.lock")
 CHECKOUT = "~/greybeard-ale"
 ASK_S = 30
@@ -384,6 +406,53 @@ def units(station):
         return None
     got = out.split()
     return {u: (got[i] if i < len(got) else "unknown") for i, u in enumerate(names)}
+
+
+def keyers(station, run=None):
+    """{unit: state} of the KEYERS that the station has installed, or None when it cannot be asked."""
+    rc, out = (run or on)(station, f'for u in {" ".join(KEYERS)}; do if systemctl cat "$u" >/dev/null 2>&1; then '
+                                   'echo "$u $(systemctl is-active "$u")"; fi; done; true')
+    if rc != 0:
+        return None
+    return dict(line.split() for line in out.splitlines() if len(line.split()) == 2)
+
+
+def start_keyers(out=print, run=None, stations=STATIONS, wait=time.sleep):
+    """Start each transmit service that a station has installed and does not run. 0: all run, so nothing to do, or they
+    run now. 2: stopped, with a "refused:" line that names the station and the unit. A station without a unit (Har keys
+    through its Pi) is not a fault. A first start can raise the PTT line for a moment, so nothing starts without the
+    station lock and the confirmed DUMMY LOAD. A unit that stops later stays a failure of the step that meets it."""
+    def refuse(why):
+        out(f"refused: transmit services: {why}")
+        return 2
+
+    run = run or on
+    idle = []
+    for station in stations:
+        got = keyers(station, run)
+        if got is None:
+            return refuse(f"{station} cannot be asked")
+        idle += [(station, unit, got[unit]) for unit in KEYERS if got.get(unit, "active") != "active"]
+    if not idle:
+        return 0
+    import test_slot
+    if test_slot.inherited_station() is None:
+        return refuse("this run does not hold the station lock")
+    rc, said = run(DUMMY_HOST, "python3 -I -c " + shlex.quote(DUMMY_ASK))
+    if rc != 0 or said.strip() != "confirmed":
+        return refuse("Har's DUMMY LOAD is not confirmed or cannot be read")
+    for station, unit, state in idle:
+        out(f"transmit services: {station}: {unit} is {state}: starting it")
+        run(station, f"sudo -n systemctl start {unit}", 90)    # the state below is the verdict, not this exit
+        for _ in range(KEYER_WAIT_S):
+            wait(1)        # also after "active": a unit that stops at once must not read as started
+            state = (keyers(station, run) or {}).get(unit, "unknown")
+            if state != "activating":
+                break
+        if state != "active":
+            return refuse(f"{station}: {unit} did not become active (it is {state})")
+        out(f"transmit services: {station}: {unit} is active")
+    return 0
 
 
 def checkout(station, timeout=ASK_S):
