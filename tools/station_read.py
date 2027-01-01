@@ -64,6 +64,9 @@ ROUND_TRIP_UNITS = ("gale-roundtrip.service", "gale-roundtrip-preflight.service"
 ENG_MARKER = "/run/greybeard-eng/active"                                            # test-menu.sh's ENG_MARKER
 UNITS_UP = ("appliance-core.service", "gale-rx.service")   # a station with either down is not in a known state
 UNITS_SEEN = ("gale-key.service",)                        # reported only (Har has no gale-key unit)
+# The transmit services, which choice 6 reads (tools/frontend_leg.py). The setup with station values enables them, so
+# they start with the computer.
+KEYERS = ("gale-key-approver.service", "gale-key.service", "gale-appa-tx.service")
 LOCK = os.environ.get("GALE_STATION_LOCK") or os.path.expanduser("~/t9-station.lock")
 CHECKOUT = "~/greybeard-ale"
 ASK_S = 30
@@ -384,6 +387,22 @@ def units(station):
         return None
     got = out.split()
     return {u: (got[i] if i < len(got) else "unknown") for i, u in enumerate(names)}
+
+
+def keyers(station, run=None):
+    """{unit: state} of the KEYERS that the station has installed, or None when it cannot be asked: no answer, or an
+    answer that does not name all of them. Read only."""
+    rc, out = (run or on)(station, "systemctl show -p Id -p LoadState -p ActiveState " + " ".join(KEYERS))
+    if rc != 0:
+        return None
+    got = {}
+    for block in out.split("\n\n"):
+        unit = dict(line.split("=", 1) for line in block.splitlines() if "=" in line)
+        if unit.get("Id") in KEYERS and unit.get("LoadState") and unit.get("ActiveState"):
+            got[unit["Id"]] = (unit["LoadState"], unit["ActiveState"])
+    if len(got) != len(KEYERS):
+        return None
+    return {name: active for name, (load, active) in got.items() if load != "not-found"}
 
 
 def checkout(station, timeout=ASK_S):
