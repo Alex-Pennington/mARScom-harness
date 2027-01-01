@@ -15,14 +15,19 @@ again. --check reads and reports what it would write, and writes nothing (T2 rea
 Exit 0 pass (the front end is as the station sets it, after the writes it needed), 1 fail (a pair still differs after its
 write, so the radio did not take it), 2 refused (a read failed, the radio is in memory mode or keyed, or gale-rx did not
 answer: nothing was written), 3 driver error (a station that cannot be reached). It asks nothing (ROADMAP 4.1 rule 13).
+
+In choice 6 alone, this step is the last one before a step that can transmit. After it passes, it reads the transmit
+services of each station (check_keyers, issue #30): 2 when an installed one does not run or a station cannot be asked.
+It starts and enables nothing.
 """
 import argparse
 import json
+import os
 import socket
 import subprocess
 import sys
 
-HERE = __import__("os").path.dirname(__import__("os").path.abspath(__file__))
+HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 PAIR = ("gangleri", "har")
@@ -110,6 +115,46 @@ def run(stations=PAIR, report=on_station, out=print, check=False):
     return rc
 
 
+def under_t6(pid=None, proc="/proc"):
+    """True when the menu's choice 6 runs this process: an ancestor is `test-menu.sh 6`. Named steps and the mode matrix
+    run this step too."""
+    pid = pid or os.getppid()
+    while pid > 1:
+        try:
+            with open(f"{proc}/{pid}/cmdline", "rb") as fh:
+                args = fh.read().split(b"\0")
+            with open(f"{proc}/{pid}/stat", "rb") as fh:
+                parent = int(fh.read().rpartition(b")")[2].split()[1])
+        except (OSError, ValueError, IndexError):
+            return False
+        if any(a.endswith(b"test-menu.sh") and after == b"6" for a, after in zip(args, args[1:])):
+            return True
+        pid = parent
+    return False
+
+
+def check_keyers(stations=PAIR, run=None, out=print):
+    """0 when each transmit service that a station has installed is active. Else 2, with one "refused:" line (the menu
+    takes the first) that names each station, unit and state. A station without a unit (Har keys through its Pi) is not
+    a fault. Read only."""
+    import station_read
+    down, silent = [], []
+    for st in stations:
+        got = station_read.keyers(st, run)
+        if got is None:
+            silent.append(f"{st} cannot be asked")
+        else:
+            down += [f"{st}: {unit} is {got[unit]}" for unit in station_read.KEYERS if got.get(unit, "active") != "active"]
+    if not down and not silent:
+        return 0
+    why = "; ".join(down + silent) + "."
+    if down:
+        why += (" These services start with the computer, so this is a fault. Find the cause. "
+                "Do not start a service by hand to pass the test.")
+    out(f"refused: transmit services: {why}")
+    return 2
+
+
 def step_line(value):
     """The menu's step line for this step's exit (scripts/test-menu.sh leg_step reads the same words)."""
     return {0: "exit 0", 1: "exit 1", 2: "refused (exit 2)", 3: "driver error (exit 3)"}.get(value, f"exit {value}")
@@ -125,6 +170,8 @@ def main(argv=None):
         return station_side(a.check, a.control_socket)
     try:
         rc = run(check=a.check)
+        if rc == 0 and not a.check and under_t6():
+            rc = check_keyers()
     except DriverError as e:
         print(f"driver error: {e}")
         rc = 3
