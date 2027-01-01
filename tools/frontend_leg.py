@@ -18,7 +18,7 @@ answer: nothing was written), 3 driver error (a station that cannot be reached).
 
 In choice 6 alone, this step is the last one before a step that can transmit. After it passes, it reads the transmit
 services of each station (check_keyers, issue #30): 2 when an installed one does not run or a station cannot be asked.
-It starts and enables nothing.
+It starts and enables nothing. When it cannot tell which choice runs it, it says so and reads them too.
 """
 import argparse
 import json
@@ -116,17 +116,21 @@ def run(stations=PAIR, report=on_station, out=print, check=False):
 
 
 def under_t6(pid=None, proc="/proc"):
-    """True when the menu's choice 6 runs this process: an ancestor is `test-menu.sh 6`. Named steps and the mode matrix
-    run this step too."""
+    """True when the menu's choice 6 runs this process: an ancestor is `test-menu.sh 6`. False when the chain of parents
+    is read to its end without one: named steps and the mode matrix run this step too. None, not known, when a parent
+    cannot be read (it ended between two reads, or /proc does not show it)."""
     pid = pid or os.getppid()
     while pid > 1:
         try:
             with open(f"{proc}/{pid}/cmdline", "rb") as fh:
-                args = fh.read().split(b"\0")
+                cmdline = fh.read()
             with open(f"{proc}/{pid}/stat", "rb") as fh:
                 parent = int(fh.read().rpartition(b")")[2].split()[1])
         except (OSError, ValueError, IndexError):
-            return False
+            return None
+        if not cmdline:     # a process that ended shows no command line
+            return None
+        args = cmdline.split(b"\0")
         if any(a.endswith(b"test-menu.sh") and after == b"6" for a, after in zip(args, args[1:])):
             return True
         pid = parent
@@ -170,8 +174,12 @@ def main(argv=None):
         return station_side(a.check, a.control_socket)
     try:
         rc = run(check=a.check)
-        if rc == 0 and not a.check and under_t6():
-            rc = check_keyers()
+        if rc == 0 and not a.check:
+            t6 = under_t6()
+            if t6 is None:      # a check that cannot know whether it must run, runs (RULES.md); it only reads
+                print("transmit services: the caller of this step is not known. The services are read, as in choice 6.")
+            if t6 is not False:
+                rc = check_keyers()
     except DriverError as e:
         print(f"driver error: {e}")
         rc = 3

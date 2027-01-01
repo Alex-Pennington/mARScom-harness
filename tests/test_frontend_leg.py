@@ -208,6 +208,51 @@ class OnlyChoice6(unittest.TestCase):
         for kw in ({"t6": False}, {"front_end": 1}, {"front_end": 2}, {"argv": ["--check"]}):
             self.assertEqual(self.main(**kw)[:2], (kw.get("front_end", 0), []), kw)
 
+    UNKNOWN = "transmit services: the caller of this step is not known. The services are read, as in choice 6."
+
+    def test_a_caller_that_is_not_known_is_said_and_the_units_are_read(self):
+        rc, asked, lines = self.main(t6=None, gangleri=ALL, har={})
+        self.assertEqual((rc, asked, lines), (0, ["gangleri", "har"], [self.UNKNOWN, "the front end step: exit 0"]))
+        rc, asked, lines = self.main(t6=None, gangleri=dict(ALL, **{"gale-key": "inactive"}), har={})
+        self.assertEqual((rc, lines[0], lines[-1]), (2, self.UNKNOWN, "the front end step: refused (exit 2)"))
+        self.assertTrue(lines[1].startswith(REFUSED + "gangleri: gale-key.service is inactive."), lines)
+
+    def test_a_known_caller_has_no_line_about_it(self):
+        for t6 in (True, False):
+            self.assertNotIn(self.UNKNOWN, self.main(t6=t6, gangleri=ALL, har={})[2], t6)
+
+    def proc(self, *chain):
+        """A /proc with a chain of processes from pid 100 up. Each is (command line, stat) as text; None: no such file."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        for pid, (args, parent) in enumerate(chain, 100):
+            os.mkdir(f"{tmp.name}/{pid}")
+            for name, text in (("cmdline", None if args is None else "".join(a + "\0" for a in args)),
+                               ("stat", None if parent is None else f"{pid} (a) b) S {parent} 0")):
+                if text is not None:
+                    with open(f"{tmp.name}/{pid}/{name}", "w") as fh:
+                        fh.write(text)
+        return tmp.name
+
+    def test_a_chain_that_is_read_to_its_end_answers_yes_or_no(self):
+        step, menu = (["bash"], 101), (["bash", "/x/scripts/test-menu.sh", "6"], 1)
+        self.assertIs(L.under_t6(100, self.proc(step, menu)), True)
+        self.assertIs(L.under_t6(100, self.proc(step, (["bash", "/x/scripts/test-menu.sh", "steps"], 1))), False)
+        self.assertIs(L.under_t6(100, self.proc(step, (["init"], 0))), False)
+
+    def test_a_chain_that_is_not_read_to_its_end_is_not_known(self):
+        ok = (["bash"], 101)
+        for what, chain in (("no such process", [ok]),
+                            ("ended between the two reads", [(["bash"], None)]),
+                            ("ended: no command line", [([], 1)]),
+                            ("a higher parent ended", [ok, (["bash"], None)]),
+                            ("no command line file", [(None, 1)]),
+                            ("a stat that cannot be parsed", [(["bash"], "x")])):
+            self.assertIsNone(L.under_t6(100, self.proc(*chain)), what)
+
+    def test_choice_6_found_below_a_parent_that_cannot_be_read_is_choice_6(self):
+        self.assertIs(L.under_t6(100, self.proc((["bash", "/x/scripts/test-menu.sh", "6"], 101))), True)
+
     def test_choice_6_is_known_from_the_processes_above_the_step(self):
         """A real menu process, with the step in a command substitution as c_frontend runs it."""
         ask = f"import sys; sys.path.insert(0, {os.path.dirname(L.__file__)!r}); import frontend_leg as L; print(L.under_t6())"

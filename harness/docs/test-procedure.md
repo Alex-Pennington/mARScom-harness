@@ -947,7 +947,8 @@ start with the computer, and one that does not run is a fault. An installed serv
 the run (exit 2), and the refusal names the station, the service and its state. A station that cannot be asked stops the
 run and is named. A service that is not installed is not a failure (Har keys through its Pi). The step starts and enables
 nothing. Do not start a service by hand to pass the test: find the cause. Named steps and the mode matrix do not make
-this read.
+this read. The step knows its caller from the chain of parent processes. When it cannot read that chain to its end, it
+says that the caller is not known and makes the read, also in a named step.
 
 T2 runs the same read
 with no write (`frontend` check of `tools/agent_walk.py`): it fails naming the pairs that differ. gale-rx also sets the
