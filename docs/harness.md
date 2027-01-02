@@ -31,13 +31,7 @@ T0 uses the harness worker setting and checks the same host-local load limit bef
 check, including checks that share a worker. With neither environment variable set, a direct
 `agent_walk.py t0` run keeps four workers and skips the load guard.
 
-The harness passes the effective `GALE_LOAD_LIMIT` to units. Just before starting the
-audio-gap stress case, `unit:ale` subtracts the current one-minute load and one CPU
-for the stations and relay from that limit. It rounds down, starts at least one busy
-process and prints the count. This caps the default of twice the CPU count.
-Direct runs and a gate running `unit:ale` on a do-compute host (`ondemand-N`) use
-full stress. With `--remote`, units run on that host, so they get full stress too.
-An explicit `ALE_GAP_LOAD_PROCS` overrides the count everywhere.
+No test loads the computer on purpose (Alex, 2027-01-02).
 
 Add `--remote` to `run` or `gate` to send all selected T0 checks, units and T1 cases to that host.
 For example, `python3 -I tools/harness.py run t0:mode-table unit:harness --remote` runs both there.
@@ -106,7 +100,7 @@ report in place.
 |---|---|---|
 | local | `bare-plans` | compare channel and service plans with both local station bare sets |
 | unit | `unit:ale`, `unit:5066`, ... | the component's `tests/test_*.py` files T0 does not run, each `python3 -I` |
-| t0 | `t0:build`, `t0:key-path`, ... | one T0 check: `agent_walk.py t0 --only ID` (neighbours share one call) |
+| t0 | `t0:build`, `t0:testids`, ... | one T0 check: `agent_walk.py t0 --only ID` (neighbours share one call) |
 | t1 | `t1:pair`, `t1:appa-tx`, ... | one T1 case: `agent_walk.py t1 --CASE` |
 | station | `st:ale`, `st:emcon`, ... | one choice 6 step on Gangleri and Har: `scripts/test-menu.sh steps NAME...` |
 | tier | `t0`, `t1` | the whole tier, as before (its result can be reused by Git tree) |
@@ -261,6 +255,10 @@ can skip for that missing program.
 |---|---|
 | `unit:5066` | `s5066-node` and `s5066-channel` under `S5066_BUILD` or `build/` for ARQ, plus the node and channel used by the SIS tests (`S5066_NODE`, `S5066_CHANNEL` or `build/`). Also `ale-link`, `ale-rx`, `m110_lan`, `m110a_rx` and the rehearsal pair below. The first two default to `build/`, the modem programs to `local/modem-build/bin/`. Each accepts its uppercase environment override with hyphens replaced by underscores. |
 | `unit:keying-chain` | The rehearsal pair, `ale-link`, `s5066-node` and `s5066-channel` in `build/`, `m110_lan` under `local/modem-build/bin/`, the web build in `apps/gale-web/dist/`, and the user's systemd manager. The case takes T1's ports under T1's lock. Run it before each candidate freeze, not for each small change: `python3 -I tools/harness.py run t0:build`, then `python3 -I tools/harness.py run unit:keying-chain`. It proves that no key order goes out after the station programs restart. |
+| `unit:key-cut` | The programs of `unit:keying-chain`. It proves that EMCON, and a core that hangs or dies, cut a key that is on the air (gale-key). |
+| `unit:stuck-transmitter` | The programs of `unit:keying-chain`. It proves that PTT goes off by an ordinary stop of gale-key and by the unkey command, and that gale-key makes no disk sync between an order and PTT on, and that a held sync of its key-up line does not hold the audio. |
+| `unit:emcon-ends-links` | The programs of `unit:keying-chain`. It proves that EMCON ends an ALE link, a 5066 link and a call that waits for the tuner. |
+| `unit:cut-chain` | The programs of `unit:keying-chain`, and the Pi's own `draws-send`, `draws-txwav` and `draws-ptt` in `DRAWS_PI_BIN` or `../station-core/P/stations/draws-pi/bin`. It proves F11, a core that hangs and a core that dies in the middle of a radio head's frame. |
 | `unit:ale` | `ALE_LINK` or `build/ale-link`, and `ale-scan` under `GALE_TEST_BUILD` or `build/`. |
 | `unit:ale-rx` | `ale-rx`, `ale_goertzel_test` and `make_ale_wav` in the test build. |
 | `unit:modem` | `appc_rx`, `appc_tx` and `appc_test` in the test build, and `m110_lan`, `m110a_rx`, `m110d_rx`, `m110d_tx` and `modem_tx_wav` under `local/modem-build/bin/`. |
@@ -268,6 +266,12 @@ can skip for that missing program.
 | `unit:radio`, `unit:scan-clock` | `ale-scan` in the test build. Scan-clock also needs `cat_audio_test` and `ale-rx`. |
 | `unit:core-services` | `ale-scan` and `ale-engine` under `build/` and the terminal's `GALE_BUILD` if set, `appc_rx` and `appc_tx` in the test build, and the rehearsal pair. |
 | `unit:m110-modem-*` | CMake, g++, Make, CTest, NumPy and SciPy before the shared build. |
+
+`unit:keying-chain`, `unit:key-cut`, `unit:stuck-transmitter`, `unit:emcon-ends-links` and `unit:cut-chain` share T1's
+ports, so the harness runs them one after the other. That order holds inside one harness run only: a second run on the
+same computer waits for the lock inside its own 900 s, so do not start one. Run them before the freeze of a set that changes gale-key,
+gale-rx, ale-link, s5066-node, the message core, the EMCON or key part of the page, or these tests. For another set the
+last run on the same bytes counts, and the set's record names that run.
 
 The rehearsal pair is `appliance-core` and `m110a_tx_file` under
 `GALE_REHEARSE_BUILD` (default `~/.cache/greybeard-ale/rehearse`), individually
@@ -537,8 +541,13 @@ setup and any evidence from that run's ALE call.
 target's `tests/test_X.py` also maps `tools/X.py`). A path in `no_tests` (roadmap, other plans, results, docs not mapped
 elsewhere) runs nothing. A match in `run_everything`, such as `tools/harness.py`, selects `t0`, `t1` and every
 target of kind `unit`. The harness batches independent units for parallel execution. An unmapped path
-adds `t0` and `t1` while keeping units selected by other paths. Both cases add `choice6` only with
-`--stations`.
+selects the same: unknown impact runs the whole offline suite, `t0`, every unit and `t1`. The change list from
+`--base` and `--head` holds every deleted path and both the old and the new name of a rename
+(`git diff --no-renames`), so a deletion or rename that no rule maps runs the whole offline suite too. Both cases
+add `choice6` only with `--stations`.
+Every unit target then needs its programs (the core, the modem and the Pi programs). A unit target whose
+programs are not built is NOT RUN, so a small change with one unmapped file cannot pass on a computer that has not
+built them.
 The `t0:path-map` check lists every tracked path without a target or an entry in either manifest list and fails
 once if it finds any. A broad check alone does not cover a path. `gate` runs what `select` picks. A change merges when
 `gate --base saga/main` exits 0 (ROADMAP, Landing order, Alex 2026-12-11).
@@ -548,13 +557,6 @@ full gate.
 
 For vendored trees with C++ tests or top-level CMake test registrations, every path mapped to a T1 target
 also needs a unit target. This catches changes that would otherwise run only the appliance integration cases.
-
-## Core installer
-
-`python3 -I tools/harness.py run unit:install-core` runs the four class groups from
-`tests/test_install_core.py`. Each target passes its `classes` to unittest and shares the
-declared paths of `unit:core-services` through `paths_from`. The `core-services` component
-includes all four groups. The harness tests check that each class runs exactly once.
 
 ## Vendored M110 modem
 

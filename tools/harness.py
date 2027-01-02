@@ -28,8 +28,9 @@ the local run when any local bench target needs it. Station targets never take t
 station lock for them. The summary is local/test-results/harness/last.json and last.txt.
 
 select maps each changed path to the targets that test it (a target's paths in the manifest, and the files it
-runs). A run_everything match runs t0, t1 and all unit targets. Unmapped paths add t0 and t1.
-Both include choice6 with --stations.
+runs). A run_everything match runs t0, t1 and all unit targets. An unmapped path does the same: unknown impact
+runs the whole offline suite. The change list holds both names of a rename and every deleted path, so a name
+that no rule maps runs the whole offline suite. Both include choice6 with --stations.
 """
 from concurrent.futures import ThreadPoolExecutor
 import ast
@@ -130,6 +131,7 @@ def is_station(m, tid):
 
 def select(m, changed, stations=False):
     """Return targets and unmapped paths. run_everything selects t0, t1 and every unit.
+    An unmapped path selects the same, because unknown impact expands to the whole offline suite.
     Whole tiers cover their parts. A broad check alone leaves a path unmapped."""
     pats = {tid: [glob_re(p) for p in target_paths(t)] for tid, t in m['by_id'].items()}
     quiet = [glob_re(p) for p in m.get('no_tests', [])]
@@ -146,9 +148,10 @@ def select(m, changed, stations=False):
             unmapped.append(path)
     if unmapped or intentional:
         # Keep units together for the parallel runner. Whole tiers cover all t0/t1 parts.
+        # Unknown impact runs every unit, as a run_everything match does.
         every = [tid for tid, t in m['by_id'].items() if t['kind'] == 'local' and tid in picked]
         every.append('t0')
-        every.extend(tid for tid, t in m['by_id'].items() if t['kind'] == 'unit' and (intentional or tid in picked))
+        every.extend(tid for tid, t in m['by_id'].items() if t['kind'] == 'unit')
         every.append('t1')
         if stations:
             every.extend(leaves_of(m, 'choice6'))
@@ -290,11 +293,14 @@ def check_path_map(m, out=print):
 
 
 def changed_paths(base, head=None):
+    """Every path the change touches. --no-renames lists a rename as a deletion of the old name and an addition
+    of the new one, so both names reach select; a deleted path is listed too. -z keeps odd names whole."""
     rng = f'{base}...{head}' if head else base
-    out = subprocess.run(['git', 'diff', '--name-only', rng], cwd=REPO, capture_output=True, text=True)
+    out = subprocess.run(['git', 'diff', '--name-only', '--no-renames', '-z', rng], cwd=REPO, capture_output=True,
+                         text=True)
     if out.returncode:
         raise UsageError(f'git diff {rng}: {out.stderr.strip()}')
-    return [p for p in out.stdout.splitlines() if p]
+    return [p for p in out.stdout.split('\0') if p]
 
 
 # --- running ----------------------------------------------------------------------------------------------------
@@ -509,7 +515,13 @@ class Runner:
                     if not guard.ready():
                         retry_at = time.monotonic() + 1
                         break
-                    key = pending.popleft()
+                    # The chain units share T1's ports. One that waits for the other's lock would use up its UNIT_TIMEOUT.
+                    chain = any(k[0] in preflight.CHAIN_UNITS for k in active)
+                    key = next((k for k in pending if not (chain and k[0] in preflight.CHAIN_UNITS)), None)
+                    if key is None:
+                        retry_at = time.monotonic() + 1
+                        break
+                    pending.remove(key)
                     resources = contextlib.ExitStack()
                     with resources:
                         tmp = resources.enter_context(tempfile.TemporaryDirectory(prefix='u', dir=scratch))
@@ -526,12 +538,20 @@ class Runner:
                         started = time.monotonic()
                         classes = self.m['by_id'][key[0]].get('classes', [])
                         env = dict(self.env, TMPDIR=tmp, TMP=tmp, TEMP=tmp, HARNESS_UNIT_DIR=shared)
-                        if key[0] == 'unit:keying-chain':
+                        if key[0] in preflight.CHAIN_UNITS:
                             env.update(chain_env(tmp, env))
                         if key[1] == 'tests/test_s5066_6a.py':
                             # gale_tx defaults to an installed backend. Use the unit build on a fresh host.
                             build = env.get('GALE_REHEARSE_BUILD') or Path.home() / '.cache/greybeard-ale/rehearse'
                             env.setdefault('GALE_M110A_TX_FILE', str(Path(build) / 'm110a_tx_file'))
+                        elif key[1] in ('tests/test_core_channels.py', 'tests/test_gale_rx_controller.py'):
+                            # They start the real core. Give them the one missing_needs checked.
+                            build = env.get('GALE_REHEARSE_BUILD') or Path.home() / '.cache/greybeard-ale/rehearse'
+                            env.setdefault('GALE_REHEARSE_CORE', str(Path(build) / 'appliance-core'))
+                        elif key[1] == 'tests/test_gale_msg.py':
+                            # Its RealCore cases skip without this. Same binary as test_core_channels.
+                            build = env.get('GALE_REHEARSE_BUILD') or Path.home() / '.cache/greybeard-ale/rehearse'
+                            env.setdefault('PNA_CORE_BIN', str(Path(build) / 'appliance-core'))
                         elif key[1] == 'tests/test_m110d_stream.py':
                             # Its loopback cases skip unless this names the unit build's programs.
                             env.setdefault('M110D_BIN', os.path.join(REPO, 'local', 'modem-build', 'bin'))
@@ -1230,7 +1250,7 @@ def plan_preflight(m, local, cloud):
 
 
 def chain_env(tmp, env):
-    """RestartChain's two values: one folder with the programs that unit:keying-chain's preflight names, and the
+    """The chain units' two values: one folder with the programs that unit:keying-chain's preflight names, and the
     web build. The stand takes the core from GALE_REHEARSE_CORE."""
     programs = Path(tmp) / 'chain'
     programs.mkdir()
@@ -1526,7 +1546,7 @@ def main(argv=None, out=None):
                 if any(pattern.match(p) for pattern in every_paths):
                     announce(f'run_everything: {p} (runs everything)')
             for p in unmapped:
-                announce(f'unmapped: {p} (adds t0 and t1)')
+                announce(f'unmapped: {p} (runs everything)')
             if 'st:first-send-live' in picked:
                 announce('SKIP: ' + FIRST_SEND_NOTE)
                 picked.remove('st:first-send-live')
