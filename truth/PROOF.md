@@ -30,7 +30,7 @@ unshare -rn python3 -IB truth/test_verdict.py
 
 ## One authority and the skip rule
 
-The work branch implements the [owner decision](https://github.com/Alex-Pennington/mARScom-harness/issues/56#issuecomment-8296679421). The first exception list needs owner approval. It is empty. This change does not delete the separately owned retired tests or authorize a deployment.
+The work branch implements the [owner decision](https://github.com/Alex-Pennington/mARScom-harness/issues/56#issuecomment-8296679421). The isolated runner change is [9c0d357](https://github.com/Alex-Pennington/mARScom-harness/commit/9c0d3576f9fe37db3305445aa84c83f5dee6fdb3). Before dispatch the launcher writes `expected.json` with all selected groups, files and known cases. The worker control reads this record before producing any output. A reasonless skip is NOT RUN. The first exception list needs owner approval. It is empty. This change does not delete the separately owned retired tests or authorize a deployment.
 
 Run the four commands from the review checkout. Use the clean pair made by the baseline. Do not put the working directory under a system temporary directory.
 
@@ -58,3 +58,16 @@ The actual decision code lives in `tools/harness.py`. It declares the allowed un
 The offline collector loads the candidate policy separately from the frozen installation. It uses the installed launcher and returns the candidate's target decisions to the runner before the summary is written. There is no dependency from the deployed runner on `truth/`. Version 2 plans bind the candidate harness digest. The completed report covers its case rows, file groups, raw observations, exit and cleanup. The two report readers check the evidence against these digests without rerunning any tests or recalculating outcomes. The digests detect accidental changes in local storage and do not authenticate an untrusted source.
 
 The controls prevent a second call to the decision function while reading a report. They also detect edited observations, reject an older policy, retain a failure outside the selected catalog files and block a legacy remote success that contains unverifiable skips. Old results remain diagnostic only. Repeat both runs after a policy change. Never convert an earlier PASS to match a new plan.
+
+## Retirement check
+
+The Terminal class in `tests/test_gale_key.py` on assembled Station `dff84a6` had 27 test methods. No such test IDs remain in Station `54a4280` or its assembled copy `9512012`. This is a source comparison only. From a local archive of each assembled station, use its corresponding revision and count the method names without importing the module.
+
+```sh
+git show "$REV:tests/test_gale_key.py" | python3 -IB -c '
+import ast, sys
+tree = ast.parse(sys.stdin.read())
+print(sum(isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)) and f.name.startswith("test")
+          for c in tree.body if isinstance(c, ast.ClassDef) and c.name == "Terminal"
+          for f in c.body))'
+```

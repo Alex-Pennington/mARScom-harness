@@ -1,0 +1,513 @@
+{
+  "baseline": {
+    "suite": "951201253a4437b12921463e4489d60d1cb787f2",
+    "core": "637017c07a5432c77846fdc124ae89999e46cd9a",
+    "harness": "108ba2cb5f46a90e1dfcd062739a034ff47d346c",
+    "freeze_inputs_sha256": "9a98cdd1c30e2f9a41eaf53f9b36dd220aa607b4600c8ffe7d06fe6f0f38bc65",
+    "planner_only": {
+      "docs": {
+        "first_repeat_s": [
+          [
+            0.9792,
+            0.5939
+          ],
+          [
+            0.9218,
+            0.5957
+          ],
+          [
+            1.166,
+            1.8321
+          ]
+        ],
+        "median_s": {
+          "first": 0.9792,
+          "repeat": 0.5957
+        },
+        "lines": 1,
+        "output_sha256": "b7d5a4d932a419c4fdd7bc85574c3adcac4a902e32ced8201f3dfe1aa15eb104",
+        "input_list_sha256": "0ebfc5e8586b6efc22ac922f99b61286846542ddfa9de94b696deaee072aa7b9"
+      },
+      "scanner": {
+        "first_repeat_s": [
+          [
+            1.3968,
+            1.1936
+          ],
+          [
+            1.0869,
+            0.9623
+          ],
+          [
+            1.9858,
+            2.0007
+          ]
+        ],
+        "median_s": {
+          "first": 1.3968,
+          "repeat": 1.1936
+        },
+        "lines": 2,
+        "output_sha256": "5c71928862d30f094394fdcd8fe8d0cb58a688e0a13c7fa3d8b959148beae632",
+        "input_list_sha256": "9465c5ff0e4fec96a70dd645525a9b0dd64ab05cf56ce4036cca3523c53209c0"
+      },
+      "ui": {
+        "first_repeat_s": [
+          [
+            1.5417,
+            1.3421
+          ],
+          [
+            0.9762,
+            1.2733
+          ],
+          [
+            0.9201,
+            1.2503
+          ]
+        ],
+        "median_s": {
+          "first": 0.9762,
+          "repeat": 1.2733
+        },
+        "lines": 9,
+        "output_sha256": "7d0850f141882e14c5cf873885a538ad7b1951c038dbb068025466cd6faa8427",
+        "input_list_sha256": "d3ae28b90a9eccee8872cd084ccb5a9e272db819b000dfbc96474e29caa01aa2"
+      },
+      "shared": {
+        "first_repeat_s": [
+          [
+            1.2753,
+            2.2508
+          ],
+          [
+            3.35,
+            1.4533
+          ],
+          [
+            1.5958,
+            3.5912
+          ]
+        ],
+        "median_s": {
+          "first": 1.5958,
+          "repeat": 2.2508
+        },
+        "lines": 29,
+        "output_sha256": "5436498251a16840440e6b6d3866fade6888d37077fcc22c3003f9a9d8db4800",
+        "input_list_sha256": "46ceab38db37ce6453464965573349195c308300a01c9e13fffcd7be45a00040"
+      },
+      "new": {
+        "first_repeat_s": [
+          [
+            1.5083,
+            0.8295
+          ],
+          [
+            2.2898,
+            2.5074
+          ],
+          [
+            1.1595,
+            2.1126
+          ]
+        ],
+        "median_s": {
+          "first": 1.5083,
+          "repeat": 2.1126
+        },
+        "lines": 3,
+        "output_sha256": "fc54a61447152d3efde16ce2e150a1d6610b65002257d6cf8087f995aab84053",
+        "input_list_sha256": "6d08425190f91414cb30a71f9125d8593d798fcfa0f489786e8690e9bcf1f066"
+      },
+      "mixed": {
+        "first_repeat_s": [
+          [
+            1.0566,
+            1.1934
+          ],
+          [
+            1.0342,
+            1.0291
+          ],
+          [
+            0.9053,
+            1.988
+          ]
+        ],
+        "median_s": {
+          "first": 1.0342,
+          "repeat": 1.1934
+        },
+        "lines": 29,
+        "output_sha256": "b34e14dc48052004daee892396552fd2ecf24c8c1291cb323c444bdab1a11cd6",
+        "input_list_sha256": "5f3bb98416152e4731781f923f6d26d347c62ad7412818f535e9760ce9fdd816"
+      }
+    }
+  },
+  "activation": [
+    {
+      "run": 1,
+      "run_id": "aa6a8bcf6300419a8b0174708e6a7928",
+      "plan_id": "7f74b4a6d112455d44a0fe9f0e1d63e3e03fccca3a0b0f845dfacd0c913ba2b8",
+      "authority": "fbf2bd17ad47c61a42ee196cc127192acf6f947ad2f582820c3d1436ce680a72",
+      "inputs": "7ff80f858086d4bdfcad33c13a6ba7e6f6d42814fe9585e074bd409d77468a99",
+      "revisions": {
+        "station": "951201253a4437b12921463e4489d60d1cb787f2",
+        "core": "637017c07a5432c77846fdc124ae89999e46cd9a",
+        "apps": "7ed132f7fc7ff035d1ec9312f5bf41b8a5803a9d",
+        "network": "6f4a998693a49c6e858c4074166618ae8215dafd",
+        "audit": "45ce28e92996a5fc5db0589ba279ef376627d840",
+        "contracts": "839d7be813326afcd843313451bbc2e283789def",
+        "directory": "8adcfd57f9afea1fc5ee014704fe86f083796ff9",
+        "harness": "108ba2cb5f46a90e1dfcd062739a034ff47d346c",
+        "log": "bc5930bc2808edc0108f7abcf289b4cf30c7a2e6",
+        "HMI": "86ce53a1b9b615d81b22e44405b93b375a74984e"
+      },
+      "binary_sha256": "383f45e7a00ec46f4247c7be10acb93b2428e142629974744dcc2b4e572db55b",
+      "jobs": 3,
+      "result_sha256": "42668ef026a4dd1a08cd9f320609ae5b00d30f44f4369518bf285891ad1b6a45",
+      "receipts_sha256": "471441645d828c70f887cebaa6a241b1f3e534c35d8a657c7ee7f8bd666677ca",
+      "case_set_sha256": "c7faf8a5d2b4ca88f0c2112e58dc1dcd221065e4d46a5f72bbcb7bdc5034d327",
+      "command_summary_sha256": "47e09b67b5065d43f08ac6e27ce779aaacc7aed3626a4749c5b768a2ff668a41",
+      "outcome": "FAIL",
+      "exit": 1,
+      "child_exit": 0,
+      "cleanup": true,
+      "qualified": false,
+      "outcomes": {
+        "PASS": 549,
+        "HARNESS": 3,
+        "NOT RUN": 3,
+        "FAIL": 2
+      },
+      "retries_observed": 0,
+      "commands": 100,
+      "command_sum_s": 510.1878,
+      "phase_s": {
+        "assembly": null,
+        "build": 308.272995,
+        "queue": null,
+        "setup": 36.811091,
+        "execution": 165.103714,
+        "cleanup": null,
+        "retry": null,
+        "wall": null
+      },
+      "slowest": [
+        {
+          "command": 82,
+          "owner": "core",
+          "kind": "make",
+          "seconds": 261.124543
+        },
+        {
+          "command": 96,
+          "owner": "network",
+          "kind": "make",
+          "seconds": 40.14066
+        },
+        {
+          "command": 91,
+          "owner": "station",
+          "kind": "unittest",
+          "seconds": 13.286505
+        },
+        {
+          "command": 55,
+          "owner": "audit",
+          "kind": "unittest",
+          "seconds": 11.646511
+        },
+        {
+          "command": 94,
+          "owner": "apps",
+          "kind": "workflow",
+          "seconds": 11.645959
+        }
+      ],
+      "by_component": {
+        "HMI": {
+          "commands": 6,
+          "total_s": 3.5671,
+          "execution_s": 3.098269,
+          "outcomes": {
+            "PASS": 47
+          }
+        },
+        "apps": {
+          "commands": 3,
+          "total_s": 12.616974,
+          "execution_s": 11.645959,
+          "outcomes": {
+            "FAIL": 1
+          }
+        },
+        "audit": {
+          "commands": 50,
+          "total_s": 100.309745,
+          "execution_s": 85.44673,
+          "outcomes": {
+            "PASS": 304,
+            "HARNESS": 2,
+            "NOT RUN": 3,
+            "FAIL": 1
+          }
+        },
+        "contracts": {
+          "commands": 5,
+          "total_s": 2.766827,
+          "execution_s": 1.423429,
+          "outcomes": {
+            "PASS": 17
+          }
+        },
+        "core": {
+          "commands": 12,
+          "total_s": 296.561132,
+          "execution_s": 26.947716,
+          "outcomes": {
+            "PASS": 8
+          }
+        },
+        "directory": {
+          "commands": 3,
+          "total_s": 1.831607,
+          "execution_s": 0.709578,
+          "outcomes": {
+            "PASS": 7
+          }
+        },
+        "harness": {
+          "commands": 4,
+          "total_s": 7.302271,
+          "execution_s": 6.420566,
+          "outcomes": {
+            "PASS": 67
+          }
+        },
+        "log": {
+          "commands": 6,
+          "total_s": 11.689287,
+          "execution_s": 11.269423,
+          "outcomes": {
+            "PASS": 47,
+            "HARNESS": 1
+          }
+        },
+        "network": {
+          "commands": 7,
+          "total_s": 44.310914,
+          "execution_s": 0.801266,
+          "outcomes": {
+            "PASS": 3
+          }
+        },
+        "station": {
+          "commands": 4,
+          "total_s": 29.231943,
+          "execution_s": 17.340778,
+          "outcomes": {
+            "PASS": 49
+          }
+        }
+      }
+    },
+    {
+      "run": 2,
+      "run_id": "a9938d58846547a6b7bcc1ff6355ae9f",
+      "plan_id": "1e8687254330e8cf9a9e305de41bcf7e0c33b89ebe4515da58e3f4c4b54a6afd",
+      "authority": "fbf2bd17ad47c61a42ee196cc127192acf6f947ad2f582820c3d1436ce680a72",
+      "inputs": "7ff80f858086d4bdfcad33c13a6ba7e6f6d42814fe9585e074bd409d77468a99",
+      "revisions": {
+        "station": "951201253a4437b12921463e4489d60d1cb787f2",
+        "core": "637017c07a5432c77846fdc124ae89999e46cd9a",
+        "apps": "7ed132f7fc7ff035d1ec9312f5bf41b8a5803a9d",
+        "network": "6f4a998693a49c6e858c4074166618ae8215dafd",
+        "audit": "45ce28e92996a5fc5db0589ba279ef376627d840",
+        "contracts": "839d7be813326afcd843313451bbc2e283789def",
+        "directory": "8adcfd57f9afea1fc5ee014704fe86f083796ff9",
+        "harness": "108ba2cb5f46a90e1dfcd062739a034ff47d346c",
+        "log": "bc5930bc2808edc0108f7abcf289b4cf30c7a2e6",
+        "HMI": "86ce53a1b9b615d81b22e44405b93b375a74984e"
+      },
+      "binary_sha256": "383f45e7a00ec46f4247c7be10acb93b2428e142629974744dcc2b4e572db55b",
+      "jobs": 3,
+      "result_sha256": "3e94bac147229a5b43871acea26717607228cac4552179874deaaa0500ecaef7",
+      "receipts_sha256": "9708c86a9ab303d9173ce9399eee886955481f831b8f5410420b4eb9084dd721",
+      "case_set_sha256": "c7faf8a5d2b4ca88f0c2112e58dc1dcd221065e4d46a5f72bbcb7bdc5034d327",
+      "command_summary_sha256": "ae1f49218eb1f2621d3bf58fe49ec5918633715ef7c8c43511e8cf77d26c2420",
+      "outcome": "FAIL",
+      "exit": 1,
+      "child_exit": 0,
+      "cleanup": true,
+      "qualified": false,
+      "outcomes": {
+        "PASS": 549,
+        "HARNESS": 3,
+        "NOT RUN": 3,
+        "FAIL": 2
+      },
+      "retries_observed": 0,
+      "commands": 100,
+      "command_sum_s": 503.432061,
+      "phase_s": {
+        "assembly": null,
+        "build": 267.329317,
+        "queue": null,
+        "setup": 32.716084,
+        "execution": 203.386659,
+        "cleanup": null,
+        "retry": null,
+        "wall": null
+      },
+      "slowest": [
+        {
+          "command": 82,
+          "owner": "core",
+          "kind": "make",
+          "seconds": 231.523953
+        },
+        {
+          "command": 96,
+          "owner": "network",
+          "kind": "make",
+          "seconds": 29.901306
+        },
+        {
+          "command": 51,
+          "owner": "audit",
+          "kind": "unittest",
+          "seconds": 13.453677
+        },
+        {
+          "command": 54,
+          "owner": "audit",
+          "kind": "unittest",
+          "seconds": 13.350685
+        },
+        {
+          "command": 91,
+          "owner": "station",
+          "kind": "unittest",
+          "seconds": 13.309157
+        }
+      ],
+      "by_component": {
+        "HMI": {
+          "commands": 6,
+          "total_s": 6.029287,
+          "execution_s": 5.102416,
+          "outcomes": {
+            "PASS": 47
+          }
+        },
+        "apps": {
+          "commands": 3,
+          "total_s": 12.464732,
+          "execution_s": 11.948437,
+          "outcomes": {
+            "FAIL": 1
+          }
+        },
+        "audit": {
+          "commands": 50,
+          "total_s": 122.92892,
+          "execution_s": 110.226992,
+          "outcomes": {
+            "PASS": 304,
+            "HARNESS": 2,
+            "NOT RUN": 3,
+            "FAIL": 1
+          }
+        },
+        "contracts": {
+          "commands": 5,
+          "total_s": 2.660034,
+          "execution_s": 1.522721,
+          "outcomes": {
+            "PASS": 17
+          }
+        },
+        "core": {
+          "commands": 12,
+          "total_s": 266.604327,
+          "execution_s": 27.818109,
+          "outcomes": {
+            "PASS": 8
+          }
+        },
+        "directory": {
+          "commands": 3,
+          "total_s": 1.638493,
+          "execution_s": 1.235409,
+          "outcomes": {
+            "PASS": 7
+          }
+        },
+        "harness": {
+          "commands": 4,
+          "total_s": 11.532099,
+          "execution_s": 10.702468,
+          "outcomes": {
+            "PASS": 67
+          }
+        },
+        "log": {
+          "commands": 6,
+          "total_s": 16.694049,
+          "execution_s": 16.141456,
+          "outcomes": {
+            "PASS": 47,
+            "HARNESS": 1
+          }
+        },
+        "network": {
+          "commands": 7,
+          "total_s": 33.016093,
+          "execution_s": 0.747884,
+          "outcomes": {
+            "PASS": 3
+          }
+        },
+        "station": {
+          "commands": 4,
+          "total_s": 29.864027,
+          "execution_s": 17.940767,
+          "outcomes": {
+            "PASS": 49
+          }
+        }
+      }
+    }
+  ],
+  "same_between_panels": {
+    "inputs": true,
+    "revisions": true,
+    "authority": true,
+    "binary_sha256": true,
+    "case_set_sha256": true,
+    "jobs": true
+  },
+  "matches_baseline": [
+    {
+      "suite": true,
+      "core": true,
+      "harness": true
+    },
+    {
+      "suite": true,
+      "core": true,
+      "harness": true
+    }
+  ],
+  "interpretation": [
+    "First and immediate repeat measure planner subprocesses only, using assemblies 1, 2, 1. Cache state was uncontrolled.",
+    "Activation uses independent disposable checkouts. Setup covers clones and checkouts. Build covers CMake and Make. Execution includes wrappers.",
+    "Command sums exclude gaps between commands. Exit, cleanup and qualification are reported separately from timings.",
+    "No wall, assembly, queue or standalone cleanup durations in these inputs. All receipts are first attempts. Null means unavailable.",
+    "Owner denotes the executing component, not fault attribution. Nested case timings must never be added to command durations.",
+    "Case keys are SHA-256 of UTF-8 case IDs. Command numbers are zero-based. Untimed TAP cases share a command. Unstarted cases have no command.",
+    "These are recorded outcomes, with no verdict changes. The activation panel is a subset of the required checks."
+  ]
+}

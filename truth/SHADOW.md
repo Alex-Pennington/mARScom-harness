@@ -12,39 +12,34 @@ python3 -IB truth/shadow.py --suite "$suite" syntax --cache "$cache"
 python3 -IB truth/shadow.py --suite "$suite" syntax --no-reuse
 ```
 
-On station commit `dff84a6e744ffb9b00fd0f9272f74b6ca5811950` and core tree `e388846da2e21b73714802ba3ddcbf1cdec24e4b`, the 12 tests passed. Eight exercise the cache. Four exercise the assembled selector, mode picker and Station summaries. Running the cache unit tests alone leaves the integration checks outstanding.
+On station commit `951201253a4437b12921463e4489d60d1cb787f2` and core tree `38c3b824234ce4bfd9a8be95d4d0403eea2424eb`, the 12 tests passed. Eight exercise the cache. Four exercise the assembled selector, mode picker and Station summaries. Running the cache unit tests alone leaves the integration checks outstanding.
 
 ## Selection, issue 13
 
-The audit lists all 169 broad patterns, their tracked matches and the transitive local Python importers of those matches. Nineteen patterns had no tracked file. All 169 keep their full scope. Dynamic imports, other languages, generated files and external inputs can add dependencies. The import graph provides review leads only. Nobody has proved a safe reduction.
+The audit lists all 167 broad patterns, their tracked matches and the transitive local Python importers of those matches. Nineteen patterns had no tracked file. All 167 keep their full scope. Dynamic imports, other languages, generated files and external inputs can add dependencies. The import graph provides review leads only. Nobody has proved a safe reduction.
 
-Each baseline was checked against `harness.main` with the real `plan` command. Thirteen changes each have two previews, one with station obligations and one without. All 26 preserve the original targets in order. The explicit manual first-send stays separate. In this assembly a full comparison includes T0, 29 unit groups and T1. The station preview adds the 22 ordered Choice 6 steps.
+Each baseline was checked against `harness.main` with the real `plan` command. Thirteen changes each have two previews, one with station obligations and one without. All 26 preserve the original targets in order. The explicit manual first-send stays separate. In this assembly a full comparison includes T0, 25 unit groups and T1. The station preview adds the 22 ordered Choice 6 steps.
 
 | Input | Baseline offline | Shadow offline |
 | --- | ---: | ---: |
-| Ignore file, harness, test fixture | 31 each | 31 each |
+| Ignore file, harness, test fixture | 27 each | 27 each |
 | Scanner script | 1 | 1 |
 | ALE leg | 6 | 6 |
-| Voice spec | 9 | 9 |
-| Deletion, rename, mixed | 1, 3, 3 | 31 each |
-| Unknown path, index pins and map | 2 each | 31 each |
-| API schema | 2 | 33 |
+| Voice spec | 8 | 8 |
+| Deletion, rename, mixed | 1, 3, 3 | 27 each |
+| Unknown path, index pins and map | 2 each | 27 each |
+| API schema | 2 | 29 |
 | CMake build input | 3 | 3 plus a separate full plan |
 
 Unmapped paths, structural changes, schemas, generated and build inputs and cross-tree pins retain full comparisons. Supply both names for a rename and the old name for deletion with `--structural`. When inserting the full plan would reorder existing work, `additional_full` records the whole outstanding comparison. This never triggers a second run.
 
 ## Sharing and resume, issues 14 and 15
 
-Only two feedback tasks can be shared. The first builds the static Python dependency index. The second compiles the same source bytes for syntax, without executing them. Both read the tracked Python files under tools and tests, 413 files here. Every caller rechecks the source digests, fixture and manifest, AST implementation, core tree, architecture, interpreter, flags, environment, parameters, seed policy and helper version. An unrelated committed document can change independently. Dirty work, disabled reuse, repeated checks and any scope outside feedback bypass the cache. No release, performance, hardware, clean-install, independent build or soak result can enter it.
+Only two feedback tasks can be shared. The first builds the static Python dependency index. The second compiles the same source bytes for syntax, without executing them. Both read the tracked Python files under tools and tests, 410 files here. Every caller rechecks the source digests, fixture and manifest, AST implementation, core tree, architecture, interpreter, flags, environment, parameters, seed policy and helper version. An unrelated committed document can change independently. Dirty work, disabled reuse, repeated checks and any scope outside feedback bypass the cache. No release, performance, hardware, clean-install, independent build or soak result can enter it.
 
 The per-key local lock waits at most 60 seconds. The producer publishes a read-only JSON artifact by atomic replacement after a second prerequisite check. Each consumer gets a separate receipt with the original producer ID. An interrupted producer releases its lock and leaves no partial published artifact. Resume means submitting a new request from the beginning. Corrupt, conflicting, incomplete, incompatible and hour-old entries require fresh work. An untrusted cache location is refused. The cache assumes the local account is trusted.
 
-Three cold/warm pairs per task used a fresh private folder for each pair. Seconds below measure the request including input checks. Concurrent pairs each had two callers, one producer and identical output digests. These are local helper timings under varying load. No production speedup is claimed.
-
-| Task | Cold seconds | Warm seconds | Median cold / warm |
-| --- | --- | --- | --- |
-| Import index | 10.64, 15.30, 23.04 | 0.39, 0.63, 1.09 | 15.30 / 0.63 |
-| Syntax | 9.75, 9.13, 8.11 | 2.25, 2.31, 1.37 | 9.13 / 2.25 |
+Two concurrent syntax requests in a fresh private cache had separate consumer IDs and one producer, `6918bc6bf65a4a999fd52d17f1b71e79`. The elapsed times including input checks and waiting were 8.166 and 8.373 seconds. The independent no-reuse request took 7.541 seconds. All three returned digest `8f1dce7edb2bc3924bdd7c9276faad7e3b14431235a63550e44cea54fc95fa06`. One duplicate compilation was avoided. The sample does not establish a wall-clock gain.
 
 To repeat, run `audit` twice with the same fresh `--cache`, then `syntax` twice. Repeat in two more fresh folders. Read `receipt.seconds`, `mode`, `producer`, `consumer` and `output_sha256`. Start two identical invocations concurrently in another fresh folder to check coalescing. Full assembly, CMake and product test reuse remain disabled because their inputs and isolation have not been proven.
 

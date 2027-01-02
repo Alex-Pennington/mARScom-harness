@@ -1,6 +1,6 @@
 # Offline harness review
 
-All work remains in drafts. The review uses a detached local index from `4c5ad2b`, the overlays from #68 and #66 above #65, Station #184, Web #83 and the matched Apps and Link sources. The main branch and deployed station inputs stay unchanged. The only accepted skip policy for #56 is [the owner decision](https://github.com/Alex-Pennington/mARScom-harness/issues/56#issuecomment-8296679421). Its exception list is empty.
+Read [the January 2 results and commands](../truth/REVIEW.md) first. All work remains in drafts. The unchanged Index at `98b9e4a` pins Harness `108ba2c`, including #65 and the current path rule. The earlier overlays are unnecessary. Main and deployed stations stay unchanged. The only accepted skip policy for #56 is [the owner decision](https://github.com/Alex-Pennington/mARScom-harness/issues/56#issuecomment-8296679421). Its exception list is empty.
 
 ## Reproduce
 

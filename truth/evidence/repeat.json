@@ -1,0 +1,41 @@
+{
+  "format": "activation-repeat-1",
+  "suite": "951201253a4437b12921463e4489d60d1cb787f2",
+  "core": "637017c07a5432c77846fdc124ae89999e46cd9a",
+  "checked": 557,
+  "first": {
+    "plan_id": "7f74b4a6d112455d44a0fe9f0e1d63e3e03fccca3a0b0f845dfacd0c913ba2b8",
+    "result_sha256": "c20384ca1762e27f5cd0749b7192ee9fbb03b62cbcc85f1ce283fc48acfc54a7",
+    "matches_current_inputs": true,
+    "binary_sha256": "383f45e7a00ec46f4247c7be10acb93b2428e142629974744dcc2b4e572db55b",
+    "commands": 100,
+    "cleanup": true,
+    "child_seconds": 510.19,
+    "totals": {
+      "PASS": 549,
+      "HARNESS": 3,
+      "NOT RUN": 3,
+      "FAIL": 2
+    },
+    "exit": 1
+  },
+  "second": {
+    "plan_id": "1e8687254330e8cf9a9e305de41bcf7e0c33b89ebe4515da58e3f4c4b54a6afd",
+    "result_sha256": "a97ef21c43769932d7a259da0f88085f447d09e68ee01559cc5a799f5b007d33",
+    "matches_current_inputs": true,
+    "binary_sha256": "383f45e7a00ec46f4247c7be10acb93b2428e142629974744dcc2b4e572db55b",
+    "commands": 100,
+    "cleanup": true,
+    "child_seconds": 503.43,
+    "totals": {
+      "PASS": 549,
+      "HARNESS": 3,
+      "NOT RUN": 3,
+      "FAIL": 2
+    },
+    "exit": 1
+  },
+  "same_binary": true,
+  "changed_outcomes": [],
+  "qualified": false
+}

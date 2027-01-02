@@ -1,5 +1,20 @@
 # Observed failures
 
+## January 2 on Index 98b9e4a
+
+The two [matched panels](../truth/REVIEW.md) both exited 1. Compare the case hashes, command numbers and timings in [the case table](../truth/evidence/cases.csv). A repeated failure is still a failure.
+
+| Observation | Evidence and disposition |
+| --- | --- |
+| Audit parallel waiters and Apps transfer | Audit phase 21 log 093 shows a delivery assertion failure. Apps workflow log 094 timed out waiting for the first one-byte delivery and acknowledgement. Preserve both failures. This work leaves transmission decisions alone. |
+| Environment and withheld inputs | Audit phase 16 log 026 needs cgroup v2 CPU counters. Log 073 needs xorriso. Three HARNESS. Audit phases 19, 26 and 40 require the private store and are NOT RUN. |
+| Service scan | In the frozen station, `python3 -IB tests/test_no_service_names.py` fails one of 13 checks on two literals in simplecase.py. [Web #88](https://github.com/Alex-Pennington/mARScom-web/pull/88) reads the table instead. The separate repair passed 13/13 and 11/11 focused checks. |
+| Missing unit methods | Explicitly running LinkQuality in the pinned script selects zero of its four tests because the launcher precedes the class. [Harness #70](https://github.com/Alex-Pennington/mARScom-harness/pull/70) selects all four. This separate fix is outside the frozen inputs. |
+| Layer checks | `python3 -IB "$A/mARScom-contracts/check_harness.py" "$A/station"` exits 1 with 28 departures, including missing controller.spec.ts, screenshots.ts and screenshots.spec.ts. Do not remove a registration to get a clean report. |
+| Remaining coverage | Keep the unresolved target and skip reviews open. A raw tier invocation can omit the guide lint step even if the change check blocks it. No result here proves the entire tiers. |
+
+A prior diagnostic also observed a SQLite trigger creation failure in `bP/test_acp127`. The two final runs did not reproduce it. This is insufficient to assert that it has been fixed.
+
 ## Historical observations on earlier revisions
 
 Use only the paired proof and actual commit named for each new decision. An earlier result cannot certify the current build.
