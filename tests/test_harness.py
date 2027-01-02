@@ -2207,14 +2207,47 @@ class SkipInputs(unittest.TestCase):
                     self.assertRaisesRegex(harness.preflight.Refusal, f'{module} missing'):
                 self.named('unit:voice', 'tests/test_gale_voice.py', missing=module)
 
-    def test_the_content_serial_file_gets_both_program_folders(self):
+    def layout_of(self, path, env=None):
+        """The env the file gets, and what each folder it names holds while the file runs: {name: link target}."""
+        seen = {}
+        def launch(*args, env, **kwargs):
+            for var in ('M110D_BIN', 'APPC_BIN'):
+                folder = env.get(var)
+                if folder and os.path.isdir(folder):
+                    seen[var] = {n: os.readlink(os.path.join(folder, n)) for n in os.listdir(folder)}
+            folder = os.path.dirname(env.get('LIVE_110A_MODEM') or '')
+            if folder and os.path.isdir(folder):
+                seen['LIVE_110A_MODEM'] = {n: os.readlink(os.path.join(folder, n)) for n in os.listdir(folder)}
+            return mock.Mock(**{'poll.return_value': 0})
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(harness, 'local_scratch', return_value=tmp), \
+                mock.patch.object(harness.test_slot, 'start_command', launch), \
+                mock.patch.object(harness.test_slot, 'stop_command'), mock.patch.dict(os.environ):
+            for name in ('GALE_TEST_BUILD', 'M110D_BIN', 'APPC_BIN', 'LIVE_110A_MODEM', 'LIVE_110A_TXWAV'):
+                os.environ.pop(name, None)
+            harness.Runner({'by_id': {self.UNIT: {}}}, env=dict(env or {}, GALE_REHEARSE_BUILD=tmp)).unit_files(
+                [(self.UNIT, path)])
+        return seen
+
+    def script_of(self, name):
+        return os.path.join(harness.REPO, 'third_party/m110-modem/test/rx', name)
+
+    def test_the_content_serial_file_gets_both_program_folders_as_an_installed_station_has_them(self):
         bins = os.path.join(harness.REPO, 'local', 'modem-build', 'bin')
-        env, _ = self.env_of('tests/test_content_serial.py')
-        self.assertEqual((env.get('M110D_BIN'), env.get('APPC_BIN')), (bins, os.path.join(harness.REPO, 'build')))
-        env, _ = self.env_of('tests/test_content_serial.py', {'GALE_TEST_BUILD': '/test-build'})
-        self.assertEqual((env.get('M110D_BIN'), env.get('APPC_BIN')), (bins, '/test-build'))
+        seen = self.layout_of('tests/test_content_serial.py', {'GALE_TEST_BUILD': '/test-build'})
+        self.assertEqual(seen.get('M110D_BIN'), {'m110d_rx': f'{bins}/m110d_rx', 'm110d_tx': f'{bins}/m110d_tx',
+                                                 'reencode_serial.py': self.script_of('reencode_serial.py')})
+        self.assertEqual(seen.get('APPC_BIN'), {'appc_rx': '/test-build/appc_rx', 'appc_tx': '/test-build/appc_tx',
+                                                'reencode_serial.py': self.script_of('reencode_serial.py')})
         self.assertLessEqual({'appc_rx', 'appc_tx', 'm110d_rx', 'm110d_tx'},
                              self.named('unit:rx-offline', 'tests/test_content_serial.py'))
+
+    def test_the_content_serial_file_is_refused_without_the_tree_script(self):
+        with tempfile.TemporaryDirectory() as root:
+            Path(root, 'tests').mkdir()
+            Path(root, 'tests/test_content_serial.py').write_text('')
+            with mock.patch.object(harness.preflight, 'ROOT', Path(root)), mock.patch.object(harness.preflight, 'binary'), \
+                    self.assertRaisesRegex(harness.preflight.Refusal, 'reencode_serial.py missing'):
+                harness.preflight.unit('unit:rx-offline', ['tests/test_content_serial.py'])
 
     def test_the_gale_tx_file_gets_the_appendix_c_pair(self):
         env, _ = self.env_of('tests/test_gale_tx.py', {'GALE_TEST_BUILD': '/test-build'})
@@ -2228,10 +2261,11 @@ class SkipInputs(unittest.TestCase):
 
     def test_the_live_110a_file_gets_the_modem_and_the_wave_maker(self):
         bins = os.path.join(harness.REPO, 'local', 'modem-build', 'bin')
-        env, _ = self.env_of('tests/test_live_110a.py')
-        self.assertEqual((env.get('LIVE_110A_MODEM'), env.get('LIVE_110A_TXWAV')),
-                         (os.path.join(bins, 'm110_lan'), os.path.join(bins, 'modem_tx_wav')))
-        self.assertLessEqual({'m110_lan', 'modem_tx_wav'}, self.named('unit:modem', 'tests/test_live_110a.py'))
+        seen = self.layout_of('tests/test_live_110a.py')
+        self.assertEqual(seen.get('LIVE_110A_MODEM'), {
+            'm110_lan': f'{bins}/m110_lan', 'modem_tx_wav': f'{bins}/modem_tx_wav', 'm110a_rx': f'{bins}/m110a_rx',
+            'reencode_check.py': self.script_of('reencode_check.py')})
+        self.assertLessEqual({'m110_lan', 'modem_tx_wav', 'm110a_rx'}, self.named('unit:modem', 'tests/test_live_110a.py'))
 
     def test_codec2_is_given_when_it_is_there_and_named_when_it_is_not(self):
         with tempfile.TemporaryDirectory() as bindir:

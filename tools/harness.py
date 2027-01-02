@@ -73,6 +73,18 @@ UNIT_WORKERS = 3
 from load_guard import UsageError, unit_workers, load_limit, LoadGuard, guarded_build  # noqa: E402,F401 (shared with T0)
 
 
+def installed_folder(folder, programs, scripts=()):
+    """A program folder laid out as an installed station has it (scripts/install_modems.sh): links to the real
+    built programs and to the tree's own content-check scripts, side by side. Returns the folder."""
+    os.makedirs(folder, exist_ok=True)
+    for source in (*programs, *(os.path.join(REPO, preflight.CHECK_SCRIPT_DIR, s) for s in scripts)):
+        link = os.path.join(folder, os.path.basename(source))
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(link)
+        os.symlink(source, link)
+    return folder
+
+
 def local_scratch(env):
     job = env.get('CLAUDE_JOB_DIR')
     path = (Path(job) if job else Path(REPO) / '.t') / 'tmp'
@@ -652,8 +664,15 @@ class Runner:
                             env.setdefault('M110D_BIN', os.path.join(REPO, 'local', 'modem-build', 'bin'))
                         elif key[1] == 'tests/test_content_serial.py':
                             # RealPrograms skips unless both name the unit builds' program folders.
-                            env.setdefault('M110D_BIN', os.path.join(REPO, 'local', 'modem-build', 'bin'))
-                            env.setdefault('APPC_BIN', env.get('GALE_TEST_BUILD') or os.path.join(REPO, 'build'))
+                            # The verdict reads reencode_serial.py and the transmitter from the receiver's own folder
+                            # (modem_verdict.serial_conf), so each waveform gets a folder laid out as an installed station.
+                            scripts = preflight.CHECK_SCRIPTS['test_content_serial.py']
+                            for var, names, default in (
+                                    ('M110D_BIN', ('m110d_rx', 'm110d_tx'), os.path.join(REPO, 'local', 'modem-build', 'bin')),
+                                    ('APPC_BIN', ('appc_rx', 'appc_tx'), env.get('GALE_TEST_BUILD') or os.path.join(REPO, 'build'))):
+                                source = env.get(var) or default
+                                env[var] = installed_folder(os.path.join(tmp, 'installed-' + var.lower()),
+                                                            [os.path.join(source, n) for n in names], scripts)
                         elif key[1] == 'tests/test_gale_tx.py':
                             # The real Appendix C loopback skips without the test build's pair.
                             for name in ('appc_tx', 'appc_rx'):
@@ -664,8 +683,14 @@ class Runner:
                                 env.get('GALE_TEST_BUILD') or os.path.join(REPO, 'build'), 'ale-scan'))
                         elif key[1] == 'tests/test_live_110a.py':
                             # BurstTest skips unless these name the unit build's programs (unit:modem's preflight checks both).
-                            for name, program in (('LIVE_110A_MODEM', 'm110_lan'), ('LIVE_110A_TXWAV', 'modem_tx_wav')):
-                                env.setdefault(name, os.path.join(REPO, 'local', 'modem-build', 'bin', program))
+                            # The content-check case wants reencode_check.py, modem_tx_wav and m110a_rx beside m110_lan.
+                            if 'LIVE_110A_MODEM' not in env and 'LIVE_110A_TXWAV' not in env:
+                                source = os.path.join(REPO, 'local', 'modem-build', 'bin')
+                                folder = installed_folder(os.path.join(tmp, 'installed-live'),
+                                                          [os.path.join(source, n) for n in ('m110_lan', 'modem_tx_wav', 'm110a_rx')],
+                                                          preflight.CHECK_SCRIPTS['test_live_110a.py'])
+                                env['LIVE_110A_MODEM'] = os.path.join(folder, 'm110_lan')
+                                env['LIVE_110A_TXWAV'] = os.path.join(folder, 'modem_tx_wav')
                         elif key[1] == 'tests/test_reencode_serial.py':
                             # Its defaults are the modem repo's own build directories.
                             for name in ('m110d_rx', 'm110d_tx'):

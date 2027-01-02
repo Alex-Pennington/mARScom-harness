@@ -124,6 +124,10 @@ def codec2_program(name):
 # Host programs a unit file's tests skip without, by file. The run refuses before it starts when one is absent.
 HOST_TOOLS = {'test_frames_tap.py': ('node',), 'test_frames_record.py': ('node',), 'test_gps_pps_firmware.py': ('arduino-cli',)}
 CODEC2_FILES = ('test_gale_voice.py', 'test_gale_rx.py')
+# The content check's scripts, which an installed station keeps beside the modem programs (scripts/install_modems.sh,
+# CHECK_SCRIPTS). The harness links the tree's own copy into the folder it gives the file, so a missing one refuses here.
+CHECK_SCRIPT_DIR = 'third_party/m110-modem/test/rx'
+CHECK_SCRIPTS = {'test_content_serial.py': ('reencode_serial.py',), 'test_live_110a.py': ('reencode_check.py',)}
 
 
 def unit(tier, files):
@@ -189,7 +193,8 @@ def unit(tier, files):
         # Restart skips without the message core.
         'test_operator_setup.py': service_bins[:1],
         # BurstTest skips without the modem and the wave maker (harness.py gives LIVE_110A_MODEM and LIVE_110A_TXWAV).
-        'test_live_110a.py': [program(n, modem, builder='modem') for n in ('m110_lan', 'modem_tx_wav')],
+        # Its content-check case also needs m110a_rx beside them.
+        'test_live_110a.py': [program(n, modem, builder='modem') for n in ('m110_lan', 'modem_tx_wav', 'm110a_rx')],
     }
     for name in ('test_ale_link.py', 'test_s5066_ale.py'):
         required[name] = [program('ale-link', override='ALE_LINK')]
@@ -219,6 +224,9 @@ def unit(tier, files):
                 if not (ROOT / 'tests' / fixture).is_file():
                     raise Refusal(tier, f'tests/{fixture} missing', 'restore the controller fixture')
         tools(tier, *HOST_TOOLS.get(Path(path).name, ()))
+        for script in CHECK_SCRIPTS.get(Path(path).name, ()):
+            if not (ROOT / CHECK_SCRIPT_DIR / script).is_file():
+                raise Refusal(tier, f'{script} missing', f'restore {CHECK_SCRIPT_DIR}/{script}')
         if Path(path).name == 'test_gale_voice.py':
             for name in ('numpy', 'scipy'):   # modem_backends and the speech case skip without them
                 if importlib.util.find_spec(name) is None:
