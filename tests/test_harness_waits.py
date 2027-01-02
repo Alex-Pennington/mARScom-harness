@@ -31,6 +31,7 @@ def sources():
 LONG = {
     "agent_walk": {
         "T0_E2E_TIMEOUT_S": 1200,  # entire browser suite including starting both web servers
+        "WRITTEN_END_S": 1150,  # the longest time until a message with the transmitter has its result
         "STAND_PW_TIMEOUT_MS": 1800, "T3_PW_TIMEOUT_MS": 2700,  # real-time modem round trips
     },
     "ale_leg": {
@@ -45,7 +46,8 @@ LONG = {
     "fresh_station": {"T3_WALK_S": 3600, "T3_STOP_S": 360},  # the round trip and its RESTORE, as its unit had
     "harness": {"UNIT_TIMEOUT": 900},  # a whole test file can compile its own native fixtures
     "voice_leg": {"melpe_library": 600, "NPM_CI_S": 900, "PW_TIMEOUT_S": 1800},  # builds and real-time clips
-    "standing_leg": {"NPM_CI_S": 900, "PW_TIMEOUT_S": 900},  # browser build and on-air receipt
+    "standing_leg": {"NPM_CI_S": 900, "PW_TIMEOUT_S": 900,  # browser build and on-air receipt
+                     "WRITTEN_END_S": 1150},  # as in agent_walk
     "payload_modes_leg": {"main": 1800},  # all modes on the real link
     "radio_walk": {  # preflight maxima: 60 s recording + 30, 10x decode + 60, 600 s scan + 90
         "RECORD_CAP_S": 90, "DECODE_CAP_S": 660, "SCAN_CAP_S": 690,

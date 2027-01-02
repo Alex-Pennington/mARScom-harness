@@ -124,12 +124,14 @@ class Manifest(unittest.TestCase):
         in_t0 |= {f for t in self.m['targets'] if t['kind'] == 't1' for f in t.get('files', [])}   # T1's own cases
         for f in unit:
             self.assertTrue(os.path.isfile(os.path.join(ROOT, f)), f'{f} is in the manifest, not on disk')
-        # unit:keying-chain is one class of unit:keying's file, which skips there for want of its programs.
-        chain = self.m['by_id']['unit:keying-chain']
-        self.assertEqual((chain['run'], chain['classes']), (['tests/test_setup_never_keys.py'], ['RestartChain']))
-        unit = [f for t in self.m['targets'] if t['kind'] == 'unit' and t is not chain for f in t['run']]
+        # unit:keying-chain and unit:key-cut are each one class of unit:keying's file, which skips there for want of
+        # its programs.
+        chain = [self.m['by_id'][i] for i in ('unit:keying-chain', 'unit:key-cut')]
+        self.assertEqual([(t['run'], t['classes']) for t in chain],
+                         [(['tests/test_setup_never_keys.py'], [c]) for c in ('RestartChain', 'CutChain')])
+        unit = [f for t in self.m['targets'] if t['kind'] == 'unit' and t not in chain for f in t['run']]
         for f in set(unit):
-            targets = [t for t in self.m['targets'] if t['kind'] == 'unit' and f in t['run'] and t is not chain]
+            targets = [t for t in self.m['targets'] if t['kind'] == 'unit' and f in t['run'] and t not in chain]
             if not any('classes' in t for t in targets):
                 self.assertEqual(unit.count(f), 1, f)
                 continue
@@ -332,7 +334,6 @@ class PathMap(unittest.TestCase):
     def test_a_module_maps_to_its_tests(self):
         picked, unmapped = harness.select(self.m, ['tools/gale_key.py'])
         self.assertEqual(unmapped, [])
-        self.assertIn('t0:key-path', picked)
         self.assertIn('unit:keying', picked)
         self.assertNotIn('t0', picked)
 
@@ -421,12 +422,35 @@ class PathMap(unittest.TestCase):
             unit.append('third_party/demo/**')
             self.assertEqual(harness.check_path_map(self.m), 0)
 
-    def test_unmapped_adds_whole_tiers_and_keeps_selected_units(self):
+    def test_unmapped_runs_the_whole_offline_suite(self):
+        full = ['t0', *all_units(), 't1']
+        picked, unmapped = harness.select(self.m, ['tools/new_unmapped.py'])
+        self.assertEqual((picked, unmapped), (full, ['tools/new_unmapped.py']))
         picked, unmapped = harness.select(self.m, ['tools/gale_key.py', 'tools/new_unmapped.py'])
-        self.assertEqual(unmapped, ['tools/new_unmapped.py'])
-        self.assertEqual(picked, ['t0', 'unit:controller-layers', 'unit:keying', 't1'])
+        self.assertEqual((picked, unmapped), (full, ['tools/new_unmapped.py']))
         picked, _ = harness.select(self.m, ['tools/new_unmapped.py'], stations=True)
-        self.assertEqual(picked, ['t0', 't1'] + self.m['systems']['choice6'])
+        self.assertEqual(picked, full + self.m['systems']['choice6'])
+
+    def test_changed_paths_lists_both_names_of_a_rename(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(harness, 'REPO', tmp):
+            def git(*args):
+                return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid',
+                                       '-c', 'commit.gpgsign=false', *args], cwd=tmp, check=True,
+                                      capture_output=True, text=True).stdout.strip()
+            os.makedirs(os.path.join(tmp, 'tools'))
+            for name in ('gale_key.py', 'old_unmapped.py'):
+                Path(tmp, 'tools', name).write_text(name * 20 + '\n')
+            git('init', '-q')
+            git('config', 'diff.renames', 'true')  # the default; a global diff.renames=false would hide the fault
+            git('add', 'tools')
+            git('commit', '-q', '-m', 'base')
+            base = git('rev-parse', 'HEAD')
+            git('rm', '-q', 'tools/gale_key.py')
+            git('mv', 'tools/old_unmapped.py', 'tools/renamed_unmapped.py')
+            git('commit', '-q', '-m', 'change')
+            changed = harness.changed_paths(base, 'HEAD')
+            self.assertEqual(sorted(changed), ['tools/gale_key.py', 'tools/old_unmapped.py',
+                                               'tools/renamed_unmapped.py'])
 
     def test_the_runners_run_everything_on_purpose(self):
         for path in ('tools/harness.py', 'tools/harness_preflight.py', 'tools/agent_walk.py', 'tools/t1_inputs.py',
@@ -443,7 +467,7 @@ class PathMap(unittest.TestCase):
         self.assertEqual(picked, ['t0', *all_units(), 't1'] + self.m['systems']['choice6'])
         self.assertEqual(unmapped, ['tools/new_unmapped.py'])
 
-    def test_gate_plans_all_units_only_for_run_everything(self):
+    def test_gate_plans_all_units_for_run_everything_and_a_mapped_path_only_its_unit(self):
         for path, expected in [('tools/harness.py', ['t0', *all_units(), 't1']),
                                ('tests/test_s5066_arq.py', ['unit:5066'])]:
             with self.subTest(path=path), mock.patch.object(harness, 'do_run', return_value=0) as run:
@@ -1929,6 +1953,22 @@ class ParallelUnits(unittest.TestCase):
             for t, classes in groups.items():
                 self.assertEqual(results[t][2], f"{script} exit 1: {' '.join(classes)}")
 
+    def test_the_chain_units_run_one_after_the_other(self):
+        """They share T1's ports; beside each other, one would spend its time limit on the other's lock."""
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp, 'case.py')
+            script.write_text("import sys, time\nprint(time.monotonic(), flush=True)\ntime.sleep(1.5)\n"
+                              "print(time.monotonic())\n")
+            units = ('unit:key-cut', 'unit:stuck-transmitter', 'unit:voice')
+            runner = harness.Runner({'by_id': {u: {} for u in units}},
+                                    env=dict(os.environ, GALE_UNIT_WORKERS='3', GALE_LOAD_LIMIT='1000'))
+            with mock.patch.object(harness, 'chain_env', return_value={}), \
+                    mock.patch.object(harness.os, 'cpu_count', return_value=4):
+                done = runner.unit_files([(u, str(script)) for u in units])
+            first, second, other = ([float(t) for t in done[u, str(script)][1].split()] for u in units)
+            self.assertGreaterEqual(second[0], first[1])
+            self.assertLess(other[0], first[1])  # a unit without the stand does not wait
+
     def test_5066_uses_rehearsal_backend_and_keeps_unit_output(self):
         with tempfile.TemporaryDirectory() as tmp:
             runner = harness.Runner({'by_id': {'unit:5066': {}}},
@@ -1957,8 +1997,7 @@ class ParallelUnits(unittest.TestCase):
                     [('unit:rx-offline', 'tests/test_m110d_stream.py')])
             self.assertEqual(launch.call_args.kwargs['env']['M110D_BIN'], expected)
 
-    CORE_VARS = {'tests/test_core_channels.py': 'GALE_REHEARSE_CORE', 'tests/test_gale_msg.py': 'PNA_CORE_BIN',
-                 'tests/test_gale_term.py': 'PNA_CORE_BIN'}
+    CORE_VARS = {'tests/test_core_channels.py': 'GALE_REHEARSE_CORE', 'tests/test_gale_msg.py': 'PNA_CORE_BIN'}
 
     def test_the_core_files_get_the_core_their_preflight_names(self):
         for path, var in self.CORE_VARS.items():
