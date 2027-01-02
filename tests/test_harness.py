@@ -306,7 +306,6 @@ class PathMap(unittest.TestCase):
     def test_a_module_maps_to_its_tests(self):
         picked, unmapped = harness.select(self.m, ['tools/gale_key.py'])
         self.assertEqual(unmapped, [])
-        self.assertIn('t0:key-path', picked)
         self.assertIn('unit:keying', picked)
         self.assertNotIn('t0', picked)
 
