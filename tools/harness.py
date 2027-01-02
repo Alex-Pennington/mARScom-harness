@@ -9,7 +9,8 @@ tools/harness_targets.json; nothing here names a test.
     harness.py preflight NAME... [--chain] [--stations] [--slot gate|worker|choice6] [--remote]
     harness.py run NAME... [--unit-workers N] [--no-reuse] [--no-table] [--chain] [--stations] [--slot gate|worker|choice6] [--remote]
     harness.py select (--base REF [--head REF] | --paths FILE...) [--stations]
-    harness.py gate [--unit-workers N] [--no-reuse] (--base REF [--head REF] | --paths FILE...) [--stations] [--slot gate|worker|choice6] [--remote]
+    harness.py check-change (--base REF [--head REF] | --paths FILE...) --pr-text FILE
+    harness.py gate --pr-text FILE [--unit-workers N] [--no-reuse] (--base REF [--head REF] | --paths FILE...) [--stations] [--slot gate|worker|choice6] [--remote]
 
 A NAME is a target (t0:build, unit:ale, t1:pair, st:ale, t0, t1), a component (ale, modem, ...) or a system
 (roundtrip, ale-to-5066, choice6, daily). Run alone, a name runs just its own targets; --chain runs what
@@ -290,6 +291,121 @@ def check_path_map(m, out=print):
     for path in gaps:
         out(f'unmapped in t1: {path}')
     return int(bool(missing or unit_gaps or gaps))
+
+
+OWNER_LINE = 'Owner: agreed'
+
+
+LAYER_TIMEOUT = 900
+
+
+LAID_FOLDERS = ('tools', 'tests', 'scripts', 'docs', 'apps')   # what .github/workflows/harness.yml lays on the station
+PINS = 'station-pins.txt'
+
+
+def assembly(repo=None):
+    """(tree, contracts, harness) of the assembly this harness.py runs in. The set runs the harness from the assembled
+    tree: idx/suite-harness.sh of mARScom checks the assembly root with check-candidate.py and runs tools/harness.py in
+    ROOT/station, and idx/prepare-suite.sh leaves at ROOT a checkout of each repository of station-pins.txt and a copy
+    of that file. So the tree is this repository, and the contracts and the harness files to compare it with are the
+    pinned checkouts beside it: the tree is never compared with itself. Refused when any of it is not so."""
+    tree = Path(repo or REPO).resolve()
+    root = tree.parent
+    if tree.name != 'station' or not (root / PINS).is_file():
+        raise UsageError(f'check-change: {tree} is not ROOT/station of an assembly (no {root / PINS}): run it from '
+                         f'the assembled tree, as idx/suite-harness.sh runs the harness')
+    rows = [line.split() for line in (root / PINS).read_text(encoding='utf-8').splitlines()]
+    pins = {row[0]: row[1] for row in rows if len(row) >= 2}
+    found = []
+    for name in ('mARScom-contracts', 'mARScom-harness'):
+        path = (root / name).resolve()
+        done = subprocess.run(['git', '-C', str(path), 'rev-parse', 'HEAD'], capture_output=True, text=True)
+        if name not in pins or done.returncode or done.stdout.strip() != pins[name]:
+            raise UsageError(f'check-change: {root / name} is not the checkout of {name} that {PINS} pins '
+                             f'({pins.get(name, "no pin")})')
+        found.append(path)
+    contracts, harness_files = found
+    if harness_files == tree:
+        raise UsageError(f'check-change: the harness checkout {root / "mARScom-harness"} is the tree itself: the tree '
+                         f'cannot be compared with itself')
+    return tree, contracts, harness_files
+
+
+def uncommitted(checkout, paths):
+    """The lines of `git status --porcelain` of checkout for paths, tracked and untracked: what is not in its HEAD."""
+    done = subprocess.run(['git', '-C', str(checkout), 'status', '--porcelain', '--untracked-files=all', '--', *paths],
+                          capture_output=True, text=True)
+    if done.returncode:
+        raise UsageError(f'check-change: git status in {checkout} failed: {done.stderr.strip()}')
+    return done.stdout.splitlines()
+
+
+def require_committed(checkout, paths):
+    """A pinned checkout is the reference only as its HEAD is: refused when the files it gives are edited."""
+    dirty = uncommitted(checkout, paths)
+    if dirty:
+        raise UsageError(f'check-change: {checkout} has {len(dirty)} uncommitted changes in {" ".join(paths)}, first '
+                         f'"{dirty[0]}": the pinned checkout must be as committed')
+
+
+def laid_files(source):
+    """The files the workflow copies onto the station: `git ls-files tools tests scripts docs apps` of source."""
+    done = subprocess.run(['git', 'ls-files', '-z', '--', *LAID_FOLDERS], cwd=source, capture_output=True)
+    names = sorted(name.decode() for name in done.stdout.split(b'\0') if name)
+    if done.returncode or not names:
+        raise UsageError(f'check-change: git ls-files {" ".join(LAID_FOLDERS)} in {source} gives no files')
+    return names
+
+
+def check_tree(tree, source):
+    """Every file the workflow lays on the station (laid_files of the harness checkout source) is in tree and
+    byte-equal: check_harness.py then reads the tree with these harness files on top, as the workflow does."""
+    wrong = [name for name in laid_files(source)
+             if not (tree / name).is_file() or (tree / name).read_bytes() != (source / name).read_bytes()]
+    if wrong:
+        raise UsageError(f'check-change: {len(wrong)} harness files of {source} are missing from the tree {tree} or '
+                         f'differ, first {wrong[0]}')
+
+
+def change_checks(changed, body, out):
+    """Issue 58. The two checks that .github/workflows/harness.yml names, run here before a merge because GitHub Actions
+    are off. changed: the paths of the change. body: the text of the pull request. The tree, the contracts
+    (v1/H.layers.json and check_harness.py) and the harness files come from assembly(); check_harness.py reads the
+    tree.
+    0 when both pass, else 2: a STEP or MENU file changed and the text has no line "Owner: agreed" (a mark, not a
+    proof), or check_harness.py refuses the tree or does not finish in LAYER_TIMEOUT seconds."""
+    tree, contracts, source = assembly()
+    layers, checker = contracts / 'v1' / 'H.layers.json', contracts / 'check_harness.py'
+    for needed in (layers, checker):
+        if not needed.is_file():
+            raise UsageError(f'check-change: {needed} is not there')
+    require_committed(contracts, ('v1/H.layers.json', 'check_harness.py'))
+    require_committed(source, LAID_FOLDERS)
+    check_tree(tree, source)
+    modules = json.loads(layers.read_text(encoding='utf-8'))['modules']
+    marked = sorted(name for name in changed if modules.get(name) in ('STEP', 'MENU'))
+    for name in marked:
+        out(f'{modules[name]} {name}')
+    code = 0
+    if marked and OWNER_LINE not in body.splitlines():
+        out(f'REFUSED: owner line: the change touches STEP or MENU files and the text has no line "{OWNER_LINE}"')
+        code = 2
+    else:
+        out('PASS: owner line')
+    try:
+        done = subprocess.run([sys.executable, '-IB', str(checker), str(tree)], capture_output=True, text=True,
+                              timeout=LAYER_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        out(f'REFUSED: layer check: check_harness.py did not finish in {LAYER_TIMEOUT} s')
+        return 2
+    for line in (done.stdout + done.stderr).splitlines():
+        out(f'layer check: {line}')
+    if done.returncode:
+        out(f'REFUSED: layer check: check_harness.py exited {done.returncode}')
+        code = 2
+    else:
+        out('PASS: layer check')
+    return code
 
 
 def changed_paths(base, head=None):
@@ -1543,7 +1659,7 @@ def parse(argv):
         raise UsageError(__doc__.strip().split('\n\n')[1])
     cmd, rest = argv[0], argv[1:]
     opt = {'chain': False, 'stations': False, 'slot': 'worker', 'base': None, 'head': None, 'paths': None,
-           'names': [], 'json': False}
+           'names': [], 'json': False, 'pr_text': None}
     opt['workers'] = None
     opt['no_table'] = cmd == 'gate'
     opt['no_reuse'] = False
@@ -1568,10 +1684,10 @@ def parse(argv):
             opt['stations'] = True
         elif a == '--json':
             opt['json'] = True
-        elif a in ('--slot', '--base', '--head'):
+        elif a in ('--slot', '--base', '--head', '--pr-text'):
             if not rest:
                 raise UsageError(f'{a} takes a value')
-            opt[a[2:]] = rest.pop(0)
+            opt[a[2:].replace('-', '_')] = rest.pop(0)
         elif a == '--paths':
             opt['paths'], rest = rest, []
         elif a.startswith('-'):
@@ -1612,6 +1728,24 @@ def main(argv=None, out=None):
             os.environ.update(dict.fromkeys(previous, scratch))
             tempfile.tempdir = scratch
         m = load()
+        if cmd in ('check-change', 'gate'):
+            # The owner line and the layer check guard the merge here, with GitHub Actions off. There is no way
+            # to run either command without them.
+            if not opt['pr_text']:
+                raise UsageError(f'{cmd}: --pr-text FILE required: the text of the pull request, for the owner line')
+            if opt['paths'] is not None:
+                changed = opt['paths']
+            elif opt['base']:
+                changed = changed_paths(opt['base'], opt['head'])
+            else:
+                raise UsageError(f'{cmd}: give --base REF or --paths FILE...')
+            try:
+                body = Path(opt['pr_text']).read_text(encoding='utf-8')
+            except (OSError, ValueError) as exc:
+                raise UsageError(f'{cmd}: cannot read the pull request text: {exc}') from None
+            refused = change_checks(changed, body, out)
+            if cmd == 'check-change' or refused:
+                return refused
         if cmd == 'check-path-map':
             return check_path_map(m, out)
         if cmd == 'list':
@@ -1688,7 +1822,7 @@ def main(argv=None, out=None):
             return do_run(m, plan, picked, opt['slot'], out, remote=opt['remote'],
                           reuse=not opt['no_reuse'] and opt['head'] in (None, 'HEAD'), notices=notices,
                           no_table=opt['no_table'], workers=opt['workers'])
-        raise UsageError(f'no command {cmd}: list, plan, preflight, run, select, gate, check-path-map')
+        raise UsageError(f'no command {cmd}: list, plan, preflight, run, select, gate, check-change, check-path-map')
     except KeyboardInterrupt as e:
         out('harness: interrupted')
         return 128 + (e.args[0] if e.args else signal.SIGINT)

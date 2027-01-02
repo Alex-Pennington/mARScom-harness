@@ -51,6 +51,58 @@ for _tool in ("ssh", "scp"):
 os.environ["PATH"] = NO_STATION.name + os.pathsep + os.environ.get("PATH", "")
 _run_test = unittest.TestCase.run
 
+# `gate` refuses without the owner line and the layer check (issue 58). The tests of what a gate does after them
+# give it real ones: a pull request text, and an assembly whose contracts' check_harness.py accepts and whose tree
+# has the harness files on top. ChangeChecks tests the real assembly() on pinned git checkouts.
+GATE_INPUTS = tempfile.TemporaryDirectory(prefix="gate-inputs-", dir=os.environ.get("TMPDIR") or None)
+_gate = Path(GATE_INPUTS.name)
+(_gate / "pr.txt").write_text("A change.\n")
+REAL_LAID_FILES = harness.laid_files
+REAL_ASSEMBLY = harness.assembly
+LAID = ["tools/harness.py", "docs/harness.md"]   # a small stand-in for `git ls-files tools tests scripts docs apps`
+mock.patch.object(harness, "laid_files", return_value=LAID).start()
+
+
+def lay_tree(tree):
+    """A folder with the laid files of this repository: the harness checkout, or a station tree with them on top."""
+    for name in LAID:
+        (tree / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(Path(harness.REPO) / name, tree / name)
+    return tree
+
+
+def commit_all(folder):
+    """A git checkout of folder with one commit; its HEAD."""
+    git = ["git", "-C", str(folder), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+    subprocess.run(["git", "init", "-q", str(folder)], check=True)
+    subprocess.run([*git, "add", "-f", "-A"], check=True)
+    subprocess.run([*git, "commit", "-qm", "x"], check=True)
+    return subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def make_assembly(root, checker="print('layers ok')\n", modules=None):
+    """An assembly root as idx/prepare-suite.sh leaves it: station/ (the tree with the harness files on top), the
+    pinned checkouts of mARScom-contracts and mARScom-harness, and station-pins.txt naming their HEADs."""
+    contracts = root / "mARScom-contracts"
+    (contracts / "v1").mkdir(parents=True)
+    (contracts / "v1" / "H.layers.json").write_text(json.dumps({"modules": modules or {}}))
+    (contracts / "check_harness.py").write_text(checker)
+    lay_tree(root / "station")
+    pins = {"mARScom-contracts": commit_all(contracts), "mARScom-harness": commit_all(lay_tree(root / "mARScom-harness"))}
+    write_pins(root, pins)
+    return pins
+
+
+def write_pins(root, pins):
+    (root / harness.PINS).write_text("".join(f"{name} {sha}\n" for name, sha in pins.items()))
+
+
+make_assembly(_gate / "root")
+ASSEMBLY = (_gate / "root" / "station", _gate / "root" / "mARScom-contracts", _gate / "root" / "mARScom-harness")
+mock.patch.object(harness, "assembly", return_value=ASSEMBLY).start()
+GATE_LINES = ["PASS: owner line", "layer check: layers ok", "PASS: layer check"]   # what a gate prints first
+GATE_CHECKS = ["--pr-text", str(_gate / "pr.txt")]
+
 
 def _no_station(test):
     calls = os.path.join(NO_STATION.name, "calls")
@@ -265,7 +317,7 @@ class Plans(unittest.TestCase):
 
     def test_pinned_commit_excluded_from_landing_and_daily(self):
         with mock.patch.dict(os.environ, GALE_DEPLOY_COMMIT='abcd1234'):
-            for args in (['run', 'daily'], ['run', 'choice6', '--stations'], ['gate', '--paths', 'README.md'],
+            for args in (['run', 'daily'], ['run', 'choice6', '--stations'], ['gate', *GATE_CHECKS, '--paths', 'README.md'],
                          ['run', 'st:ale', '--stations', '--slot', 'gate']):
                 lines = []
                 self.assertEqual(harness.main(args, out=lines.append), 2)
@@ -460,7 +512,7 @@ class PathMap(unittest.TestCase):
         for path, expected in [('tools/harness.py', ['t0', *all_units(), 't1']),
                                ('tests/test_s5066_arq.py', ['unit:5066'])]:
             with self.subTest(path=path), mock.patch.object(harness, 'do_run', return_value=0) as run:
-                self.assertEqual(harness.main(['gate', '--paths', path], out=lambda line: None), 0)
+                self.assertEqual(harness.main(['gate', *GATE_CHECKS, '--paths', path], out=lambda line: None), 0)
                 self.assertEqual(run.call_args.args[1], expected)
 
     def test_path_map_check_accepts_covered_tracked_paths(self):
@@ -607,8 +659,11 @@ class FailFast(unittest.TestCase):
         self.local = self.enterContext(mock.patch.object(harness, 'run_local'))
         self.remote = self.enterContext(mock.patch.object(harness.RemoteT1, 'execute'))
 
-    def refused(self, rc, lines, reason):
+    def refused(self, rc, lines, reason, gate=False):
         self.assertEqual(rc, 2)
+        if gate:   # a gate: its checks passed and printed first; a gate that skipped them fails here
+            self.assertEqual(lines[:len(GATE_LINES)], GATE_LINES)
+            lines = lines[len(GATE_LINES):]
         self.assertTrue(lines[0].startswith('REFUSED: '), lines)
         self.assertEqual(lines[0], lines[-1])
         self.assertIn(reason, lines[0])
@@ -631,10 +686,10 @@ class FailFast(unittest.TestCase):
         with mock.patch.object(ci, 'CORE_REPO', str(self.root)):
             for tier in ('t0', 't1'):
                 self.walk([tier], ci.DEFAULT_CORE_REF)
-            for args in (['run', 'daily'], ['gate', '--paths', 'tools/harness.py']):
+            for args in (['run', 'daily'], ['gate', *GATE_CHECKS, '--paths', 'tools/harness.py']):
                 output = []
                 self.refused(harness.main([args[0], '--remote', *args[1:]], output.append), output,
-                             ci.DEFAULT_CORE_REF)
+                             ci.DEFAULT_CORE_REF, gate=args[0] == 'gate')
 
     def test_direct_bench_calls_do_not_install_or_build(self):
         ci = harness.preflight.inputs.Ops()._ci()
@@ -840,8 +895,10 @@ install -D /bin/true "$GALE_REHEARSE_BUILD/${1#*=}"
     def test_failed_gate_build(self):
         self.enterContext(mock.patch.object(harness.preflight, 't0'))
         self.builder('cmake', 'echo first; echo middle; echo last >&2; exit 7')
-        rc = harness.main(['gate', '--paths', 'tests/test_ale_link.py'], self.output.append)
+        rc = harness.main(['gate', *GATE_CHECKS, '--paths', 'tests/test_ale_link.py'], self.output.append)
         self.assertEqual(rc, 1, self.output)
+        self.assertEqual(self.output[:len(GATE_LINES)], GATE_LINES)
+        del self.output[:len(GATE_LINES)]
         self.assertEqual(self.status(), 'Free')
         log, = self.root.glob('unit-build-*.log')
         self.assertEqual(log.read_text().splitlines(), ['first', 'middle', 'last'])
@@ -910,7 +967,7 @@ class Running(unittest.TestCase):
                 mock.patch.object(harness.preflight, 't1'), \
                 mock.patch.object(harness.Runner, 'call', autospec=True, return_value=(0, '', 1)) as call, \
                 mock.patch.dict(os.environ, GALE_NO_TABLE='0'):
-            self.assertEqual(harness.main(['gate', '--paths', 'tools/appa_tx.py'], out=lambda _: None), 0)
+            self.assertEqual(harness.main(['gate', *GATE_CHECKS, '--paths', 'tools/appa_tx.py'], out=lambda _: None), 0)
             self.assertEqual(call.call_args.args[0].env['GALE_NO_TABLE'], '1')
             self.assertEqual(os.environ['GALE_NO_TABLE'], '0')
 
@@ -927,7 +984,7 @@ class Running(unittest.TestCase):
                     mock.patch.object(harness.preflight, 't1'), \
                     mock.patch.object(harness.Runner, 'walk', return_value=child) as walk:
                 output = []
-                self.assertEqual(harness.main(['gate', '--no-reuse', '--paths', 'tools/appa_tx.py'], out=output.append),
+                self.assertEqual(harness.main(['gate', *GATE_CHECKS, '--no-reuse', '--paths', 'tools/appa_tx.py'], out=output.append),
                                  0, output)
                 walk.assert_called_once()
                 self.assertTrue(expected.is_dir())
@@ -1011,7 +1068,7 @@ class Running(unittest.TestCase):
         old = 'c' * 40
         line = f'REFUSED: stations: gangleri: checkout differs (deployed {old[:12]}, checkout {head[:12]}): run --fresh first'
         # A gate for the full choice6 plan would refresh both stations before use.
-        for args in (['run', 't0', 't1', 'st:voice'], ['gate', '--paths', 'tools/prekey_check.py']):
+        for args in (['run', 't0', 't1', 'st:voice'], ['gate', *GATE_CHECKS, '--paths', 'tools/prekey_check.py']):
             output = []
             with mock.patch.object(harness.station_read, 'checkout', return_value=(old, [])), \
                     mock.patch.object(harness.station_read, 'only', side_effect=AssertionError), \
@@ -1020,7 +1077,7 @@ class Running(unittest.TestCase):
                     mock.patch.object(harness.RemoteT1, 'execute') as cloud:
                 rc = harness.main([args[0], '--remote', '--stations', *args[1:]], out=output.append)
             self.assertEqual(rc, 2)
-            self.assertEqual(output, [line])
+            self.assertEqual(output, ([line] if args[0] == 'run' else [*GATE_LINES, line]))
             slot.assert_not_called()
             batch.assert_not_called()
             cloud.assert_not_called()
@@ -1268,7 +1325,7 @@ class GateReuse(unittest.TestCase):
             return {t: ('FAIL' if fail_t0 and t == 't0' else 'PASS', 1, '') for t in tids}
 
         with mock.patch.object(harness.Runner, 'run_batch', side_effect=batch):
-            self.assertEqual(harness.main(['gate', '--base', self.base, *args], out=output.append), expected)
+            self.assertEqual(harness.main(['gate', *GATE_CHECKS, '--base', self.base, *args], out=output.append), expected)
         self.output = output
         return calls
 
@@ -1457,12 +1514,17 @@ class Remote(unittest.TestCase):
                       mock.patch.object(harness.test_slot, 'commit_tree', return_value='b' * 40),
                       mock.patch.object(harness, 'subprocess', run=self.archive,
                                         SubprocessError=subprocess.SubprocessError,
+                                        TimeoutExpired=subprocess.TimeoutExpired,
                                         CalledProcessError=subprocess.CalledProcessError),
                       mock.patch.object(harness.test_slot, 'acquire')):
             patch.start()
             self.addCleanup(patch.stop)
 
     def archive(self, cmd, **kwargs):
+        if cmd[-2:-1] == [str(ASSEMBLY[1] / 'check_harness.py')]:   # the layer check of a gate is real
+            return subprocess.run(cmd, **kwargs)
+        if cmd[:2] == ['git', '-C'] and cmd[3:5] == ['status', '--porcelain']:   # require_committed: the pinned checkout is clean
+            return subprocess.CompletedProcess(cmd, 0, stdout='', stderr='')
         if cmd[:2] == ['git', 'ls-remote']:
             self.assertEqual(cmd[3:], [self.archive_remote, 'refs/heads/feat/appliance-core'])
             return
@@ -1551,7 +1613,7 @@ class Remote(unittest.TestCase):
         with mock.patch.dict(os.environ, GALE_NO_TABLE='0'), \
                 mock.patch.object(mt, 'recording', record), \
                 mock.patch.object(harness, 'select', return_value=(['t1:appa-tx'], [])):
-            self.assertEqual(self.remote('gate', '--paths', 'tools/appa_tx.py'), 0)
+            self.assertEqual(self.remote('gate', *GATE_CHECKS, '--paths', 'tools/appa_tx.py'), 0)
             self.assertEqual(self.remote('run', '--no-table', '--no-reuse', 't1:appa-tx'), 0)
             self.assertEqual([path.read_bytes() for path in paths], before)
             local = directory / 'rows.jsonl'
@@ -1789,7 +1851,7 @@ class Remote(unittest.TestCase):
         self.assertNotIn('--station-tables', commands[0].split())
 
     def test_gate_runs_whole_bench_on_one_host(self):
-        self.assertEqual(self.remote('gate', '--paths', 'tools/test_slot.py'), 0)
+        self.assertEqual(self.remote('gate', *GATE_CHECKS, '--paths', 'tools/test_slot.py'), 0)
         self.assertEqual(self.bench_targets, ['t0', *all_units()])
         self.assertTrue((Path(harness.SUMMARY_DIR).parent / 'T0/last.json').exists())
         self.assertEqual(sum(c[0] == 'up' for c in self.calls), 1)
@@ -2222,6 +2284,194 @@ class SkipInputs(unittest.TestCase):
                     harness.preflight.unit('unit:sample', [path])
 
 
+class ChangeChecks(unittest.TestCase):
+    """Issue 58. The owner line check and the layer check run here, with the text of the pull request, because GitHub
+    Actions are off. The layer program of these tests is a small real script that refuses a tree holding a file named
+    VIOLATION: it tests what this command does with the answer of mARScom-contracts' check_harness.py. The run against
+    the real check_harness.py is in the report of the issue, not in this suite."""
+    CHECKER = ("import sys\nfrom pathlib import Path\n"
+               "bad = sorted(str(p) for p in Path(sys.argv[1]).rglob('VIOLATION'))\n"
+               "print('layer violation: ' + bad[0] if bad else 'layers ok')\nsys.exit(1 if bad else 0)\n")
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.root = self.tmp / 'root'
+        self.pins = make_assembly(self.root, self.CHECKER, {
+            'tools/a_step.py': 'STEP', 'tools/a_menu.sh': 'MENU', 'tools/a_page.py': 'PAGE'})
+        self.tree, self.source = self.root / 'station', self.root / 'mARScom-harness'
+        self.contracts = self.root / 'mARScom-contracts'
+        self.lines = []
+
+    def text(self, body):
+        path = self.tmp / 'pr.txt'
+        path.write_text(body)
+        return str(path)
+
+    def check(self, paths, body, command='check-change', drop=False):
+        argv = [command] + ([] if drop else ['--pr-text', self.text(body)]) + ['--paths', *paths]
+        with mock.patch.object(harness, 'local_scratch', return_value=str(self.tmp)), \
+                mock.patch.object(harness, 'assembly', lambda: REAL_ASSEMBLY(str(self.tree))):
+            return harness.main(argv, self.lines.append)
+
+    def refuses(self, why, paths=('tools/a_page.py',), body='A change.\n'):
+        self.lines.clear()
+        self.assertEqual(self.check(list(paths), body), 2)
+        self.assertTrue(any(why in line for line in self.lines), self.lines)
+        self.assertNotIn('PASS: layer check', self.lines)
+
+    def test_a_step_file_without_the_owner_line_is_refused(self):
+        for path in ('tools/a_step.py', 'tools/a_menu.sh'):
+            for body in ('A change.\n', 'Owner: agreed by someone\n', 'owner: agreed\n', ''):
+                with self.subTest(path=path, body=body):
+                    self.lines.clear()
+                    self.assertEqual(self.check([path], body), 2)
+                    self.assertTrue(any(line.startswith('REFUSED: owner line') for line in self.lines), self.lines)
+
+    def test_a_step_file_with_the_owner_line_passes(self):
+        for body in ('Text\nOwner: agreed\nmore\n', 'Owner: agreed\r\n'):
+            self.lines.clear()
+            self.assertEqual(self.check(['tools/a_step.py'], body), 0, self.lines)
+            self.assertIn('PASS: owner line', self.lines)
+
+    def test_a_change_of_other_files_needs_no_owner_line(self):
+        self.assertEqual(self.check(['tools/a_page.py', 'tools/other.py'], 'A change.\n'), 0, self.lines)
+
+    def test_a_layer_violation_is_refused_even_with_the_owner_line(self):
+        (self.tree / 'VIOLATION').write_text('')
+        self.assertEqual(self.check(['tools/a_step.py'], 'Owner: agreed\n'), 2)
+        self.assertTrue(any(line.startswith('REFUSED: layer check') for line in self.lines), self.lines)
+
+    def test_a_correct_change_passes_both(self):
+        self.assertEqual(self.check(['tools/a_page.py'], 'A change.\n'), 0, self.lines)
+        self.assertIn('PASS: owner line', self.lines)
+        self.assertIn('PASS: layer check', self.lines)
+
+    def test_gate_stops_before_any_plan_when_a_check_refuses(self):
+        with mock.patch.object(harness, 'do_run', return_value=0) as run, \
+                mock.patch.object(harness, 'select', return_value=([], [])) as select:
+            self.assertEqual(self.check(['tools/a_step.py'], 'A change.\n', command='gate'), 2)
+            run.assert_not_called()
+            select.assert_not_called()
+        self.assertTrue(any(line.startswith('REFUSED: owner line') for line in self.lines), self.lines)
+
+    def test_missing_inputs_refuse_and_never_pass(self):
+        (self.contracts / 'check_harness.py').unlink()
+        self.refuses('check_harness.py is not there')
+
+    def test_gate_without_the_pr_text_refuses_before_any_plan(self):
+        for command in ('check-change', 'gate'):
+            with self.subTest(command=command), mock.patch.object(harness, 'do_run', return_value=0) as run, \
+                    mock.patch.object(harness, 'select', return_value=([], [])) as select:
+                self.lines.clear()
+                self.assertEqual(self.check(['tools/a_page.py'], 'A change.\n', command=command, drop=True), 2)
+                run.assert_not_called()
+                select.assert_not_called()
+                self.assertTrue(any('--pr-text FILE required' in line for line in self.lines), self.lines)
+
+    def test_a_tree_missing_one_laid_file_is_refused(self):
+        (self.tree / LAID[-1]).unlink()
+        self.refuses(f'differ, first {LAID[-1]}')
+
+    def test_a_tree_with_one_changed_laid_file_is_refused(self):
+        with open(self.tree / LAID[-1], 'a') as changed:
+            changed.write('a line the station tree has and the harness checkout does not\n')
+        self.refuses(f'differ, first {LAID[-1]}')
+
+    def test_the_tree_is_compared_with_the_pinned_harness_checkout_not_with_itself(self):
+        # The gate runs from the tree, so this harness.py's own place is the tree: a harness file of the pinned
+        # checkout that the tree does not carry must still be found.
+        with open(self.source / LAID[0], 'a') as changed:
+            changed.write('# a line of the pinned harness that the tree does not carry\n')
+        write_pins(self.root, {**self.pins, 'mARScom-harness': commit_all(self.source)})
+        self.refuses(f'differ, first {LAID[0]}')
+
+    def test_a_dirty_pinned_harness_checkout_is_refused(self):
+        # HEAD is the pin, but an edit not committed would be the reference: refused, tracked or untracked.
+        for dirty in ('edit', 'new'):
+            with self.subTest(dirty=dirty):
+                if dirty == 'edit':
+                    with open(self.source / LAID[0], 'a') as changed:
+                        changed.write('# not committed\n')
+                    with open(self.tree / LAID[0], 'a') as changed:   # the tree equals the edited file
+                        changed.write('# not committed\n')
+                else:
+                    subprocess.run(['git', '-C', str(self.source), 'checkout', '-q', '--', LAID[0]], check=True)
+                    shutil.copyfile(Path(harness.REPO) / LAID[0], self.tree / LAID[0])
+                    (self.source / 'tools' / 'new_file.py').write_text('x')
+                self.refuses('uncommitted changes')
+                self.assertTrue(any(str(self.source) in line for line in self.lines), self.lines)
+
+    def test_a_dirty_contracts_checkout_is_refused(self):
+        for name in ('check_harness.py', 'v1/H.layers.json'):
+            with self.subTest(name=name):
+                with open(self.contracts / name, 'a') as changed:
+                    changed.write(' ')
+                self.refuses('uncommitted changes')
+                self.assertTrue(any(str(self.contracts) in line for line in self.lines), self.lines)
+                subprocess.run(['git', '-C', str(self.contracts), 'checkout', '-q', '--', name], check=True)
+        self.assertEqual(self.check(['tools/a_page.py'], 'A change.\n'), 0, self.lines)
+
+    def test_a_harness_checkout_that_is_the_tree_itself_is_refused(self):
+        shutil.rmtree(self.source)
+        self.source.symlink_to(self.tree, target_is_directory=True)
+        write_pins(self.root, {'mARScom-contracts': self.pins['mARScom-contracts'],
+                               'mARScom-harness': commit_all(self.tree)})
+        self.refuses('cannot be compared with itself')
+
+    def test_a_folder_that_is_not_an_assembly_is_refused(self):
+        elsewhere = lay_tree(self.tmp / 'elsewhere')
+        with self.assertRaises(harness.UsageError) as got:
+            REAL_ASSEMBLY(str(elsewhere))
+        self.assertIn('is not ROOT/station of an assembly', str(got.exception))
+        (self.root / harness.PINS).unlink()
+        self.refuses('is not ROOT/station of an assembly')
+
+    def test_a_checkout_off_its_pin_is_refused(self):
+        for name in ('mARScom-contracts', 'mARScom-harness'):
+            with self.subTest(name=name):
+                write_pins(self.root, {**self.pins, name: '0' * 40})
+                self.refuses(f'is not the checkout of {name} that {harness.PINS} pins')
+                write_pins(self.root, {key: sha for key, sha in self.pins.items() if key != name})
+                self.refuses(f'is not the checkout of {name} that {harness.PINS} pins (no pin)')
+                write_pins(self.root, self.pins)
+
+    def test_the_assembly_is_found_from_this_harness_py(self):
+        with mock.patch.object(harness, 'REPO', str(self.tree)):
+            self.assertEqual(REAL_ASSEMBLY(), (self.tree.resolve(), self.contracts.resolve(), self.source.resolve()))
+
+    def test_the_laid_files_are_what_git_lists_of_the_five_folders(self):
+        repo = self.tmp / 'checkout'
+        for name in ('tools/a.py', 'docs/b.md', 'src/not_laid.c', 'README.md'):
+            (repo / name).parent.mkdir(parents=True, exist_ok=True)
+            (repo / name).write_text('x')
+        subprocess.run(['git', 'init', '-q', str(repo)], check=True)
+        subprocess.run(['git', '-C', str(repo), 'add', '-f', '--', 'tools', 'docs', 'src', 'README.md'], check=True)
+        self.assertEqual(REAL_LAID_FILES(repo), ['docs/b.md', 'tools/a.py'])
+        subprocess.run(['git', '-C', str(repo), 'rm', '-q', '--cached', 'tools/a.py', 'docs/b.md'], check=True)
+        with self.assertRaises(harness.UsageError):
+            REAL_LAID_FILES(repo)
+
+    def test_the_layer_check_reads_the_tree_not_the_harness_checkout(self):
+        (self.source / 'VIOLATION').write_text('')   # not a laid file: only in the harness checkout
+        self.assertEqual(self.check(['tools/a_page.py'], 'A change.\n'), 0, self.lines)
+        self.assertIn('PASS: layer check', self.lines)
+
+    def test_a_layer_check_that_does_not_finish_is_refused_without_a_traceback(self):
+        real_run, timeout = subprocess.run, subprocess.TimeoutExpired('check_harness.py', 1)
+
+        def run(argv, *args, **kwargs):   # git of assembly() runs; the layer check does not finish
+            if str(argv[-1]) == str(self.tree.resolve()):
+                raise timeout
+            return real_run(argv, *args, **kwargs)
+        with mock.patch.object(harness.subprocess, 'run', run):
+            self.assertEqual(self.check(['tools/a_page.py'], 'A change.\n'), 2)
+        self.assertTrue(any(line.startswith('REFUSED: layer check: check_harness.py did not finish')
+                            for line in self.lines), self.lines)
+        self.assertNotIn('PASS: layer check', self.lines)
+
+
 class ParallelUnits(unittest.TestCase):
     def setUp(self):
         self.load = self.enterContext(mock.patch.object(harness.os, 'getloadavg', return_value=(0, 0, 0)))
@@ -2603,11 +2853,13 @@ import harness
 signal.signal(signal.SIGTERM, harness.terminate)
 signal.signal(signal.SIGINT, harness.terminate)
 harness.plan_preflight = lambda *args: None
+harness.laid_files = lambda source: LAID
+harness.assembly = lambda: tuple(map(__import__('pathlib').Path, ASSEMBLY))
 harness.Runner.walk = lambda *args: sys.argv[2:]
 harness.RemoteT1.execute = lambda *args: signal.pause()
 # --no-reuse: a real gate pass recorded for this tree (a re-gate) must not stand in for the fake walk.
-raise SystemExit(harness.main(['gate', '--no-reuse', '--paths', 'tools/harness.py', *sys.argv[1].split()]))
-"""
+raise SystemExit(harness.main(['gate', *GATE_CHECKS, '--no-reuse', '--paths', 'tools/harness.py', *sys.argv[1].split()]))
+""".replace('*GATE_CHECKS', '*' + repr(GATE_CHECKS)).replace('LAID', repr(LAID)).replace('ASSEMBLY', repr(tuple(map(str, ASSEMBLY))))
         for remote in ('', '--remote'):
             for signum in (signal.SIGTERM, signal.SIGKILL, signal.SIGINT):
                 with self.subTest(remote=remote, signum=signum):
