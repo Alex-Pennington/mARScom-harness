@@ -63,9 +63,8 @@ export function shownName(id: string, displayName: string | undefined): string {
 /** The suffix of a voice clip's file name by profile (v1/screen.md, Values the page shows). An unknown profile is an error. */
 export function clipSuffix(profile: string): string {
   const suffix: Record<string, string> = { 'codec2-700c': '.c2', 'melpe-600': '.melpe', 'melpe-1200': '.melpe', 'melpe-2400': '.melpe' };
-  const s = suffix[profile];
-  if (s === undefined) throw new Error(`the screen contract names no clip suffix for the voice profile ${profile}`);
-  return s;
+  if (!Object.prototype.hasOwnProperty.call(suffix, profile)) throw new Error(`the screen contract names no clip suffix for the voice profile ${profile}`);
+  return suffix[profile];
 }
 
 /** A station's screen: read by evaluating in the page, driven by trusted keys. */
