@@ -10,13 +10,15 @@
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { createConnection } from 'node:net';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Browser } from '@playwright/test';
 import { KioskRelay, RelayUI } from './relay';
 import { COMPOSE_READY_EXPR } from './roundtrip';
 import {
   ACTIVE_EXPR, body, decodeCheck, decodedId, MARK, optionsExpr, payloadModes, savePayload, sendInMode, TEMPLATE, valueExpr,
 } from './payload-air';
-import { keyExpr, lineApi, readyExpr, type Reply, type Station, type StationAPI, type StationUI } from './station';
+import {
+  ASKED_EXPR, keyExpr, lineApi, PlaywrightUI, readyExpr, yes, yesTag, type Reply, type Station, type StationAPI, type StationUI,
+} from './station';
 import { words } from './sheet';
 
 test.use({ screenshot: 'off', video: 'off', trace: 'off' });
@@ -103,8 +105,8 @@ const MODES = ['600S', '75S', '75L', '1200S'];
 const sid = (expr: string) => /data-testid=\\?"([^"\\]+)\\?"\]"?\)\?\.textContent/.exec(expr)?.[1];
 
 /** The stand-in page's key list (v1/key-list.md), by fixed name. Its keys are not the app's, so that a walk passes
- * only when it reads them from the list. */
-const KEYS = { 'fkeys.compose': 'F22', 'fkeys.outbox': 'F23', 'compose.template': 'Alt+9', 'compose.send': 'Ctrl+9', 'confirm.yes': 'j' };
+ * only when it reads them from the list; confirm.yes is y, the key that document gives it. */
+const KEYS = { 'fkeys.compose': 'F22', 'fkeys.outbox': 'F23', 'compose.template': 'Alt+9', 'compose.send': 'Ctrl+9', 'confirm.yes': 'y' };
 
 interface Faults {
   keysFirstMode?: boolean; decodesAs?: string; contentWrong?: boolean; heldBefore?: boolean; otherBytesSameId?: boolean;
@@ -396,5 +398,59 @@ test.describe('payload walk logic', () => {
     const r = await payloadModes(a, b, [], 2_000);
     expect(r.ok).toBe(false);
     expect(r.steps[0].error).toBe('the table lists no payload mode');
+  });
+});
+
+// ---- station.ts's own steps ---------------------------------------------------------------------------------------
+
+/** A page with one open question. Its list names listKey for confirm.yes, and only that key answers it. */
+function asking(listKey = 'y') {
+  const page = { question: 'Send it?' as string | null, tag: 'send-question', pressed: [] as string[] };
+  const ui: StationUI = {
+    kind: 'relay',
+    async evaluate<T>(expr: string): Promise<T> {
+      if (expr === keyExpr('confirm.yes')) return listKey as T;
+      if (expr === readyExpr('confirm.yes')) return (page.question ? 'true' : null) as T;
+      if (expr === ASKED_EXPR) return (page.question ? page.tag : null) as T;
+      return (sid(expr) === 'confirm' ? page.question : null) as T;
+    },
+    async key(k: string) { page.pressed.push(k); if (k === listKey) page.question = null; },
+    async type() {},
+    async capture() { return []; },
+  };
+  return { page, ui };
+}
+
+test.describe('station steps', () => {
+  test('a page that uses another key than y for yes fails the step', async () => {
+    for (const answer of [(ui: StationUI) => yes(ui, 'Send it?'), (ui: StationUI) => yesTag(ui, 'send-question')]) {
+      const { page, ui } = asking('j');
+      await expect(answer(ui)).rejects.toThrow('the question to close after y');
+      expect(page.pressed).toEqual(['y']);
+    }
+  });
+
+  test('a question that replaces the checked one during the wait is not answered', async () => {
+    for (const answer of [(ui: StationUI) => yes(ui, 'Send it?'), (ui: StationUI) => yesTag(ui, 'send-question')]) {
+      const { page, ui } = asking();
+      const read = ui.evaluate;
+      ui.evaluate = async <T>(expr: string): Promise<T> => {
+        const v = await read<T>(expr);
+        if (expr === readyExpr('confirm.yes')) Object.assign(page, { question: 'Erase it all?', tag: 'erase-question' });
+        return v;
+      };
+      await expect(answer(ui)).rejects.toThrow('is no longer the open one, y not pressed; open now "Erase it all?"');
+      expect(page.pressed).toEqual([]);
+    }
+  });
+
+  test('only the one core socket URL of the app is carried, and none for a page on that port', async () => {
+    const routed: unknown[] = [];
+    const page = { async routeWebSocket(match: unknown) { routed.push(match); }, async goto() {} };
+    const browser = { async newContext() { return { async newPage() { return page; } }; } } as unknown as Browser;
+    await PlaywrightUI.open(browser, 'http://127.0.0.1:1/');
+    expect(routed).toEqual([expect.stringMatching(/^ws:\/\/127\.0\.0\.1:\d+\/ws$/)]);
+    await PlaywrightUI.open(browser, String(routed[0]).replace('ws:', 'http:'));
+    expect(routed).toHaveLength(1);
   });
 });

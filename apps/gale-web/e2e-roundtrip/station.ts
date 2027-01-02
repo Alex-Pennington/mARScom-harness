@@ -3,15 +3,17 @@
 //  - PlaywrightUI: a browser Playwright starts (T1 on a real core --loopback-pair; T2 on a bench);
 //  - RelayUI (relay.ts): the kiosk's own chromium through gale-kiosk-walk-relay (T3), with only the
 //    calls that relay allows.
-// A key is found by its fixed name in the page's key list (mARScom-contracts v1/key-list.md). Testids, the question
-// words and the reply check still come from gale-web's source, and every API reply is checked against core-api.json as
-// it arrives, so a field read from the wrong place fails here, by name.
+// A key is found by its fixed name in the page's key list (mARScom-contracts v1/key-list.md); the y to a question is
+// that list's own y and is pressed as it stands. Testids, the question words, the core's socket URL and the reply check
+// still come from gale-web's source, and every API reply is checked against core-api.json as it arrives, so a field
+// read from the wrong place fails here, by name.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import { join } from 'node:path';
 import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 // ws, not the global: Node 20 (saga) has no global WebSocket; Node 22 does.
 import { WebSocket } from 'ws';
+import { CORE_WS_URL } from '../src/core/client';
 import { conform } from '../src/core/contract';
 import type { ContractCommand } from '../src/core/core-api.gen';
 import { tid } from '../src/testid';
@@ -174,27 +176,32 @@ export const ASKED_EXPR = `document.querySelector(${js(sel('confirm-question'))}
 
 /**
  * A keyboard y to the open question, then the question is gone. A y sooner than the panel arms is typed ahead and
- * dropped, so it waits for the key list to say y is ready, and 150 ms more.
+ * dropped, so it waits for the key list to say y is ready, and 150 ms more. The key is v1/key-list.md's y for
+ * confirm.yes, not one read from the list, so a page that uses another key fails. open() says whether the question that
+ * was checked is still the open one: another that replaced it meanwhile is not answered.
  */
-async function answerYes(ui: StationUI): Promise<void> {
+async function answerYes(ui: StationUI, what: string, open: () => Promise<boolean>): Promise<void> {
   const q = () => text(ui, 'confirm');
   await until('the key list says y answers the question', async () => (await ui.evaluate<string | null>(readyExpr('confirm.yes'))) === 'true', 10_000, q);
   await new Promise((r) => setTimeout(r, 150));
-  await press(ui, 'confirm.yes');
+  if (!(await open())) throw new Error(`the question ${what} is no longer the open one, y not pressed; open now ${js(await q())}`);
+  await ui.key('y');
   await until('the question to close after y', async () => (await q()) === null, 10_000, q);
 }
 
 /** Answer the open question yes, as an operator does: the question holds `words`, then y. */
 export async function yes(ui: StationUI, words: string): Promise<void> {
   const q = () => text(ui, 'confirm');
-  await until(`the question "${words}"`, async () => (await q())?.includes(words), 10_000, q);
-  await answerYes(ui);
+  const open = async () => (await q())?.includes(words) === true;
+  await until(`the question "${words}"`, open, 10_000, q);
+  await answerYes(ui, `"${words}"`, open);
 }
 
 /** As yes(), the question named by its sheet entry and not by its words. */
 export async function yesTag(ui: StationUI, tag: string): Promise<void> {
-  await until(`the question ${tag}`, async () => (await ui.evaluate<string | null>(ASKED_EXPR)) === tag, 10_000, () => text(ui, 'confirm'));
-  await answerYes(ui);
+  const open = async () => (await ui.evaluate<string | null>(ASKED_EXPR)) === tag;
+  await until(`the question ${tag}`, open, 10_000, () => text(ui, 'confirm'));
+  await answerYes(ui, tag, open);
 }
 
 /**
@@ -247,25 +254,26 @@ export class PlaywrightUI implements StationUI {
   constructor(readonly page: Page) {}
 
   /**
-   * A station's gale-web, served by its own core at url. The built app dials /ws on loopback at one port (its own
-   * station's core, the kiosk's case); the second station of a loopback pair serves on another port, so a socket its
-   * page dials at a port other than url's is carried to that core's own /ws, the page and its CSP unchanged.
+   * A station's gale-web, served by its own core at url. The built app dials CORE_WS_URL (its own
+   * station's core, the kiosk's case); the second station of a loopback pair serves on another
+   * port, so its page's socket is carried to that core's own /ws, the page and its CSP unchanged.
    */
   static async open(browser: Browser, url: string): Promise<PlaywrightUI> {
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
     const own = new URL(url);
-    const target = `ws://${own.host}/ws`;
-    const elsewhere = (u: URL) => u.hostname === '127.0.0.1' && u.pathname === '/ws' && u.search === '' && u.port !== own.port;
-    await page.routeWebSocket(elsewhere, (ws) => {
-      const core = new WebSocket(target);
-      const early: string[] = [];
-      core.onopen = () => { for (const m of early.splice(0)) core.send(m); };
-      core.onmessage = (m) => ws.send(String(m.data));
-      core.onclose = () => ws.close();
-      core.onerror = () => ws.close();
-      ws.onMessage((m) => { const t = typeof m === 'string' ? m : m.toString(); if (core.readyState === WebSocket.OPEN) core.send(t); else early.push(t); });
-      ws.onClose(() => core.close());
-    });
+    if (own.port !== new URL(CORE_WS_URL).port) {
+      const target = `ws://${own.host}/ws`;
+      await page.routeWebSocket(CORE_WS_URL, (ws) => {
+        const core = new WebSocket(target);
+        const early: string[] = [];
+        core.onopen = () => { for (const m of early.splice(0)) core.send(m); };
+        core.onmessage = (m) => ws.send(String(m.data));
+        core.onclose = () => ws.close();
+        core.onerror = () => ws.close();
+        ws.onMessage((m) => { const t = typeof m === 'string' ? m : m.toString(); if (core.readyState === WebSocket.OPEN) core.send(t); else early.push(t); });
+        ws.onClose(() => core.close());
+      });
+    }
     await page.goto(url);
     return new PlaywrightUI(page);
   }
