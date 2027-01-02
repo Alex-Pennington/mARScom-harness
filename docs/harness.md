@@ -270,6 +270,7 @@ can skip for that missing program.
 | `unit:ale` | `ALE_LINK` or `build/ale-link`, and `ale-scan` under `GALE_TEST_BUILD` or `build/`. |
 | `unit:ale-rx` | `ale-rx`, `ale_goertzel_test` and `make_ale_wav` in the test build. |
 | `unit:modem` | `appc_rx`, `appc_tx` and `appc_test` in the test build, and `m110_lan`, `m110a_rx`, `m110d_rx`, `m110d_tx` and `modem_tx_wav` under `local/modem-build/bin/`. |
+| `unit:modem`, `tests/test_mode_interop.py` | `MODE_INTEROP_APPC_BIN` (the test build) and `MODE_INTEROP_MODEM_BIN` (`local/modem-build/bin/`) are given when unset. The recordings are not in any repository: `MODE_INTEROP_APPC_DIR` (37 RM6 recordings) and `MODE_INTEROP_110D_DIR` (the Appendix D recordings 01 to 60) are taken from the run's environment, else from `~/.cache/greybeard-ale/recordings/rm6` and `.../t5-110d`. The preflight refuses a run when either folder is missing or short, so the file cannot skip for them. |
 | `unit:rx-offline` | `m110d_rx` and `m110d_tx` under `local/modem-build/bin/`, passed to `test_m110d_stream.py` as `M110D_BIN` unless it is set. `BIGBRAIN_BIN` has no default, because its programs come from both builds. Without it two `test_bigbrain.py` cases skip. |
 | `unit:radio`, `unit:scan-clock` | `ale-scan` in the test build. Scan-clock also needs `cat_audio_test` and `ale-rx`. |
 | `unit:core-services` | `ale-scan` and `ale-engine` under `build/` and the terminal's `GALE_BUILD` if set, `appc_rx` and `appc_tx` in the test build, and the rehearsal pair. |

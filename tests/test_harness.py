@@ -2267,6 +2267,55 @@ class SkipInputs(unittest.TestCase):
             'reencode_check.py': self.script_of('reencode_check.py')})
         self.assertLessEqual({'m110_lan', 'modem_tx_wav', 'm110a_rx'}, self.named('unit:modem', 'tests/test_live_110a.py'))
 
+    def interop_folders(self, root, rm6=37, t5=60):
+        """Stand-in folders with the names the file's discovery counts (empty files: the preflight only counts names)."""
+        Path(root, 'rm6').mkdir()
+        Path(root, 't5-110d').mkdir()
+        for i in range(rm6):
+            Path(root, 'rm6', f'RM6_110B_{i}_32kb.wav').write_bytes(b'')
+        for i in range(1, t5 + 1):
+            Path(root, 't5-110d', f'{i:02d}_case.wav').write_bytes(b'')
+
+    def test_the_mode_interop_file_gets_its_four_inputs_from_the_run_or_the_recordings_folder(self):
+        bins = os.path.join(harness.REPO, 'local', 'modem-build', 'bin')
+        with tempfile.TemporaryDirectory() as home:
+            recordings = Path(home, '.cache/greybeard-ale/recordings')
+            recordings.mkdir(parents=True)
+            self.interop_folders(recordings)
+            env, _ = self.env_of('tests/test_mode_interop.py', {'HOME': home, 'GALE_TEST_BUILD': '/test-build'})
+            self.assertEqual({k: v for k, v in env.items() if k.startswith('MODE_INTEROP_')}, {
+                'MODE_INTEROP_APPC_BIN': '/test-build', 'MODE_INTEROP_MODEM_BIN': bins,
+                'MODE_INTEROP_APPC_DIR': str(recordings / 'rm6'), 'MODE_INTEROP_110D_DIR': str(recordings / 't5-110d')})
+            env, _ = self.env_of('tests/test_mode_interop.py', {'HOME': home, 'MODE_INTEROP_APPC_DIR': '/given'})
+            self.assertEqual(env.get('MODE_INTEROP_APPC_DIR'), '/given')
+
+    def test_the_mode_interop_file_is_refused_without_its_inputs(self):
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as home:
+            Path(root, 'tests').mkdir()
+            Path(root, 'tests/test_mode_interop.py').write_text('')
+            recordings = Path(home, '.cache/greybeard-ale/recordings')
+            recordings.mkdir(parents=True)
+
+            def refusal(**given):
+                with mock.patch.object(harness.preflight, 'ROOT', Path(root)), mock.patch.object(harness.preflight, 'binary'), \
+                        mock.patch.dict(os.environ, dict(HOME=home, **given)):
+                    for name in ('MODE_INTEROP_APPC_DIR', 'MODE_INTEROP_110D_DIR', 'GALE_TEST_BUILD'):
+                        if name not in given:
+                            os.environ.pop(name, None)
+                    with self.assertRaises(harness.preflight.Refusal) as caught:
+                        harness.preflight.unit('unit:modem', ['tests/test_mode_interop.py'])
+                    return str(caught.exception)
+            self.assertIn('MODE_INTEROP_APPC_DIR', refusal())
+            self.interop_folders(recordings, rm6=36, t5=59)
+            self.assertIn('holds 36 RM6 recordings', refusal())
+            Path(recordings, 'rm6/RM6_110B_x_32kb.wav').write_bytes(b'')
+            self.assertIn('MODE_INTEROP_110D_DIR', refusal())
+            Path(recordings, 't5-110d/60_case.wav').write_bytes(b'')
+            with mock.patch.object(harness.preflight, 'ROOT', Path(root)), mock.patch.object(harness.preflight, 'binary'), \
+                    mock.patch.dict(os.environ, HOME=home):
+                wanted = {p.name for _, p, _ in harness.preflight.unit('unit:modem', ['tests/test_mode_interop.py'])}
+            self.assertEqual(wanted, {'appc_rx', 'appc_tx', 'm110_lan', 'm110a_rx', 'm110d_rx', 'm110d_tx'})
+
     def test_codec2_is_given_when_it_is_there_and_named_when_it_is_not(self):
         with tempfile.TemporaryDirectory() as bindir:
             for name in ('c2enc', 'c2dec'):

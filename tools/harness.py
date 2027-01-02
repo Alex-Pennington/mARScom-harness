@@ -673,6 +673,10 @@ class Runner:
                                 source = env.get(var) or default
                                 env[var] = installed_folder(os.path.join(tmp, 'installed-' + var.lower()),
                                                             [os.path.join(source, n) for n in names], scripts)
+                        elif key[1] == 'tests/test_mode_interop.py':
+                            # Each test skips without its input (the preflight refuses when one is missing).
+                            for name, value in preflight.interop_inputs(env).items():
+                                env.setdefault(name, value)
                         elif key[1] == 'tests/test_gale_tx.py':
                             # The real Appendix C loopback skips without the test build's pair.
                             for name in ('appc_tx', 'appc_rx'):
