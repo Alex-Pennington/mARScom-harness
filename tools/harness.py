@@ -33,7 +33,7 @@ Both include choice6 with --stations.
 """
 from concurrent.futures import ThreadPoolExecutor
 import ast
-from collections import Counter, deque
+from collections import Counter, deque, namedtuple
 import contextlib
 import hashlib
 import fnmatch
@@ -53,12 +53,16 @@ import time
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TOOLS)
-sys.path.insert(0, TOOLS)
-from harness_paths import MANIFEST, glob_re, load, run_files, target_paths  # noqa: E402,F401
-import harness_preflight as preflight  # noqa: E402
-import run_record  # noqa: E402
-import station_read  # noqa: E402
-import test_slot  # noqa: E402
+# Standalone receipt readers do not have the assembled station's runtime.
+# The CLI and installed imports still require every station dependency.
+if __name__ != '_harness_receipts':
+    sys.path.insert(0, TOOLS)
+    from harness_paths import MANIFEST, glob_re, load, run_files, target_paths  # noqa: E402,F401
+    import harness_preflight as preflight  # noqa: E402
+    import run_record  # noqa: E402
+    import station_read  # noqa: E402
+    import test_slot  # noqa: E402
+    from load_guard import UsageError, unit_workers, load_limit, LoadGuard, guarded_build  # noqa: E402,F401 (shared with T0)
 
 FIRST_SEND_NOTE = ("first-send-live is never an unattended queue step. Reboot needs a person at the host "
                    "to enter the disk passphrase on encrypted stations.")
@@ -67,9 +71,6 @@ T0_ONLY_SUMMARY = os.path.join(REPO, 'local', 'test-results', 'T0-only', 'last.j
 PASS, FAIL, HARNESS, REFUSED, NOT_RUN = 'PASS', 'FAIL', 'HARNESS', 'REFUSED', 'NOT RUN'
 UNIT_TIMEOUT = 900
 UNIT_WORKERS = 3
-
-
-from load_guard import UsageError, unit_workers, load_limit, LoadGuard, guarded_build  # noqa: E402,F401 (shared with T0)
 
 
 def local_scratch(env):
@@ -345,6 +346,157 @@ def check_bare_plans():
     return FAIL, '\n'.join([*problems, f'From the checkout run: {command}'])
 
 
+# Issue 56. Only the owner can admit an exception. Each entry binds
+# (target, file, 'Class.test_method', exact reported reason) to the approval rationale.
+ACCEPTED_UNIT_SKIPS = {}
+UnitSkips = namedtuple('UnitSkips', 'reasons accepted blocked accepted_reasons')
+
+
+def unit_skips(text, tid='', path=''):
+    """Match individual skips, never a class, a reason alone or an aggregate count."""
+    totals = re.findall(r'(?m)^(?:OK|FAILED) \(.*?\bskipped=(\d+)', text)
+    reasons, accepted, accepted_reasons = Counter(), {}, {}
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        before, marker, detail = line.partition('... skipped')
+        if not marker:
+            continue
+        reason = None
+        with contextlib.suppress(SyntaxError, ValueError):
+            if detail.strip().startswith(("'", '"')):
+                reason = ast.literal_eval(detail.strip())
+        if not isinstance(reason, str) or not reason.strip():
+            reasons['reason not read'] += 1
+            continue
+        reasons[reason] += 1
+        # unittest -v may put a test's description on the following line.
+        test = r'(test\w*) \((?:__main__\.)?(\w+)(?:\.\1)?\)'
+        match = re.fullmatch(test, before.rstrip())
+        if not match and index:
+            match = re.fullmatch(test, lines[index - 1])
+        if match:
+            name = f'{match[2]}.{match[1]}'
+            rationale = ACCEPTED_UNIT_SKIPS.get((tid, path, name, reason))
+            if isinstance(rationale, str) and rationale.strip():
+                accepted[name] = rationale
+                accepted_reasons[name] = reason
+
+    observed, reported = sum(reasons.values()), sum(map(int, totals))
+    if reported > observed:
+        reasons['reason not read'] += reported - observed
+    blocked = ''
+    if re.search(r'(?im)^\s*Ran 0 tests?\b|^No tests (?:were found|ran|collected)', text):
+        blocked = 'empty test discovery'
+    elif re.search(r'(?im)^\s*(?:SKIP(?:PED)?\b|NOT RUN\b)|\*\*\*(?:Skipped|Not Run)\b|'
+                   r'\b[1-9]\d* (?:tests? )?(?:skipped|did not run)\b|'
+                   r'^(?!(?:OK|FAILED) \().*\bskipped=[1-9]', text):
+        blocked = 'unidentified skip'
+    elif reported or observed:
+        ran = re.findall(r'(?m)^Ran (\d+) tests? in ', text)
+        if (reported != observed or len(totals) != 1 or len(accepted) != observed or
+                len(ran) != 1 or int(ran[0]) < observed or
+                not re.search(r'(?m)^OK \(skipped=\d+\)\s*\Z', text)):
+            blocked = f'{max(observed, reported)} skipped, missing approval or incomplete evidence'
+    return UnitSkips(reasons, accepted, blocked, accepted_reasons)
+
+
+
+def _unit_methods(module, classes):
+    """Discover definitions, including inherited methods, without importing a test."""
+    groups = {node.name: node for node in module.body if isinstance(node, ast.ClassDef)}
+
+    def methods(name, seen):
+        if name in seen or name not in groups:
+            return {}
+        cls = groups[name]
+        tests = {}
+        for base in cls.bases:
+            if isinstance(base, ast.Name):
+                tests.update(methods(base.id, seen | {name}))
+        for node in cls.body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith('test'):
+                tests[node.name] = None
+        return tests
+
+    names = []
+    for name, cls in groups.items():
+        # A plain mixin contributes its cases to each concrete TestCase.
+        if not cls.bases:
+            continue
+        for method in methods(name, set()):
+            key = name + '.' + method
+            if not classes or name in classes or key in classes:
+                names.append(key)
+    return names
+
+
+def unit_inventory(path, classes=()):
+    """Static Python unit plan. A script adapter has file evidence of its own."""
+    if not path.is_file():
+        return False, []
+    module = ast.parse(path.read_bytes(), filename=str(path))
+    calls = [n.func for n in ast.walk(module) if isinstance(n, ast.Call)]
+    runners = {n.attr for n in calls if isinstance(n, ast.Attribute)
+               and isinstance(n.value, ast.Name) and n.value.id == 'unittest'}
+    if not runners.intersection(('main', 'TextTestRunner')):
+        return False, []
+
+    # Split suites name their classes in TEST_PARTS. The source module's
+    # load_tests omits them, and each wrapper loads just its assigned part.
+    loaders = [n for n in module.body if isinstance(n, ast.FunctionDef) and n.name == 'load_tests']
+    part = None
+    for loader in loaders:
+        for node in ast.walk(loader):
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                    and node.func.attr == 'load_part' and isinstance(node.func.value, ast.Name)
+                    and len(node.args) == 2 and isinstance(node.args[1], ast.Constant)):
+                part = node.args[1].value
+                sibling = path.with_name(node.func.value.id + '.py')
+                module = ast.parse(sibling.read_bytes(), filename=str(sibling))
+    names = _unit_methods(module, classes)
+    if loaders:
+        for node in module.body:
+            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'TEST_PARTS'
+                                                    for t in node.targets):
+                parts = ast.literal_eval(node.value)
+                selected = set(parts[part]) if part is not None else set().union(*parts.values())
+                names = [n for n in names if (n.partition('.')[0] in selected) == (part is not None)]
+    return True, names
+
+
+def plan_units(runner, tids):
+    """Freeze the whole selection before dispatch, including files missing inputs."""
+    root = Path(getattr(runner, 'unit_root', REPO))
+    expected = getattr(runner, 'expected_units', {})
+    for tid in tids:
+        target = runner.m['by_id'][tid]
+        classes = target.get('classes', [])
+        for path in target['run']:
+            if (tid, path) in expected:
+                continue
+            unittest, methods = unit_inventory(root / path, classes)
+            expected[tid, path] = dict(target=tid, path=path, classes=classes, unittest=unittest, methods=methods)
+    if not expected or len(expected) == getattr(runner, 'published_units', 0):
+        return expected
+    cases = []
+    for (tid, path), item in expected.items():
+        case = f'{tid}/{path}'
+        cases.append(case)
+        cases.extend(f'{case}::{method}' for method in item['methods'])
+    data = json.dumps(dict(authority=AUTHORITY, files=list(expected.values()), cases=cases), indent=1) + '\n'
+    directories = {Path(getattr(runner, 'unit_summary', SUMMARY_DIR))}
+    if runner.env.get('GALE_UNIT_LOGS'):
+        directories.add(Path(runner.env['GALE_UNIT_LOGS']))
+    for folder in directories:
+        folder.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile('w', dir=folder, delete=False) as tmp:
+            tmp.write(data)
+        os.replace(tmp.name, folder / 'expected.json')
+    runner.expected_units = expected
+    runner.published_units = len(expected)
+    return expected
+
+
 class Runner:
     def __init__(self, m, slot_kind='worker', out=print, env=None):
         self.m, self.slot_kind, self.out = m, slot_kind, out
@@ -354,6 +506,7 @@ class Runner:
         self.record = None     # this run's record (tools/run_record.py)
         self.not_run = []      # (unit file, what it needs): the run is not complete
         self.skips = Counter()  # reason: the number of unit tests skipped for it
+        self.unittest_files = set()
 
     def check_interrupt(self):
         if self.interrupted:
@@ -440,25 +593,26 @@ class Runner:
                 raise UsageError(f'file_needs of {path}: no kind {kind}')
         return missing
 
-    def count_skips(self, text):
-        """Add the file's skipped tests: the number from unittest's last result line, the reasons from -v."""
-        total = re.findall(r'^(?:OK|FAILED) \(.*?skipped=(\d+)', text, re.M)
-        if not total:
-            return
-        reasons = [r[1] for r in re.findall(r'\.\.\. skipped ([\'"])(.*)\1$', text, re.M)][:int(total[-1])]
-        self.skips.update(reasons)
-        if int(total[-1]) > len(reasons):
-            self.skips['reason not read'] += int(total[-1]) - len(reasons)
+    def count_skips(self, text, tid='', path=''):
+        evidence = unit_skips(text, tid, path)
+        self.skips.update(evidence.reasons)
+        return evidence
 
     # Each returns {tid: (result, seconds, note)}.
     def run_unit(self, tids):
         tids = sorted(tids, key=self.m['order'].__getitem__)
         files = [(tid, f) for tid in tids for f in self.m['by_id'][tid]['run']]
+        expected = plan_units(self, tids)
         missing = {f: self.missing_needs(f) for _, f in files}
-        completed = self.unit_files([(tid, f) for tid, f in files if not missing[f]])
+        launched = [(tid, f) for tid, f in files if not missing[f]]
+        completed = self.unit_files(launched)
+        unknown = set(completed).difference(launched)
         res = {}
         for tid in tids:
             bad, starts, ends, notes, absent = [], [], [], [], False
+            if unknown:
+                bad.append(HARNESS)
+                notes.append(f'unexpected unit output: {sorted(unknown)}')
             for f in self.m['by_id'][tid]['run']:
                 if missing[f]:
                     needs = ', '.join(missing[f])
@@ -466,8 +620,18 @@ class Runner:
                     self.not_run.append((f, needs))
                     notes.append(f'{f}: NOT RUN, needs {needs}')
                     continue
+                if (tid, f) not in completed:
+                    absent = True
+                    notes.append(f'{f}: NOT RUN, missing unit output')
+                    continue
                 rc, text, start, end = completed[tid, f]
-                self.count_skips(text)
+                item = expected[tid, f]
+                skips = self.count_skips(text, tid, f)
+                if skips.blocked:
+                    absent = True
+                    notes.append(f'{f}: NOT RUN, {skips.blocked}')
+                for name, rationale in skips.accepted.items():
+                    notes.append(f'{f} {name}: accepted skip, {rationale}')
                 starts.append(start)
                 ends.append(end)
                 if rc is None:
@@ -477,7 +641,19 @@ class Runner:
                     bad.append(FAIL)
                     last = '\n'.join(text.splitlines()[-40:])
                     notes.append(f'{f} exit {rc}: {last}')
-            result = FAIL if FAIL in bad else HARNESS if bad else NOT_RUN if absent else PASS
+                elif not skips.blocked and item['unittest'] and not item['methods']:
+                    absent = True
+                    notes.append(f'{f}: NOT RUN, no statically selected unittest methods')
+                elif not skips.blocked and (item['unittest'] or (tid, f) in getattr(self, 'unittest_files', ())
+                        or re.search(r'(?m)^Ran [0-9]+ tests? in ', text)):
+                    # A zero exit cannot stand in for a complete unittest report.
+                    # Other adapters have different positive completion records.
+                    outcome, reason, _ = unit_observations(tid, f, rc, text, item['methods'], skips,
+                                                           require_unittest=True)
+                    if outcome != PASS:
+                        bad.append(outcome)
+                        notes.append(f'{f}: {outcome}, {reason}')
+            result = worst([*bad, NOT_RUN if absent else PASS])
             res[tid] = (result, round(max(ends) - min(starts), 1) if starts else 0, '; '.join(notes))
         return res
 
@@ -532,7 +708,7 @@ class Runner:
                             # gale_tx defaults to an installed backend. Use the unit build on a fresh host.
                             build = env.get('GALE_REHEARSE_BUILD') or Path.home() / '.cache/greybeard-ale/rehearse'
                             env.setdefault('GALE_M110A_TX_FILE', str(Path(build) / 'm110a_tx_file'))
-                        elif key[1] == 'tests/test_core_channels.py':
+                        elif key[1] in ('tests/test_core_channels.py', 'tests/test_operator_setup.py'):
                             # It starts the real core. Give it the one missing_needs checked.
                             build = env.get('GALE_REHEARSE_BUILD') or Path.home() / '.cache/greybeard-ale/rehearse'
                             env.setdefault('GALE_REHEARSE_CORE', str(Path(build) / 'appliance-core'))
@@ -551,7 +727,10 @@ class Runner:
                                 env.setdefault(name.upper(), os.path.join(
                                     env.get('GALE_TEST_BUILD') or os.path.join(REPO, 'build'), name))
                         with contextlib.suppress(OSError):    # -v gives the reason of each skipped test
-                            if 'unittest.main(' in (Path(REPO) / key[1]).read_text(errors='replace'):
+                            script = (Path(REPO) / key[1]).read_text(errors='replace')
+                            if 'unittest.main(' in script or 'unittest.TextTestRunner(' in script:
+                                self.unittest_files.add(key)
+                            if 'unittest.main(' in script:
                                 classes = ['-v', *classes]
                         p = test_slot.start_command([sys.executable, '-I', key[1], *classes], cwd=REPO,
                                                     env=dict(env, GALE_UNIT_WORKERS=str(capacity), GALE_LOAD_LIMIT=str(guard.limit)),
@@ -668,6 +847,7 @@ class Runner:
         raise UsageError(f'{tids[0]}: no kind {kind}')
 
     def run(self, plan, deferred=()):
+        plan_units(self, [tid for tid in plan if self.m['by_id'][tid]['kind'] == 'unit'])
         results = {}
         # A non-station target splits menu calls. Carry the T2 gate across
         # that boundary even when the plan omits intermediate dependencies.
@@ -733,19 +913,89 @@ def parse_steps(text):
     return got
 
 
+def worst(statuses):
+    """One precedence for installed targets, offline records and remote tiers."""
+    values = set(statuses)
+    return next((key for key in CODES if key in values), NOT_RUN)
+
+
 def exit_code(results):
-    rs = {r for r, _, _ in results.values()}
-    if FAIL in rs:
-        return 1
-    if HARNESS in rs:
-        return 5
-    if rs & {REFUSED, NOT_RUN}:
-        return 2
-    return 0
+    return CODES[worst(r for r, _, _ in results.values())] if results else 0
+
+
+ACCEPTED_SKIP = 'ACCEPTED SKIP'
+AUTHORITY = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+CODES = {'FAIL': 1, 'HARNESS': 5, 'REFUSED': 2, 'NOT RUN': 2, 'PASS': 0}
+
+
+def check_unit(text, names, skips=None, *, require_unittest=False):
+    """Find failures masked by a successful wrapper, or silent omissions at discovery."""
+    if re.search(r'(?m)^(?:FAIL(?:ED)?\b|ERROR\b|CASE .* rc=[1-9])|\.\.\. (?:FAIL|ERROR)$', text):
+        return 'FAIL', 'failure inside file'
+    skips = skips or unit_skips(text)
+    if skips.blocked:
+        return NOT_RUN, skips.blocked
+    ending = f'OK (skipped={len(skips.accepted)})' if skips.accepted else 'OK'
+    counts = re.findall(r'(?m)^Ran (\d+) tests? in ', text)
+    if counts or names:
+        if (len(counts) != 1 or int(counts[0]) < 1 or
+                names and int(counts[0]) != len(names) or
+                text.rstrip().splitlines()[-1:] != [ending]):
+            return 'HARNESS', 'test count or completion does not match plan'
+    elif require_unittest or not re.search(r'(?im)^100% tests passed, 0 tests failed out of [1-9]\d*\s*$', text):
+        return 'NOT RUN', 'no positive discovery evidence'
+    return 'PASS', ''
+
+
+def unit_observations(tid, path, rc, text, names, skips, *, require_unittest=False):
+    """Attach named evidence to one unit file using the runner's own skip decision."""
+    status, reason = check_unit(text, names, skips, require_unittest=require_unittest)
+    if rc is None:
+        status, reason = HARNESS, 'unit timeout'
+    elif rc:
+        status, reason = FAIL, f'unit exit {rc}'
+    # Python can emit an unclosed-file warning between the test ID and its result.
+    # Preserve the full log and check the original text for failures and skips above.
+    verbose = re.sub(r'(?m)(\.\.\. )[^\n]+:\d+: ResourceWarning: unclosed file [^\n]+\n'
+                     r'(?:[ \t]+[^\n]*\n)?ResourceWarning: Enable tracemalloc to get the object allocation traceback\n'
+                     r'(?=(?:ok|FAIL|ERROR)$)', r'\1', text)
+    methods = []
+    for method, cls, event in re.findall(
+            r'(?m)^(test\w*) \((?:[\w.]+?\.)?(\w+)(?:\.\1)?\)'
+            r'(?:(?:\n(?!test\w* \())?[^\n]*?\.\.\. (ok|FAIL|ERROR|skipped)\b)?',
+            verbose):
+        name = cls + '.' + method
+        if names and name not in names and status == PASS:
+            status, reason = HARNESS, 'unknown method evidence: ' + name
+        if not event:
+            if names and status == PASS:
+                status, reason = NOT_RUN, 'incomplete method evidence: ' + name
+            continue
+        if name in names:
+            outcome = {'ok': PASS, 'skipped': NOT_RUN}.get(event, FAIL)
+            if event == 'skipped' and name in skips.accepted and not skips.blocked:
+                outcome = ACCEPTED_SKIP
+                event = (skips.accepted[name], skips.accepted_reasons[name])
+            methods.append((name, outcome, event))
+    if names and status == PASS:
+        counts = Counter(n for n, _, _ in methods)
+        extra = counts - Counter(names)
+        absent = Counter(names) - counts
+        if extra:
+            status, reason = HARNESS, 'duplicate method evidence: ' + ', '.join(extra)
+        elif absent:
+            status, reason = NOT_RUN, 'missing method evidence: ' + ', '.join(absent)
+    return status, reason, methods
 
 
 def reusable_targets(m, plan):
     return [tid for tid in plan if m['by_id'][tid]['kind'] in ('tier', 'unit')]
+
+
+def unverified_skips(doc):
+    # Old summaries counted skips even when they returned PASS. They cannot
+    # establish which group skipped or that an exact exception was approved.
+    return isinstance(doc, dict) and bool(doc.get('skipped')) and doc.get('skip_policy') != AUTHORITY
 
 
 def target_passes(tid):
@@ -757,6 +1007,8 @@ def target_passes(tid):
         try:
             doc = json.loads(path.read_text())
         except (OSError, ValueError):
+            continue
+        if tid.startswith('unit:') and unverified_skips(doc):
             continue
         result = test_slot.tier_pass(doc, tid)
         if result:
@@ -804,6 +1056,7 @@ def write_summary(m, plan, results, wanted, seconds, out_dir=None, *, commit=Non
     doc = {'wanted': wanted, 'exit': rc, 'seconds': round(seconds, 1), 'targets': rows,
            'ended': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
     if skips:
+        doc['skip_policy'] = AUTHORITY
         doc['skipped'] = {'total': sum(skips.values()), 'reasons': dict(skips)}
     if not_run:
         doc['not_run'] = [{'file': f, 'needs': needs} for f, needs in sorted(set(not_run))]
@@ -1101,6 +1354,10 @@ done""")
                            or not isinstance(note, str) for status, secs, note in got.values())
                     or doc['exit'] != p.returncode or exit_code(got) != p.returncode):
                 raise ValueError('inconsistent remote harness summary')
+            if unverified_skips(doc):
+                for target, (status, seconds, note) in got.items():
+                    if target.startswith('unit:') and status == PASS:
+                        got[target] = (NOT_RUN, seconds, 'remote skips lack matching policy evidence')
             folders = {'T0' if t == 't0' else 'T0-only' for t in tids
                        if (t == 't0' or t.startswith('t0:')) and got[t][0] in (PASS, FAIL)}
             for folder in sorted(folders):
@@ -1382,8 +1639,7 @@ def run_plan(m, plan, wanted, slot_kind, out, runner, remote, reuse, notices, ch
         if 't1' in distant:
             # Match exit_code precedence, retaining the station phase's own row and diagnostics.
             cloud, local_tables = results['t1'], results[tables]
-            priority = (FAIL, HARNESS, REFUSED, NOT_RUN, PASS)
-            status = min((cloud[0], local_tables[0]), key=priority.index)
+            status = worst((cloud[0], local_tables[0]))
             notes = [cloud[2]]
             if local_tables[0] != PASS:
                 notes.append(f'{tables} {local_tables[0]}')

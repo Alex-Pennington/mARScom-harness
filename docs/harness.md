@@ -75,8 +75,17 @@ the end of the output (also in `local/test-results/harness/last.txt`):
   that target again. The list of what a file needs is `file_needs` in `tools/harness_targets.json`:
   `env:NAME` (a variable that names a file or folder), `rehearsal:VAR:PROGRAM` (a program of
   `scripts/rehearse_sis.sh`) and `user-systemd`.
-- **skipped tests** gives the number and each reason. A skipped test does not stop a PASS. Examine the
-  reasons. `conformance/test_summary_page.py` needs `GREYBEARD_PI_CLUSTER`, a checkout of greybeard-pi-cluster.
+- **skipped tests** gives the count and reasons. Under the [owner’s rule](https://github.com/Alex-Pennington/mARScom-harness/issues/56#issuecomment-8296679421),
+  a skipped test makes its unit group NOT RUN even if the test process exits zero. A failure or harness error
+  still takes precedence. Supply the missing input and rerun. For example, `conformance/test_summary_page.py`
+  requires a local `GREYBEARD_PI_CLUSTER` checkout.
+- Only the owner may approve an exception. The reviewed list `ACCEPTED_UNIT_SKIPS` in `tools/harness.py` is
+  empty. Each entry requires the exact target, file, method, reported reason and a nonempty approval rationale.
+  Counts alone, unknown reasons and incomplete discovery cannot qualify. An accepted skip remains in the
+  summary with its reason. There is no runtime option to add exceptions.
+- Before the first unit worker starts, the harness writes `expected.json` in the summary directory
+  and, if configured, in `GALE_UNIT_LOGS`. Each selected file has its class filters and expected
+  methods. A missing method, reasonless skip, unknown result or partial report cannot turn green.
 
 ## Appendix D receiver gate
 

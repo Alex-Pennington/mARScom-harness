@@ -141,6 +141,7 @@ def unit(tier, files):
         'test_harness_services.py': service_bins,
         # Each of these starts the real core.
         'test_core_channels.py': service_bins[:1],
+        'test_operator_setup.py': service_bins[:1],
         'test_gale_msg.py': service_bins[:1],
         'test_setup_never_keys.py': service_bins[:1],  # the practice case runs the core
         'test_gale_term.py': [*service_bins[:1], program('ale-scan', gale), program('ale-engine', gale)],
