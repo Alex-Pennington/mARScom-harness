@@ -1934,6 +1934,28 @@ class SkipPolicy(unittest.TestCase):
             self.assertIn(self.REVIEW, results[self.TARGET][2])
             self.assertEqual(self.runner.skips, {'missing input': 1})
 
+    def test_an_entry_matches_every_form_unittest_prints_for_the_test(self):
+        # A script path prints __main__; a module run prints the dotted module; older Pythons omit the method.
+        for printed in ('__main__.Example.test_missing', 'tests.test_sample.Example.test_missing',
+                        'test_sample.Example.test_missing', 'Example.test_missing', '__main__.Example',
+                        'tests.test_sample.Example'):
+            text = self.VERBOSE.replace('__main__.Example.test_missing', printed)
+            for same_line in (False, True):
+                if same_line:
+                    text = text.replace('\nTest description on the following line. ...', ' ...')
+                with self.subTest(printed=printed, same_line=same_line), \
+                        mock.patch.object(harness, 'ACCEPTED_UNIT_SKIPS', {self.KEY: self.REVIEW}):
+                    results = self.group(text)
+                    self.assertEqual((results[self.TARGET][0], harness.exit_code(results)), (harness.PASS, 0))
+                    self.assertIn(self.REVIEW, results[self.TARGET][2])
+
+    def test_a_near_miss_class_name_is_still_not_run(self):
+        for printed in ('__main__.XExample.test_missing', 'tests.test_sample.ExampleX.test_missing',
+                        'tests.Example_.test_missing', '__main__.test_missing', 'test_missing'):
+            text = self.VERBOSE.replace('__main__.Example.test_missing', printed)
+            with self.subTest(printed=printed), mock.patch.object(harness, 'ACCEPTED_UNIT_SKIPS', {self.KEY: self.REVIEW}):
+                self.assertEqual(self.group(text)[self.TARGET][0], harness.NOT_RUN)
+
     def test_an_entry_cannot_cross_targets_files_methods_or_reasons(self):
         for index in range(len(self.KEY)):
             key = list(self.KEY)

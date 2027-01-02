@@ -369,12 +369,20 @@ def unit_skips(text, tid='', path=''):
             continue
         reasons[reason] += 1
         # unittest -v may put a test's description on the following line.
-        test = r'(test\w*) \((?:__main__\.)?(\w+)(?:\.\1)?\)'
-        match = re.fullmatch(test, before.rstrip())
-        if not match and index:
-            match = re.fullmatch(test, lines[index - 1])
-        if match:
-            name = f'{match[2]}.{match[1]}'
+        # The harness runs `python -I path.py`, so unittest prints (__main__.Class.test_x). A file run as a
+        # module prints (package.module.Class.test_x); older Pythons omit the trailing .test_x. Take the last
+        # dotted parts, so Foo.test_x never matches XFoo.test_x.
+        name = None
+        for candidate in (before.rstrip(), lines[index - 1] if index else ''):
+            match = re.fullmatch(r'(test\w*) \(([\w.]+)\)', candidate)
+            if match:
+                parts = match[2].split('.')
+                if parts[-1] == match[1]:
+                    parts.pop()
+                if len(parts) >= 2 or parts[:1] not in ([], ['__main__']):
+                    name = f'{parts[-1]}.{match[1]}'
+                break
+        if name:
             rationale = ACCEPTED_UNIT_SKIPS.get((tid, path, name, reason))
             if isinstance(rationale, str) and rationale.strip():
                 accepted[name] = rationale
