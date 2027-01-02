@@ -185,11 +185,10 @@ def unit(tier, files):
                 # A supplied core bypasses the rehearsal build. Require the same source revision as that build.
                 require_client_revision(tier, local_core(tier), os.environ.get('GALE_CORE_COMMIT'))
             directory = ROOT / 'tests/contract'
-            for fixture in ('core-api.json', 'interfaces.json', 'guide-vectors.json'):
+            for fixture in ('core-api.json', 'core-requests.json', 'interfaces.json', 'guide-vectors.json',
+                            'services/mars.json'):
                 if not (directory / fixture).is_file():
                     raise Refusal(tier, f'contract fixture {fixture} missing', 'restore the candidate test inputs')
-            if not any((directory / 'services').glob('*.json')):
-                raise Refusal(tier, 'contract service fixture missing', 'restore the candidate test inputs')
         if Path(path).name == 'test_controller_layers.py':
             fixtures = ['test_gale_rx.py', 'test_gale_key.py', 'rt_stand.py', 'ft897_fake.py',
                         'fixtures/services/test-svc.json']

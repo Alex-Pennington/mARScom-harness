@@ -279,7 +279,8 @@ overridable with `GALE_REHEARSE_CORE` and `GALE_M110A_TX_FILE`.
 Run `python3 -IB tools/harness.py run unit:contracts-client --no-reuse` from the assembled tree.
 This offline target belongs to `units` and `core-services`. It starts its own loopback pair and checks the
 operator reads, guide and a rostered call-up through receipt. It takes no live address or radio inputs.
-The station tree alone cannot identify the paired core, so this target always runs again.
+Preflight requires the Contracts operator profile, API, request supplement, guide vectors and synthetic
+`services/mars.json` fixture. The station tree alone cannot identify the paired core, so this target always runs again.
 
 The default rehearsal build uses the candidate CI core ref. With a supplied `GALE_REHEARSE_CORE`,
 also give its full source commit as `GALE_CORE_COMMIT`. Preflight compares that declaration with

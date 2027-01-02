@@ -311,7 +311,8 @@ class PathMap(unittest.TestCase):
         for group in ('units', 'core-services'):
             self.assertEqual(harness.expand(self.m, [group]).count(target), 1)
         for item in (path, 'tests/contract/guide-vectors.json', 'tests/contract/interfaces.json',
-                     'tests/contract/core-api.json', 'tests/contract/services/example.json'):
+                     'tests/contract/core-api.json', 'tests/contract/core-requests.json',
+                     'tests/contract/services/mars.json', 'tests/contract/services/example.json'):
             self.assertEqual(harness.select(self.m, [item]), ([target], []), item)
         with tempfile.TemporaryDirectory() as tmp:
             runner = harness.Runner(self.m, env={'GALE_REHEARSE_BUILD': tmp})
