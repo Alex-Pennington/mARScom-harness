@@ -273,6 +273,12 @@ can skip for that missing program.
 | `unit:core-services` | `ale-scan` and `ale-engine` under `build/` and the terminal's `GALE_BUILD` if set, `appc_rx` and `appc_tx` in the test build, and the rehearsal pair. |
 | `unit:m110-modem-*` | CMake, g++, Make, CTest, NumPy and SciPy before the shared build. |
 
+`unit:keying-chain`, `unit:key-cut`, `unit:stuck-transmitter`, `unit:emcon-ends-links` and `unit:cut-chain` share T1's
+ports, so the harness runs them one after the other. That order holds inside one harness run only: a second run on the
+same computer waits for the lock inside its own 900 s, so do not start one. Run them before the freeze of a set that changes gale-key,
+gale-rx, ale-link, s5066-node, the message core, the EMCON or key part of the page, or these tests. For another set the
+last run on the same bytes counts, and the set's record names that run.
+
 The rehearsal pair is `appliance-core` and `m110a_tx_file` under
 `GALE_REHEARSE_BUILD` (default `~/.cache/greybeard-ale/rehearse`), individually
 overridable with `GALE_REHEARSE_CORE` and `GALE_M110A_TX_FILE`.
