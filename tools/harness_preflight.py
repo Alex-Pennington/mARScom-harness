@@ -139,8 +139,11 @@ def unit(tier, files):
         'test_s5066_6a.py': [program('ale-rx', override='ALE_RX'), program('m110a_rx', modem, 'M110A_RX', 'modem')],
         'test_rehearse_sis.py': service_bins,
         'test_harness_services.py': service_bins,
+        # Each of these starts the real core.
+        'test_core_channels.py': service_bins[:1],
+        'test_gale_msg.py': service_bins[:1],
         'test_setup_never_keys.py': service_bins[:1],  # the practice case runs the core
-        'test_gale_term.py': [program('ale-scan', gale), program('ale-engine', gale)],
+        'test_gale_term.py': [*service_bins[:1], program('ale-scan', gale), program('ale-engine', gale)],
         'test_m110d_stream.py': [program(n, modem, builder='modem') for n in ('m110d_rx', 'm110d_tx')],
         'test_reencode_serial.py': [*(program(n, test_build) for n in ('appc_rx', 'appc_tx')),
                                     *(program(n, modem, builder='modem') for n in ('m110d_rx', 'm110d_tx'))],
