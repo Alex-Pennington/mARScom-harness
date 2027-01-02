@@ -242,6 +242,7 @@
  ],
  "file_needs": {
   "conformance/test_summary_page.py": ["env:GREYBEARD_PI_CLUSTER"],
+  "tests/test_core_channels.py": ["rehearsal:GALE_REHEARSE_CORE:appliance-core"],
   "tests/test_rehearse_sis.py": ["rehearsal:GALE_REHEARSE_CORE:appliance-core", "rehearsal:GALE_M110A_TX_FILE:m110a_tx_file", "user-systemd"]
  },
  "targets": [
