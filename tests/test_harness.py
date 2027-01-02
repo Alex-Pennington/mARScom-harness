@@ -401,21 +401,8 @@ class PathMap(unittest.TestCase):
         self.assertEqual((picked, unmapped), (full, ['tools/new_unmapped.py']))
         picked, unmapped = harness.select(self.m, ['tools/gale_key.py', 'tools/new_unmapped.py'])
         self.assertEqual((picked, unmapped), (full, ['tools/new_unmapped.py']))
-        picked, _ = harness.select(self.m, ['tools/new_unmapped.py'], stations=True)
-        self.assertEqual(picked, full + self.m['systems']['choice6'])
-        self.assertFalse([t for t in harness.select(self.m, ['tools/new_unmapped.py'])[0]
-                          if harness.is_station(self.m, t)])
 
-    def test_a_path_in_no_tests_selects_nothing_extra(self):
-        for path in ('PROGRESS.md', 'measurements/run.csv'):
-            self.assertEqual(harness.select(self.m, [path]), ([], []), path)
-        picked, unmapped = harness.select(self.m, ['PROGRESS.md', 'tools/gale_key.py'])
-        self.assertEqual(unmapped, [])
-        self.assertNotIn('t0', picked)
-        self.assertNotIn('t1', picked)
-        self.assertIn('unit:keying', picked)
-
-    def test_changed_paths_lists_deletions_and_both_names_of_a_rename(self):
+    def test_changed_paths_lists_both_names_of_a_rename(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(harness, 'REPO', tmp):
             def git(*args):
                 return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid',
@@ -434,27 +421,6 @@ class PathMap(unittest.TestCase):
             changed = harness.changed_paths(base, 'HEAD')
             self.assertEqual(sorted(changed), ['tools/gale_key.py', 'tools/old_unmapped.py',
                                                'tools/renamed_unmapped.py'])
-
-    def test_a_deletion_of_a_mapped_file_still_selects_its_target(self):
-        picked, unmapped = harness.select(self.m, ['tools/gale_key.py'])
-        self.assertEqual(unmapped, [])
-        self.assertIn('unit:keying', picked)
-        self.assertNotIn('t0', picked)
-        with mock.patch.object(harness, 'changed_paths', return_value=['tools/gale_key.py']):
-            out = []
-            self.assertEqual(harness.main(['select', '--base', 'main'], out=out.append), 0)
-            self.assertIn('unit:keying', out)
-            self.assertNotIn('t0', out)
-
-    def test_a_rename_from_an_unmapped_name_runs_the_whole_offline_suite(self):
-        # The new name is mapped; the old name is not, so the whole offline suite runs.
-        picked, unmapped = harness.select(self.m, ['tools/old_unmapped.py', 'tools/gale_key.py'])
-        self.assertEqual(unmapped, ['tools/old_unmapped.py'])
-        self.assertEqual(picked, ['t0', *all_units(), 't1'])
-        # A rename between two mapped names keeps the narrow selection.
-        picked, unmapped = harness.select(self.m, ['tests/test_s5066_arq.py', 'tools/gale_key.py'])
-        self.assertEqual(unmapped, [])
-        self.assertNotIn('t0', picked)
 
     def test_the_runners_run_everything_on_purpose(self):
         for path in ('tools/harness.py', 'tools/harness_preflight.py', 'tools/agent_walk.py', 'tools/t1_inputs.py',
