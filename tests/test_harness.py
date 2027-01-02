@@ -303,6 +303,31 @@ class PathMap(unittest.TestCase):
     def setUp(self):
         self.m = harness.load()
 
+    def test_contract_client_runs_once_and_needs_the_real_core(self):
+        target = 'unit:contracts-client'
+        path = 'tests/test_core_client.py'
+        self.assertEqual(self.m['by_id'][target]['run'], [path])
+        self.assertEqual(self.m['file_needs'][path], ['rehearsal:GALE_REHEARSE_CORE:appliance-core'])
+        for group in ('units', 'core-services'):
+            self.assertEqual(harness.expand(self.m, [group]).count(target), 1)
+        for item in (path, 'tests/contract/guide-vectors.json', 'tests/contract/interfaces.json',
+                     'tests/contract/core-api.json', 'tests/contract/services/example.json'):
+            self.assertEqual(harness.select(self.m, [item]), ([target], []), item)
+        with tempfile.TemporaryDirectory() as tmp:
+            runner = harness.Runner(self.m, env={'GALE_REHEARSE_BUILD': tmp})
+            self.assertIn('appliance-core', runner.missing_needs(path)[0])
+            with mock.patch.dict(os.environ, {'GALE_REHEARSE_CORE': '', 'GALE_REHEARSE_BUILD': tmp}):
+                programs = harness.preflight.unit(target, [path])
+            self.assertEqual(programs, [(target, Path(tmp, 'appliance-core'), 'rehearsal')])
+
+    def test_contract_client_refuses_incomplete_evidence_and_wrong_revisions(self):
+        for evidence in ('', 'Ran 0 tests in 0s\nOK', 'Ran 3 tests in 1s\nOK', 'Ran 4 tests in 1s\nOK (skipped=1)'):
+            self.assertFalse(harness.contract_client_complete(evidence))
+        for supplied in (None, 'other'):
+            with self.assertRaisesRegex(harness.preflight.Refusal, 'expected core candidate, supplied ' +
+                                        (supplied or 'unknown')):
+                harness.preflight.require_client_revision('unit:contracts-client', 'candidate', supplied)
+
     def test_a_module_maps_to_its_tests(self):
         picked, unmapped = harness.select(self.m, ['tools/gale_key.py'])
         self.assertEqual(unmapped, [])
