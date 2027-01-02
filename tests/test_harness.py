@@ -404,7 +404,7 @@ class PathMap(unittest.TestCase):
 
     def test_the_runners_run_everything_on_purpose(self):
         for path in ('tools/harness.py', 'tools/harness_preflight.py', 'tools/agent_walk.py', 'tools/t1_inputs.py',
-                     'tools/test_slot.py', 'scripts/test-menu.sh'):
+                     'tools/test_slot.py', 'scripts/test-menu.sh', 'tools/idle_cpu_leg.py'):
             self.assertEqual(harness.select(self.m, [path]), (['t0', *all_units(), 't1'], []), path)
         out = []
         self.assertEqual(harness.main(['select', '--paths', 'tools/test_slot.py'], out=out.append), 0)

@@ -74,6 +74,7 @@
   "plans/*"
  ],
  "run_everything": [
+  "tools/idle_cpu_leg.py",
   "tests/check_layers.py", "tests/layers.json", "tests/route_scratch.py",
   "tests/test_payload.py", "tests/test_slot_boundaries.py", "tools/modem_payload.py",
   "station_private/config.json",
