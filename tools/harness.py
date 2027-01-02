@@ -9,8 +9,8 @@ tools/harness_targets.json; nothing here names a test.
     harness.py preflight NAME... [--chain] [--stations] [--slot gate|worker|choice6] [--remote]
     harness.py run NAME... [--unit-workers N] [--no-reuse] [--no-table] [--chain] [--stations] [--slot gate|worker|choice6] [--remote]
     harness.py select (--base REF [--head REF] | --paths FILE...) [--stations]
-    harness.py check-change (--base REF [--head REF] | --paths FILE...) --pr-text FILE --contracts DIR --tree DIR
-    harness.py gate --pr-text FILE --contracts DIR --tree DIR [--unit-workers N] [--no-reuse] (--base REF [--head REF] | --paths FILE...) [--stations] [--slot gate|worker|choice6] [--remote]
+    harness.py check-change (--base REF [--head REF] | --paths FILE...) --pr-text FILE
+    harness.py gate --pr-text FILE [--unit-workers N] [--no-reuse] (--base REF [--head REF] | --paths FILE...) [--stations] [--slot gate|worker|choice6] [--remote]
 
 A NAME is a target (t0:build, unit:ale, t1:pair, st:ale, t0, t1), a component (ale, modem, ...) or a system
 (roundtrip, ale-to-5066, choice6, daily). Run alone, a name runs just its own targets; --chain runs what
@@ -300,50 +300,68 @@ LAYER_TIMEOUT = 900
 
 
 LAID_FOLDERS = ('tools', 'tests', 'scripts', 'docs', 'apps')   # what .github/workflows/harness.yml lays on the station
-STATION_MARKER = 'CMakeLists.txt'   # the root of the greybeard-ale-public clone that station-tree.py builds the tree on; this repo has none
+PINS = 'station-pins.txt'
 
 
-def laid_files():
-    """The files the workflow copies onto the station: `git ls-files tools tests scripts docs apps` of this checkout."""
-    done = subprocess.run(['git', 'ls-files', '-z', '--', *LAID_FOLDERS], cwd=REPO, capture_output=True)
+def assembly(repo=None):
+    """(tree, contracts, harness) of the assembly this harness.py runs in. The set runs the harness from the assembled
+    tree: idx/suite-harness.sh of mARScom checks the assembly root with check-candidate.py and runs tools/harness.py in
+    ROOT/station, and idx/prepare-suite.sh leaves at ROOT a checkout of each repository of station-pins.txt and a copy
+    of that file. So the tree is this repository, and the contracts and the harness files to compare it with are the
+    pinned checkouts beside it: the tree is never compared with itself. Refused when any of it is not so."""
+    tree = Path(repo or REPO).resolve()
+    root = tree.parent
+    if tree.name != 'station' or not (root / PINS).is_file():
+        raise UsageError(f'check-change: {tree} is not ROOT/station of an assembly (no {root / PINS}): run it from '
+                         f'the assembled tree, as idx/suite-harness.sh runs the harness')
+    pins = dict(line.split()[:2] for line in (root / PINS).read_text(encoding='utf-8').splitlines() if line.strip())
+    found = []
+    for name in ('mARScom-contracts', 'mARScom-harness'):
+        path = (root / name).resolve()
+        done = subprocess.run(['git', '-C', str(path), 'rev-parse', 'HEAD'], capture_output=True, text=True)
+        if name not in pins or done.returncode or done.stdout.strip() != pins[name]:
+            raise UsageError(f'check-change: {root / name} is not the checkout of {name} that {PINS} pins '
+                             f'({pins.get(name, "no pin")})')
+        found.append(path)
+    contracts, harness_files = found
+    if harness_files == tree:
+        raise UsageError(f'check-change: the harness checkout {root / "mARScom-harness"} is the tree itself: the tree '
+                         f'cannot be compared with itself')
+    return tree, contracts, harness_files
+
+
+def laid_files(source):
+    """The files the workflow copies onto the station: `git ls-files tools tests scripts docs apps` of source."""
+    done = subprocess.run(['git', 'ls-files', '-z', '--', *LAID_FOLDERS], cwd=source, capture_output=True)
     names = sorted(name.decode() for name in done.stdout.split(b'\0') if name)
     if done.returncode or not names:
-        raise UsageError(f'--tree: git ls-files {" ".join(LAID_FOLDERS)} in {REPO} gives no files: run this harness.py '
-                         f'from a checkout of the harness repository')
+        raise UsageError(f'check-change: git ls-files {" ".join(LAID_FOLDERS)} in {source} gives no files')
     return names
 
 
-def check_tree(tree):
-    """--tree is the assembled station tree with the harness files laid on top, as .github/workflows/harness.yml
-    builds it. Every file the workflow lays on (laid_files) must be in it and byte-equal, and it must carry station
-    content that this repository does not (STATION_MARKER): the harness repository alone, or a folder with a copied
-    harness.py, is refused."""
-    root = Path(tree)
-    if not root.is_dir():
-        raise UsageError(f'--tree {tree} is not a directory: --tree names the assembled station tree')
-    wrong = [name for name in laid_files()
-             if not (root / name).is_file() or (root / name).read_bytes() != (Path(REPO) / name).read_bytes()]
+def check_tree(tree, source):
+    """Every file the workflow lays on the station (laid_files of the harness checkout source) is in tree and
+    byte-equal: check_harness.py then reads the tree with these harness files on top, as the workflow does."""
+    wrong = [name for name in laid_files(source)
+             if not (tree / name).is_file() or (tree / name).read_bytes() != (source / name).read_bytes()]
     if wrong:
-        raise UsageError(f'--tree {tree}: {len(wrong)} harness files are missing or differ, first {wrong[0]}: lay the '
-                         f'harness files (tools tests scripts docs apps) over the assembled tree first')
-    if not (root / STATION_MARKER).is_file():
-        raise UsageError(f'--tree {tree}: no {STATION_MARKER} at its root: it is not the assembled station tree '
-                         f'(the harness repository alone is refused)')
-    return root
+        raise UsageError(f'check-change: {len(wrong)} harness files of {source} are missing from the tree {tree} or '
+                         f'differ, first {wrong[0]}')
 
 
-def change_checks(changed, body, contracts, tree, out):
+def change_checks(changed, body, out):
     """Issue 58. The two checks that .github/workflows/harness.yml names, run here before a merge because GitHub Actions
-    are off. changed: the paths of the change. body: the text of the pull request. contracts: a checkout of
-    mARScom-contracts (v1/H.layers.json and check_harness.py). tree: the assembled station tree with the harness
-    files on top (the workflow's suite/station); check_harness.py reads that tree, not this repository.
+    are off. changed: the paths of the change. body: the text of the pull request. The tree, the contracts
+    (v1/H.layers.json and check_harness.py) and the harness files come from assembly(); check_harness.py reads the
+    tree.
     0 when both pass, else 2: a STEP or MENU file changed and the text has no line "Owner: agreed" (a mark, not a
     proof), or check_harness.py refuses the tree or does not finish in LAYER_TIMEOUT seconds."""
-    layers, checker = Path(contracts) / 'v1' / 'H.layers.json', Path(contracts) / 'check_harness.py'
+    tree, contracts, source = assembly()
+    layers, checker = contracts / 'v1' / 'H.layers.json', contracts / 'check_harness.py'
     for needed in (layers, checker):
         if not needed.is_file():
-            raise UsageError(f'check-change: {needed} is not there: --contracts names a checkout of mARScom-contracts')
-    tree = check_tree(tree)
+            raise UsageError(f'check-change: {needed} is not there')
+    check_tree(tree, source)
     modules = json.loads(layers.read_text(encoding='utf-8'))['modules']
     marked = sorted(name for name in changed if modules.get(name) in ('STEP', 'MENU'))
     for name in marked:
@@ -1616,7 +1634,7 @@ def parse(argv):
         raise UsageError(__doc__.strip().split('\n\n')[1])
     cmd, rest = argv[0], argv[1:]
     opt = {'chain': False, 'stations': False, 'slot': 'worker', 'base': None, 'head': None, 'paths': None,
-           'names': [], 'json': False, 'pr_text': None, 'contracts': None, 'tree': None}
+           'names': [], 'json': False, 'pr_text': None}
     opt['workers'] = None
     opt['no_table'] = cmd == 'gate'
     opt['no_reuse'] = False
@@ -1641,7 +1659,7 @@ def parse(argv):
             opt['stations'] = True
         elif a == '--json':
             opt['json'] = True
-        elif a in ('--slot', '--base', '--head', '--pr-text', '--contracts', '--tree'):
+        elif a in ('--slot', '--base', '--head', '--pr-text'):
             if not rest:
                 raise UsageError(f'{a} takes a value')
             opt[a[2:].replace('-', '_')] = rest.pop(0)
@@ -1688,11 +1706,8 @@ def main(argv=None, out=None):
         if cmd in ('check-change', 'gate'):
             # The owner line and the layer check guard the merge here, with GitHub Actions off. There is no way
             # to run either command without them.
-            absent = [f'--{name.replace("_", "-")}' for name in ('pr_text', 'contracts', 'tree') if not opt[name]]
-            if absent:
-                raise UsageError(f'{cmd}: {", ".join(absent)} required: --pr-text FILE, --contracts DIR (a checkout '
-                                 f'of mARScom-contracts) and --tree DIR (the assembled station tree with the harness '
-                                 f'files on top) always go together')
+            if not opt['pr_text']:
+                raise UsageError(f'{cmd}: --pr-text FILE required: the text of the pull request, for the owner line')
             if opt['paths'] is not None:
                 changed = opt['paths']
             elif opt['base']:
@@ -1703,7 +1718,7 @@ def main(argv=None, out=None):
                 body = Path(opt['pr_text']).read_text(encoding='utf-8')
             except (OSError, ValueError) as exc:
                 raise UsageError(f'{cmd}: cannot read the pull request text: {exc}') from None
-            refused = change_checks(changed, body, opt['contracts'], opt['tree'], out)
+            refused = change_checks(changed, body, out)
             if cmd == 'check-change' or refused:
                 return refused
         if cmd == 'check-path-map':
