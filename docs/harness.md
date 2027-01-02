@@ -106,7 +106,7 @@ report in place.
 |---|---|---|
 | local | `bare-plans` | compare channel and service plans with both local station bare sets |
 | unit | `unit:ale`, `unit:5066`, ... | the component's `tests/test_*.py` files T0 does not run, each `python3 -I` |
-| t0 | `t0:build`, `t0:key-path`, ... | one T0 check: `agent_walk.py t0 --only ID` (neighbours share one call) |
+| t0 | `t0:build`, `t0:testids`, ... | one T0 check: `agent_walk.py t0 --only ID` (neighbours share one call) |
 | t1 | `t1:pair`, `t1:appa-tx`, ... | one T1 case: `agent_walk.py t1 --CASE` |
 | station | `st:ale`, `st:emcon`, ... | one choice 6 step on Gangleri and Har: `scripts/test-menu.sh steps NAME...` |
 | tier | `t0`, `t1` | the whole tier, as before (its result can be reused by Git tree) |
