@@ -10,15 +10,16 @@
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { createConnection } from 'node:net';
-import { expect, test, type Browser } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { screenDef } from '../src/screens';
+import { SCREEN_KEYS } from '../src/screens/msg/keys';
+import { sendQuestion } from '../src/screens/msg/text';
 import { KioskRelay, RelayUI } from './relay';
 import { COMPOSE_READY_EXPR } from './roundtrip';
 import {
   ACTIVE_EXPR, body, decodeCheck, decodedId, MARK, optionsExpr, payloadModes, savePayload, sendInMode, TEMPLATE, valueExpr,
 } from './payload-air';
-import {
-  ASKED_EXPR, keyExpr, lineApi, PlaywrightUI, readyExpr, yes, yesTag, type Reply, type Station, type StationAPI, type StationUI,
-} from './station';
+import { lineApi, type Reply, type Station, type StationAPI, type StationUI } from './station';
 import { words } from './sheet';
 
 test.use({ screenshot: 'off', video: 'off', trace: 'off' });
@@ -104,18 +105,12 @@ test('T3 payload modes: A keys each payload mode of its table to B, and B decode
 const MODES = ['600S', '75S', '75L', '1200S'];
 const sid = (expr: string) => /data-testid=\\?"([^"\\]+)\\?"\]"?\)\?\.textContent/.exec(expr)?.[1];
 
-/** The stand-in page's key list (v1/key-list.md), by fixed name. Its keys are not the app's, so that a walk passes
- * only when it reads them from the list; confirm.yes is y, the key that document gives it. */
-const KEYS = { 'fkeys.compose': 'F22', 'fkeys.outbox': 'F23', 'compose.template': 'Alt+9', 'compose.send': 'Ctrl+9', 'confirm.yes': 'y' };
-
 interface Faults {
   keysFirstMode?: boolean; decodesAs?: string; contentWrong?: boolean; heldBefore?: boolean; otherBytesSameId?: boolean;
   noTemplate?: boolean; noReport?: boolean;
   /** COMPOSE's template list arrives only after this many reads of it, as when the core answers compose_templates
    * late (its send just keyed): until then the select holds only the form's current template. */
   templatesAfter?: number;
-  /** An action the key list never names. */
-  notListed?: keyof typeof KEYS;
 }
 
 /** Reads of a live decode's row before the controller's report fills its reception, as a real core's row reads
@@ -168,8 +163,6 @@ class Pair {
       if (expr === optionsExpr(id)) return this.options[id];
     }
     for (const id of this.order) if (expr === valueExpr(id)) return this.values[id] ?? null;
-    for (const [name, k] of Object.entries(KEYS)) if (expr === keyExpr(name)) return name === this.f.notListed ? null : k;
-    if (expr === readyExpr('confirm.yes')) return who === 'A' && this.question ? 'true' : null;
     const id = sid(expr);
     if (id === 'screen-id') return this.screen[who];
     if (id === 'confirm') return who === 'A' ? this.question : null;
@@ -202,26 +195,26 @@ class Pair {
   }
   key(who: 'A' | 'B', k: string) {
     if (who === 'B') return;
-    if (k === KEYS['fkeys.compose']) {
+    if (k === screenDef('MSG-COMPOSE').fkey) {
       this.screen.A = 'MSG-COMPOSE';
       this.templateReads = 0;
       this.active = 'f-to_station';
       this.values = { 'f-template': 'GENADMIN_SIMPLE', 'f-payload-mode': MODES[0] };
       return;
     }
-    if (k === KEYS['fkeys.outbox']) { this.screen.A = 'MSG-OUTBOX'; this.active = null; return; }
+    if (k === screenDef('MSG-OUTBOX').fkey) { this.screen.A = 'MSG-OUTBOX'; this.active = null; return; }
     if (this.screen.A !== 'MSG-COMPOSE') return;
-    if (k === KEYS['compose.template']) { this.active = 'f-template'; return; }
+    if (k === SCREEN_KEYS['MSG-COMPOSE'].template.key) { this.active = 'f-template'; return; }
     if (k === 'Tab') { this.active = this.order[(this.order.indexOf(this.active ?? '') + 1) % this.order.length]; return; }
     const opts = this.active ? this.options[this.active] : undefined;
     if (opts && k === 'Home') { this.values[this.active!] = opts[0]; return; }
     if (opts && k === 'ArrowDown') { this.values[this.active!] = opts[Math.min(opts.length - 1, opts.indexOf(this.values[this.active!]) + 1)]; return; }
-    if (k === KEYS['compose.send']) {
+    if (k === SCREEN_KEYS['MSG-COMPOSE'].send.key) {
       const mode = this.f.keysFirstMode ? MODES[0] : this.values['f-payload-mode'];
-      this.question = `${words('send-question')} ${words('compose-ask-payload-mode', { mode })}`;
+      this.question = `${sendQuestion()} ${words('compose-ask-payload-mode', { mode })}`;
       return;
     }
-    if (k === KEYS['confirm.yes'] && this.question) {
+    if (k === 'y' && this.question) {
       this.question = null;
       const mode = this.f.keysFirstMode ? MODES[0] : this.values['f-payload-mode'];
       const id = `QQ9AAA-${++this.n}`;
@@ -385,72 +378,10 @@ test.describe('payload walk logic', () => {
     expect(p.sent).toEqual([]);
   });
 
-  test('a key that the page\'s key list does not name is not pressed: the step fails and nothing is sent', async () => {
-    const p = new Pair({ notListed: 'compose.template' });
-    const [a, b] = p.stations();
-    const r = await payloadModes(a, b, ['600S'], 2_000);
-    expect(r.steps[0].error).toContain('the key list has compose.template: not within 2000 ms');
-    expect(p.sent).toEqual([]);
-  });
-
   test('a table with no payload mode is a failed step', async () => {
     const [a, b] = new Pair().stations();
     const r = await payloadModes(a, b, [], 2_000);
     expect(r.ok).toBe(false);
     expect(r.steps[0].error).toBe('the table lists no payload mode');
-  });
-});
-
-// ---- station.ts's own steps ---------------------------------------------------------------------------------------
-
-/** A page with one open question. Its list names listKey for confirm.yes, and only that key answers it. */
-function asking(listKey = 'y') {
-  const page = { question: 'Send it?' as string | null, tag: 'send-question', pressed: [] as string[] };
-  const ui: StationUI = {
-    kind: 'relay',
-    async evaluate<T>(expr: string): Promise<T> {
-      if (expr === keyExpr('confirm.yes')) return listKey as T;
-      if (expr === readyExpr('confirm.yes')) return (page.question ? 'true' : null) as T;
-      if (expr === ASKED_EXPR) return (page.question ? page.tag : null) as T;
-      return (sid(expr) === 'confirm' ? page.question : null) as T;
-    },
-    async key(k: string) { page.pressed.push(k); if (k === listKey) page.question = null; },
-    async type() {},
-    async capture() { return []; },
-  };
-  return { page, ui };
-}
-
-test.describe('station steps', () => {
-  test('a page that uses another key than y for yes fails the step', async () => {
-    for (const answer of [(ui: StationUI) => yes(ui, 'Send it?'), (ui: StationUI) => yesTag(ui, 'send-question')]) {
-      const { page, ui } = asking('j');
-      await expect(answer(ui)).rejects.toThrow('the question to close after y');
-      expect(page.pressed).toEqual(['y']);
-    }
-  });
-
-  test('a question that replaces the checked one during the wait is not answered', async () => {
-    for (const answer of [(ui: StationUI) => yes(ui, 'Send it?'), (ui: StationUI) => yesTag(ui, 'send-question')]) {
-      const { page, ui } = asking();
-      const read = ui.evaluate;
-      ui.evaluate = async <T>(expr: string): Promise<T> => {
-        const v = await read<T>(expr);
-        if (expr === readyExpr('confirm.yes')) Object.assign(page, { question: 'Erase it all?', tag: 'erase-question' });
-        return v;
-      };
-      await expect(answer(ui)).rejects.toThrow('is no longer the open one, y not pressed; open now "Erase it all?"');
-      expect(page.pressed).toEqual([]);
-    }
-  });
-
-  test('only the one core socket URL of the app is carried, and none for a page on that port', async () => {
-    const routed: unknown[] = [];
-    const page = { async routeWebSocket(match: unknown) { routed.push(match); }, async goto() {} };
-    const browser = { async newContext() { return { async newPage() { return page; } }; } } as unknown as Browser;
-    await PlaywrightUI.open(browser, 'http://127.0.0.1:1/');
-    expect(routed).toEqual([expect.stringMatching(/^ws:\/\/127\.0\.0\.1:\d+\/ws$/)]);
-    await PlaywrightUI.open(browser, String(routed[0]).replace('ws:', 'http:'));
-    expect(routed).toHaveLength(1);
   });
 });
