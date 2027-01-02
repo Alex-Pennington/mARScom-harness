@@ -526,7 +526,7 @@ class Runner:
                         started = time.monotonic()
                         classes = self.m['by_id'][key[0]].get('classes', [])
                         env = dict(self.env, TMPDIR=tmp, TMP=tmp, TEMP=tmp, HARNESS_UNIT_DIR=shared)
-                        if key[0] == 'unit:keying-chain':
+                        if key[0] in preflight.CHAIN_UNITS:
                             env.update(chain_env(tmp, env))
                         if key[1] == 'tests/test_s5066_6a.py':
                             # gale_tx defaults to an installed backend. Use the unit build on a fresh host.
@@ -1238,7 +1238,7 @@ def plan_preflight(m, local, cloud):
 
 
 def chain_env(tmp, env):
-    """RestartChain's two values: one folder with the programs that unit:keying-chain's preflight names, and the
+    """The chain units' two values: one folder with the programs that unit:keying-chain's preflight names, and the
     web build. The stand takes the core from GALE_REHEARSE_CORE."""
     programs = Path(tmp) / 'chain'
     programs.mkdir()
