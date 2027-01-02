@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { CHECK_MARK } from '../src/screens/check';
 import { COMPOSE_READY_EXPR, composeSend } from './roundtrip';
 import { goTo, lineApi, railEntry, PlaywrightUI, text, until, type StationUI } from './station';
 import { lead, literal, pattern, words } from './sheet';
@@ -78,7 +77,7 @@ test('T1 payload modes through the controller and its own live receiver', async 
       }, 10_000);
       await (await railEntry(page, 'RX-LOG')).click();
       const marked = page.getByTestId('rxlog-list').getByRole('row').filter({ hasText: `110A ${mode}` })
-        .filter({ has: page.getByTestId('rxlog-mark').getByText(CHECK_MARK.whole, { exact: true }) });
+        .filter({ has: page.getByTestId('rxlog-mark').getByText(words('check.mark-whole'), { exact: true }) });
       await until('the live decode has a content mark', async () => {
         const out = await api.call('get', { id: queued });
         const row = (out.messages as { state?: string; last_error?: string }[] | undefined)?.[0];
