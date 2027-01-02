@@ -60,8 +60,21 @@ _gate = Path(GATE_INPUTS.name)
 (_gate / "contracts" / "v1" / "H.layers.json").write_text('{"modules": {}}')
 (_gate / "contracts" / "check_harness.py").write_text("print('layers ok')\n")
 (_gate / "pr.txt").write_text("A change.\n")
-(_gate / "tree" / "tools").mkdir(parents=True)
-shutil.copyfile(harness.__file__, _gate / "tree" / "tools" / "harness.py")
+REAL_LAID_FILES = harness.laid_files
+LAID = ["tools/harness.py", "docs/harness.md"]   # a small stand-in for `git ls-files tools tests scripts docs apps`
+mock.patch.object(harness, "laid_files", return_value=LAID).start()
+
+
+def lay_tree(tree):
+    """A station tree with the harness files on top: the laid files of this repository plus the station's root file."""
+    for name in LAID:
+        (tree / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(Path(harness.REPO) / name, tree / name)
+    (tree / harness.STATION_MARKER).write_text("project(station)\n")
+    return tree
+
+
+lay_tree(_gate / "tree")
 GATE_LINES = ["PASS: owner line", "layer check: layers ok", "PASS: layer check"]   # what a gate prints first
 GATE_CHECKS = ["--pr-text", str(_gate / "pr.txt"), "--contracts", str(_gate / "contracts"), "--tree", str(_gate / "tree")]
 
@@ -604,9 +617,10 @@ class FailFast(unittest.TestCase):
         self.local = self.enterContext(mock.patch.object(harness, 'run_local'))
         self.remote = self.enterContext(mock.patch.object(harness.RemoteT1, 'execute'))
 
-    def refused(self, rc, lines, reason):
+    def refused(self, rc, lines, reason, gate=False):
         self.assertEqual(rc, 2)
-        if lines[:len(GATE_LINES)] == GATE_LINES:   # a gate: its checks passed and printed first
+        if gate:   # a gate: its checks passed and printed first; a gate that skipped them fails here
+            self.assertEqual(lines[:len(GATE_LINES)], GATE_LINES)
             lines = lines[len(GATE_LINES):]
         self.assertTrue(lines[0].startswith('REFUSED: '), lines)
         self.assertEqual(lines[0], lines[-1])
@@ -633,7 +647,7 @@ class FailFast(unittest.TestCase):
             for args in (['run', 'daily'], ['gate', *GATE_CHECKS, '--paths', 'tools/harness.py']):
                 output = []
                 self.refused(harness.main([args[0], '--remote', *args[1:]], output.append), output,
-                             ci.DEFAULT_CORE_REF)
+                             ci.DEFAULT_CORE_REF, gate=args[0] == 'gate')
 
     def test_direct_bench_calls_do_not_install_or_build(self):
         ci = harness.preflight.inputs.Ops()._ci()
@@ -2185,9 +2199,7 @@ class ChangeChecks(unittest.TestCase):
             'tools/a_step.py': 'STEP', 'tools/a_menu.sh': 'MENU', 'tools/a_page.py': 'PAGE'}}))
         (self.contracts / 'check_harness.py').write_text(self.CHECKER)
         self.lines = []
-        self.tree = self.tmp / 'tree'
-        (self.tree / 'tools').mkdir(parents=True)
-        shutil.copyfile(harness.__file__, self.tree / 'tools' / 'harness.py')   # the harness files on top
+        self.tree = lay_tree(self.tmp / 'tree')   # the harness files on top of a station tree
 
     def text(self, body):
         path = self.tmp / 'pr.txt'
@@ -2258,22 +2270,55 @@ class ChangeChecks(unittest.TestCase):
             run.assert_not_called()
             self.assertTrue(any('--pr-text, --contracts, --tree required' in line for line in self.lines), self.lines)
 
-    def test_a_tree_without_the_harness_files_on_top_is_refused(self):
+    def refuses_tree(self, tree, why):
+        self.lines.clear()
+        self.assertEqual(self.check(['tools/a_page.py'], 'A change.\n', tree=tree), 2)
+        self.assertTrue(any(why in line for line in self.lines), self.lines)
+        self.assertNotIn('PASS: layer check', self.lines)
+
+    def test_a_tree_that_is_not_a_directory_is_refused(self):
+        self.refuses_tree(self.tmp / 'nowhere', 'is not a directory')
+
+    def test_the_harness_repository_alone_is_refused_as_the_tree(self):
+        repo = self.tmp / 'repo'
+        for name in LAID:
+            (repo / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(Path(harness.REPO) / name, repo / name)   # every laid file, byte-equal, and no station
+        self.refuses_tree(repo, f'no {harness.STATION_MARKER}')
+
+    def test_a_folder_with_only_a_copied_harness_py_is_refused_as_the_tree(self):
         bare = self.tmp / 'bare'
         (bare / 'tools').mkdir(parents=True)
-        for tree, why in ((self.tmp / 'nowhere', 'is not a directory'), (bare, 'not this harness.py')):
-            with self.subTest(tree=tree):
-                self.lines.clear()
-                self.assertEqual(self.check(['tools/a_page.py'], 'A change.\n', tree=tree), 2)
-                self.assertTrue(any(why in line for line in self.lines), self.lines)
-        (bare / 'tools' / 'harness.py').write_text('# an older harness\n')
-        self.lines.clear()
-        self.assertEqual(self.check(['tools/a_page.py'], 'A change.\n', tree=bare), 2)
-        self.assertTrue(any('not this harness.py' in line for line in self.lines), self.lines)
+        shutil.copyfile(harness.__file__, bare / 'tools' / 'harness.py')
+        (bare / harness.STATION_MARKER).write_text('')
+        self.refuses_tree(bare, 'docs/harness.md')
+
+    def test_a_tree_missing_one_laid_file_is_refused(self):
+        (self.tree / LAID[-1]).unlink()
+        self.refuses_tree(self.tree, LAID[-1])
+
+    def test_a_tree_with_one_changed_laid_file_is_refused(self):
+        with open(self.tree / LAID[-1], 'a') as changed:
+            changed.write('a line the station tree has and this harness does not\n')
+        self.refuses_tree(self.tree, LAID[-1])
+
+    def test_the_laid_files_are_what_git_lists_of_the_five_folders(self):
+        repo = self.tmp / 'checkout'
+        for name in ('tools/a.py', 'docs/b.md', 'src/not_laid.c', 'README.md'):
+            (repo / name).parent.mkdir(parents=True, exist_ok=True)
+            (repo / name).write_text('x')
+        subprocess.run(['git', 'init', '-q', str(repo)], check=True)
+        subprocess.run(['git', '-C', str(repo), 'add', '-f', '--', 'tools', 'docs', 'src', 'README.md'], check=True)
+        with mock.patch.object(harness, 'REPO', str(repo)):
+            self.assertEqual(REAL_LAID_FILES(), ['docs/b.md', 'tools/a.py'])
+        (repo / 'tools' / 'a.py').unlink()
+        subprocess.run(['git', '-C', str(repo), 'rm', '-q', '--cached', 'tools/a.py'], check=True)
+        subprocess.run(['git', '-C', str(repo), 'rm', '-q', '--cached', 'docs/b.md'], check=True)
+        with mock.patch.object(harness, 'REPO', str(repo)), self.assertRaises(harness.UsageError):
+            REAL_LAID_FILES()
 
     def test_the_layer_check_reads_the_given_tree_not_the_repository(self):
-        repository = self.tmp / 'repository'
-        repository.mkdir()
+        repository = lay_tree(self.tmp / 'repository')
         (repository / 'VIOLATION').write_text('')
         with mock.patch.object(harness, 'REPO', str(repository)):
             self.assertEqual(self.check(['tools/a_page.py'], 'A change.\n'), 0, self.lines)
@@ -2668,11 +2713,12 @@ import harness
 signal.signal(signal.SIGTERM, harness.terminate)
 signal.signal(signal.SIGINT, harness.terminate)
 harness.plan_preflight = lambda *args: None
+harness.laid_files = lambda: LAID
 harness.Runner.walk = lambda *args: sys.argv[2:]
 harness.RemoteT1.execute = lambda *args: signal.pause()
 # --no-reuse: a real gate pass recorded for this tree (a re-gate) must not stand in for the fake walk.
 raise SystemExit(harness.main(['gate', *GATE_CHECKS, '--no-reuse', '--paths', 'tools/harness.py', *sys.argv[1].split()]))
-""".replace('*GATE_CHECKS', '*' + repr(GATE_CHECKS))
+""".replace('*GATE_CHECKS', '*' + repr(GATE_CHECKS)).replace('LAID', repr(LAID))
         for remote in ('', '--remote'):
             for signum in (signal.SIGTERM, signal.SIGKILL, signal.SIGINT):
                 with self.subTest(remote=remote, signum=signum):

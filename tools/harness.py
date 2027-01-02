@@ -299,16 +299,36 @@ OWNER_LINE = 'Owner: agreed'
 LAYER_TIMEOUT = 900
 
 
+LAID_FOLDERS = ('tools', 'tests', 'scripts', 'docs', 'apps')   # what .github/workflows/harness.yml lays on the station
+STATION_MARKER = 'CMakeLists.txt'   # the root of the greybeard-ale-public clone that station-tree.py builds the tree on; this repo has none
+
+
+def laid_files():
+    """The files the workflow copies onto the station: `git ls-files tools tests scripts docs apps` of this checkout."""
+    done = subprocess.run(['git', 'ls-files', '-z', '--', *LAID_FOLDERS], cwd=REPO, capture_output=True)
+    names = sorted(name.decode() for name in done.stdout.split(b'\0') if name)
+    if done.returncode or not names:
+        raise UsageError(f'--tree: git ls-files {" ".join(LAID_FOLDERS)} in {REPO} gives no files: run this harness.py '
+                         f'from a checkout of the harness repository')
+    return names
+
+
 def check_tree(tree):
     """--tree is the assembled station tree with the harness files laid on top, as .github/workflows/harness.yml
-    builds it. Its tools/harness.py is the witness that the harness files are on top: it must be this file."""
+    builds it. Every file the workflow lays on (laid_files) must be in it and byte-equal, and it must carry station
+    content that this repository does not (STATION_MARKER): the harness repository alone, or a folder with a copied
+    harness.py, is refused."""
     root = Path(tree)
     if not root.is_dir():
         raise UsageError(f'--tree {tree} is not a directory: --tree names the assembled station tree')
-    witness = root / 'tools' / 'harness.py'
-    if not witness.is_file() or witness.read_bytes() != Path(__file__).read_bytes():
-        raise UsageError(f'--tree {tree}: tools/harness.py there is not this harness.py: lay the harness files '
-                         f'(tools tests scripts docs apps) over the assembled tree first')
+    wrong = [name for name in laid_files()
+             if not (root / name).is_file() or (root / name).read_bytes() != (Path(REPO) / name).read_bytes()]
+    if wrong:
+        raise UsageError(f'--tree {tree}: {len(wrong)} harness files are missing or differ, first {wrong[0]}: lay the '
+                         f'harness files (tools tests scripts docs apps) over the assembled tree first')
+    if not (root / STATION_MARKER).is_file():
+        raise UsageError(f'--tree {tree}: no {STATION_MARKER} at its root: it is not the assembled station tree '
+                         f'(the harness repository alone is refused)')
     return root
 
 
