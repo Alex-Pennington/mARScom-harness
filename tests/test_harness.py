@@ -1885,6 +1885,139 @@ unittest.main()
         self.assertEqual(set(m['file_needs']) - ran, set())
 
 
+class SkipPolicy(unittest.TestCase):
+    """Issue 56. A skipped test makes its unit group NOT RUN unless an exact, owner-approved entry names it."""
+    TARGET, FILE = 'unit:sample', 'tests/test_sample.py'
+    KEY = ('unit:sample', 'tests/test_sample.py', 'Example.test_missing', 'missing input')
+    REVIEW = 'Owner approved this one fixture in a test of the parser'
+    VERBOSE = (
+        'test_missing (__main__.Example.test_missing)\n'
+        'Test description on the following line. ... skipped \'missing input\'\n'
+        'test_present (__main__.Example.test_present) ... ok\n\n'
+        '----------------------------------------------------------------------\n'
+        'Ran 2 tests in 0.001s\n\nOK (skipped=1)\n')
+
+    def group(self, text, extra=()):
+        files = [self.FILE, *(path for path, _, _ in extra)]
+        self.manifest = {'order': {self.TARGET: 0}, 'by_id': {self.TARGET: {'run': files, 'kind': 'unit', 'needs': []}}}
+        self.runner = harness.Runner(self.manifest, env={}, out=lambda *_: None)
+        finished = {(self.TARGET, path): (rc, output, 1, 2) for path, rc, output in [(self.FILE, 0, text), *extra]}
+        with mock.patch.object(self.runner, 'unit_files', return_value=finished):
+            return self.runner.run_unit([self.TARGET])
+
+    def test_the_list_is_empty_until_the_owner_approves_it(self):
+        self.assertEqual(harness.ACCEPTED_UNIT_SKIPS, {})
+
+    def test_zero_exit_with_one_skip_is_not_run_in_the_group_and_the_summary(self):
+        results = self.group(self.VERBOSE)
+        self.assertEqual(results[self.TARGET][0], harness.NOT_RUN)
+        self.assertIn(self.FILE, results[self.TARGET][2])
+        with tempfile.TemporaryDirectory() as out:
+            rc = harness.write_summary(self.manifest, [self.TARGET], results, [self.TARGET], 1, out,
+                                       skips=self.runner.skips)
+            doc = json.loads((Path(out) / 'last.json').read_text())
+        self.assertEqual((rc, doc['exit'], doc['targets'][0]['result']), (2, 2, harness.NOT_RUN))
+        self.assertEqual(doc['skipped'], {'total': 1, 'reasons': {'missing input': 1}})
+        self.assertEqual(doc['skip_policy'], harness.AUTHORITY)
+
+    def test_a_file_without_unit_output_is_not_run(self):
+        self.group('')
+        with mock.patch.object(self.runner, 'unit_files', return_value={}):
+            result, _, note = self.runner.run_unit([self.TARGET])[self.TARGET]
+        self.assertEqual(result, harness.NOT_RUN)
+        self.assertIn('missing unit output', note)
+
+    def test_an_exact_entry_passes_and_keeps_the_reason_in_the_output(self):
+        with mock.patch.object(harness, 'ACCEPTED_UNIT_SKIPS', {self.KEY: self.REVIEW}):
+            results = self.group(self.VERBOSE)
+            self.assertEqual(harness.exit_code(results), 0)
+            self.assertIn(self.REVIEW, results[self.TARGET][2])
+            self.assertEqual(self.runner.skips, {'missing input': 1})
+
+    def test_an_entry_matches_every_form_unittest_prints_for_the_test(self):
+        # A script path prints __main__; a module run prints the dotted module; older Pythons omit the method.
+        for printed in ('__main__.Example.test_missing', 'tests.test_sample.Example.test_missing',
+                        'test_sample.Example.test_missing', 'Example.test_missing', '__main__.Example',
+                        'tests.test_sample.Example'):
+            text = self.VERBOSE.replace('__main__.Example.test_missing', printed)
+            for same_line in (False, True):
+                if same_line:
+                    text = text.replace('\nTest description on the following line. ...', ' ...')
+                with self.subTest(printed=printed, same_line=same_line), \
+                        mock.patch.object(harness, 'ACCEPTED_UNIT_SKIPS', {self.KEY: self.REVIEW}):
+                    results = self.group(text)
+                    self.assertEqual((results[self.TARGET][0], harness.exit_code(results)), (harness.PASS, 0))
+                    self.assertIn(self.REVIEW, results[self.TARGET][2])
+
+    def test_a_near_miss_class_name_is_still_not_run(self):
+        for printed in ('__main__.XExample.test_missing', 'tests.test_sample.ExampleX.test_missing',
+                        'tests.Example_.test_missing', '__main__.test_missing', 'test_missing'):
+            text = self.VERBOSE.replace('__main__.Example.test_missing', printed)
+            with self.subTest(printed=printed), mock.patch.object(harness, 'ACCEPTED_UNIT_SKIPS', {self.KEY: self.REVIEW}):
+                self.assertEqual(self.group(text)[self.TARGET][0], harness.NOT_RUN)
+
+    def test_an_entry_cannot_cross_targets_files_methods_or_reasons(self):
+        for index in range(len(self.KEY)):
+            key = list(self.KEY)
+            key[index] += '_other'
+            with self.subTest(field=index), mock.patch.object(harness, 'ACCEPTED_UNIT_SKIPS', {tuple(key): self.REVIEW}):
+                self.assertEqual(harness.exit_code(self.group(self.VERBOSE)), 2)
+
+    def test_a_missing_or_blank_approval_reason_is_not_accepted(self):
+        for empty in ('', '  ', None):
+            with self.subTest(rationale=empty), mock.patch.object(harness, 'ACCEPTED_UNIT_SKIPS', {self.KEY: empty}):
+                self.assertEqual(harness.exit_code(self.group(self.VERBOSE)), 2)
+
+    def test_a_blank_skip_reason_is_not_read_and_never_accepted(self):
+        text = self.VERBOSE.replace("'missing input'", "''")
+        with mock.patch.object(harness, 'ACCEPTED_UNIT_SKIPS', {self.KEY[:3] + ('',): self.REVIEW}):
+            self.assertEqual(harness.exit_code(self.group(text)), 2)
+        self.assertEqual(dict(self.runner.skips), {'reason not read': 1})
+
+    def test_unknown_or_unmatched_evidence_never_uses_an_entry(self):
+        samples = [
+            'Ran 2 tests in 1s\nOK (skipped=1)\n',
+            "setUpClass (__main__.Example) ... skipped 'missing input'\nRan 1 test in 1s\nOK (skipped=1)\n",
+            self.VERBOSE.replace('skipped=1', 'skipped=2'),
+            self.VERBOSE.split('OK (')[0],
+            self.VERBOSE + self.VERBOSE,
+            'Ran 0 tests in 1s\nOK\n', 'SKIP: missing program', '***Skipped 0.01 sec', 'NOT RUN',
+            '1 skipped', '2 tests did not run', 'skipped=1', 'no tests ran in 0.02s',
+        ]
+        with mock.patch.object(harness, 'ACCEPTED_UNIT_SKIPS', {self.KEY: self.REVIEW}):
+            for sample in samples:
+                with self.subTest(sample=sample):
+                    self.assertEqual(harness.exit_code(self.group(sample)), 2)
+
+    def test_a_timeout_and_a_failure_take_precedence_over_a_skip(self):
+        timeout, failure = ('b.py', None, ''), ('c.py', 1, 'failed')
+        for extra, code in [([timeout], 5), ([failure], 1), ([timeout, failure], 1)]:
+            with self.subTest(extra=extra):
+                self.assertEqual(harness.exit_code(self.group(self.VERBOSE, extra)), code)
+
+    def test_a_skip_stays_in_its_own_group(self):
+        other = 'unit:other'
+        manifest = {'order': {self.TARGET: 0, other: 1}, 'by_id': {k: {'run': [self.FILE]} for k in (self.TARGET, other)}}
+        runner = harness.Runner(manifest, env={}, out=lambda *_: None)
+        finished = {(self.TARGET, self.FILE): (0, self.VERBOSE, 1, 2), (other, self.FILE): (0, 'Ran 1 test in 1s\nOK', 1, 2)}
+        with mock.patch.object(runner, 'unit_files', return_value=finished):
+            results = runner.run_unit([self.TARGET, other])
+        self.assertEqual((results[self.TARGET][0], results[other][0]), (harness.NOT_RUN, harness.PASS))
+
+    def test_a_summary_with_skips_but_not_this_policy_is_not_reused_as_a_pass(self):
+        self.assertTrue(harness.unverified_skips({'skipped': {'total': 1}}))
+        self.assertTrue(harness.unverified_skips({'skipped': {'total': 1}, 'skip_policy': 'old'}))
+        self.assertFalse(harness.unverified_skips({'skipped': {'total': 1}, 'skip_policy': harness.AUTHORITY}))
+        self.assertFalse(harness.unverified_skips({'targets': []}))
+        doc = {'targets': [{'target': self.TARGET, 'result': 'PASS'}], 'skipped': {'total': 1}, 'tested_commit': 'a' * 40,
+               'run_id': 'r1', 'ended': '2027-01-02T00:00:00+00:00'}
+        for policy, found in (('old', 0), (harness.AUTHORITY, 1)):
+            with tempfile.TemporaryDirectory() as tmp, mock.patch.object(harness, 'SUMMARY_DIR', tmp):
+                (Path(tmp) / 'last.json').write_text(json.dumps(dict(doc, skip_policy=policy)))
+                with self.subTest(policy=policy):
+                    self.assertEqual(len(list(harness.target_passes(self.TARGET))), found)
+
+
 class ParallelUnits(unittest.TestCase):
     def setUp(self):
         self.load = self.enterContext(mock.patch.object(harness.os, 'getloadavg', return_value=(0, 0, 0)))

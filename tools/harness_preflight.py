@@ -157,6 +157,10 @@ def unit(tier, files):
         'test_radio_walk.py': [scan],
         'test_cat_audio.py': [program('cat_audio_test', test_build), scan, program('ale-rx', test_build)],
         'test_amateur_world.py': [program('ale-scan'), program('ale-engine')],
+        'test_content_serial.py': [*(program(n, test_build) for n in ('appc_rx', 'appc_tx')),
+                                   *(program(n, modem, builder='modem') for n in ('m110d_rx', 'm110d_tx'))],
+        'test_gale_tx.py': [program(n, test_build) for n in ('appc_rx', 'appc_tx')],
+        'test_scanner_lag.py': [scan],
         'test_content_check.py': [program('appc_rx', test_build), program('appc_tx', test_build)],
     }
     for name in ('test_ale_link.py', 'test_s5066_ale.py'):
