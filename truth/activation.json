@@ -1,0 +1,695 @@
+{
+  "revisions": {
+    "station": "951201253a4437b12921463e4489d60d1cb787f2",
+    "station-core/P": "637017c07a5432c77846fdc124ae89999e46cd9a",
+    "mARScom-apps": "7ed132f7fc7ff035d1ec9312f5bf41b8a5803a9d",
+    "mARScom-network": "6f4a998693a49c6e858c4074166618ae8215dafd",
+    "mARScom-audit": "45ce28e92996a5fc5db0589ba279ef376627d840",
+    "mARScom-contracts": "839d7be813326afcd843313451bbc2e283789def",
+    "mARScom-directory": "8adcfd57f9afea1fc5ee014704fe86f083796ff9",
+    "mARScom-harness": "108ba2cb5f46a90e1dfcd062739a034ff47d346c",
+    "mARScom-log": "bc5930bc2808edc0108f7abcf289b4cf30c7a2e6",
+    "mARScom-HMI": "86ce53a1b9b615d81b22e44405b93b375a74984e"
+  },
+  "cases": {
+    "station/tests/test_core_channels.py": [
+      "Build.test_a_source_that_names_no_service_does_not_contradict_one_that_does",
+      "Build.test_chan_line_carries_its_service",
+      "Build.test_checkerboard_json",
+      "Build.test_conflict_refused",
+      "Build.test_directory_reads_net_plans_and_skips_backups",
+      "Build.test_one_designator_in_two_services_refused",
+      "Build.test_out_of_range_left_out",
+      "Build.test_plan_service_line",
+      "Build.test_record_and_voice_labels",
+      "Build.test_rows_name_no_service_by_themselves",
+      "Build.test_same_designator_two_plans_within_match",
+      "Build.test_shared_frequency_reported",
+      "Build.test_unlabelled_and_bad_labels_left_out",
+      "Build.test_unreadable_named_without_values",
+      "Cli.test_a_name_of_the_form_freq_and_digits_is_refused_by_the_core",
+      "Cli.test_a_refusal_that_names_a_number_is_not_shown",
+      "Cli.test_a_rows_own_service_does_not_move_it_either",
+      "Cli.test_apply_does_not_move_a_row_the_core_holds_in_another_service",
+      "Cli.test_apply_leaves_out_rows_that_name_no_service",
+      "Cli.test_apply_loads_labels_and_services_only",
+      "Cli.test_apply_refusal_named",
+      "Cli.test_apply_rows_keep_their_own_service",
+      "Cli.test_apply_service_without_a_table_is_the_cores_refusal",
+      "Cli.test_apply_twice_is_same",
+      "Cli.test_bad_service_name",
+      "Cli.test_check_all_held",
+      "Cli.test_check_and_apply_exclusive",
+      "Cli.test_check_exits_3_on_a_row_held_in_another_service",
+      "Cli.test_check_exits_3_on_a_row_held_with_no_service",
+      "Cli.test_check_is_read_only",
+      "Cli.test_check_no_core",
+      "Cli.test_dry_run_names_only",
+      "Cli.test_dry_run_says_which_rows_name_no_service",
+      "Cli.test_move_service_is_for_apply",
+      "Cli.test_move_service_moves_the_row_and_says_so",
+      "Cli.test_nothing_to_load",
+      "Cli.test_park_alone",
+      "Cli.test_park_dial_is_loaded_as_a_row_of_its_service",
+      "Cli.test_park_dial_shared_with_another_row_is_said",
+      "Cli.test_park_label_held_at_another_dial_is_refused",
+      "Cli.test_park_needs_the_service_named",
+      "Cli.test_park_refusals_send_nothing",
+      "Cli.test_park_table_not_this_users_is_refused",
+      "Cli.test_rows_held_without_a_service_get_theirs",
+      "Cli.test_the_shipped_amateur_table_names_a_park_channel_the_tool_loads",
+      "Cli.test_there_is_no_mode_option",
+      "TableOfRecord.test_apply_from_the_channel_table",
+      "TableOfRecord.test_use_from_the_table_of_record_and_never_a_port"
+    ],
+    "station/tests/test_operator_setup.py": [
+      "Restart.test_last_peer_and_contact_after_restart"
+    ],
+    "mARScom-audit/test_report.py": [
+      "Results.test_committed_evidence",
+      "Results.test_denominators",
+      "Results.test_link",
+      "Results.test_tampering"
+    ],
+    "mARScom-audit/phase10/test_audit.py": [
+      "Gates.test_gap_is_not_a_pass",
+      "Gates.test_invalid_samples",
+      "Gates.test_missing_duplicate_or_extra",
+      "Gates.test_review_and_hard_limits"
+    ],
+    "mARScom-audit/phase11/test_evaluate.py": [
+      "Check.test_gaps",
+      "Check.test_not_durations",
+      "Check.test_samples"
+    ],
+    "mARScom-audit/phase12/test_isolate.py": [
+      "Check.test_bad_trial",
+      "Check.test_missing_control",
+      "Check.test_original_boundary",
+      "Check.test_short_series"
+    ],
+    "mARScom-audit/phase13/test_verify.py": [
+      "Checks.test_missing_or_invalid",
+      "Checks.test_no_pooling",
+      "Checks.test_rank"
+    ],
+    "mARScom-audit/phase15/test_timing.py": [
+      "Gates.test_incomplete",
+      "Gates.test_independent_limits",
+      "Gates.test_nearest_rank",
+      "Gates.test_order"
+    ],
+    "mARScom-audit/phase16/test_window.py": [
+      "Capacity.test_defer_throttled_and_full",
+      "Capacity.test_failure_propagates_once",
+      "Capacity.test_load_required",
+      "Capacity.test_only_busy_jobs_share_the_directory",
+      "Capacity.test_storage_counts_the_competing_cpu",
+      "Capacity.test_timeout"
+    ],
+    "mARScom-audit/phase17/test_storage.py": [
+      "Storage.test_aliases_and_unverified_disks",
+      "Storage.test_crossover_and_gates",
+      "Storage.test_misplaced_wal",
+      "Storage.test_no_silent_downgrade"
+    ],
+    "mARScom-audit/phase19/test_compare.py": [
+      "Intervals.test_clip_and_merge"
+    ],
+    "mARScom-audit/phase19/test_dispatch.py": [
+      "Dispatch.test_event_failure_rolls_back_before_handoff"
+    ],
+    "mARScom-audit/phase20/test_trace.py": [
+      "Trace.test_overlaps_are_not_added",
+      "Trace.test_reject_mismatched_poll",
+      "Trace.test_reject_missing_send_flush",
+      "Trace.test_reject_missing_sleep",
+      "Trace.test_status_order_and_binary"
+    ],
+    "mARScom-audit/phase21/test_results.py": [
+      "Results.test_missing_poll",
+      "Results.test_missing_writer",
+      "Results.test_reversed_variants",
+      "Results.test_status_rejects_mix_and_truncation"
+    ],
+    "mARScom-audit/phase21/test_views.py": [
+      "Views.test_parallel_waiters_only_get_their_own_committed_message"
+    ],
+    "mARScom-audit/phase22/test_trace.py": [
+      "Events.test_cross_thread_overlap",
+      "Events.test_invalid"
+    ],
+    "mARScom-audit/phase23/test_results.py": [
+      "Outcomes.test_invalid",
+      "Outcomes.test_ranks"
+    ],
+    "mARScom-audit/phase24/test_results.py": [
+      "Timeline.test_commit_in_receiver",
+      "Timeline.test_commit_in_sender",
+      "Timeline.test_reject_invalid"
+    ],
+    "mARScom-audit/phase25/test_results.py": [
+      "Accounting.test_broken_spans",
+      "Accounting.test_exclusive",
+      "Accounting.test_receiver_retry"
+    ],
+    "mARScom-audit/phase26/test_admission.py": [
+      "Admission.test_rollback_and_reopen"
+    ],
+    "mARScom-audit/phase26/test_results.py": [
+      "Audit.test_broken_transaction",
+      "Audit.test_reject_poll_schema_work",
+      "Audit.test_split"
+    ],
+    "mARScom-audit/phase27/test_results.py": [
+      "TestTiming.test_nested_sync",
+      "TestTiming.test_readiness_excluded",
+      "TestTiming.test_status"
+    ],
+    "mARScom-audit/phase28/test_results.py": [
+      "Delivery.test_identity",
+      "Delivery.test_invalid_scope",
+      "Delivery.test_late_ack",
+      "Delivery.test_observation_overlap",
+      "Delivery.test_overlapping_client"
+    ],
+    "mARScom-audit/phase29/test_results.py": [
+      "Handoff.test_duplicate_or_foreign",
+      "Handoff.test_equal_policy_weight",
+      "Handoff.test_malformed",
+      "Handoff.test_tail_and_overlap",
+      "Handoff.test_two_legs"
+    ],
+    "mARScom-audit/phase30/test_results.py": [
+      "Locks.test_accounting",
+      "Locks.test_bad_counts",
+      "Locks.test_compact",
+      "Locks.test_crossover"
+    ],
+    "mARScom-audit/phase31/test_results.py": [
+      "Crossover.test_affinity_and_wait",
+      "Crossover.test_failed_batch_requires_two_slow_priority_trials",
+      "Crossover.test_reconstruction",
+      "Crossover.test_rotation"
+    ],
+    "mARScom-audit/phase32/test_results.py": [
+      "Throughput.test_bad_input",
+      "Throughput.test_balance",
+      "Throughput.test_budget",
+      "Throughput.test_prior",
+      "Throughput.test_rate"
+    ],
+    "mARScom-audit/phase33/test_results.py": [
+      "Confirmation.test_both_runs",
+      "Confirmation.test_damaged_replay",
+      "Confirmation.test_duplicate_and_foreign",
+      "Confirmation.test_old_replay",
+      "Results.test_balance",
+      "Results.test_every_run_must_pass",
+      "Results.test_legacy",
+      "Results.test_priority_order_and_rank",
+      "Results.test_reject_unrelated_binary",
+      "Results.test_rotation_and_masks"
+    ],
+    "mARScom-audit/phase34/test_results.py": [
+      "Loaded.test_commit_bounds",
+      "Loaded.test_history",
+      "Loaded.test_priority_gate_is_independent",
+      "Loaded.test_progress_and_order",
+      "Loaded.test_replacements",
+      "Loaded.test_separate_binaries"
+    ],
+    "mARScom-audit/phase35/test_results.py": [
+      "Comparison.test_missing_or_switched_arm",
+      "Comparison.test_no_cpu_substitution",
+      "Comparison.test_original_reviews",
+      "Comparison.test_require_both_workers",
+      "Comparison.test_same_release",
+      "Comparison.test_six_slow_calls_fail_p95"
+    ],
+    "mARScom-audit/phase36/test_results.py": [
+      "Comparison.test_low_priority_and_count",
+      "Comparison.test_missing_or_switched_arm",
+      "Comparison.test_no_cpu_substitution",
+      "Comparison.test_no_pacing",
+      "Comparison.test_original_reviews",
+      "Comparison.test_policy",
+      "Comparison.test_same_release",
+      "Comparison.test_six_slow_calls_fail_p95",
+      "Comparison.test_wrong_slice"
+    ],
+    "mARScom-audit/phase37/test_results.py": [
+      "Individual.test_counter_alignment",
+      "Individual.test_incomplete_probe",
+      "Individual.test_missing_or_swapped",
+      "Individual.test_mixed_release",
+      "Individual.test_no_pacing",
+      "Individual.test_original",
+      "Individual.test_qualification_detects_one_above_reference",
+      "Individual.test_server_mask",
+      "Individual.test_single_call_even_when_gate_passes",
+      "Individual.test_stalled_writer",
+      "Individual.test_writer_stays_on_original_cpu"
+    ],
+    "mARScom-audit/phase38/test_results.py": [
+      "Trace.test_bad_timeline",
+      "Trace.test_concurrent_completion",
+      "Trace.test_followup_mask",
+      "Trace.test_framing",
+      "Trace.test_missing_duplicate_wrong_socket_or_time",
+      "Trace.test_reuse",
+      "Trace.test_single",
+      "Trace.test_worker_counters"
+    ],
+    "mARScom-audit/phase39/test_results.py": [
+      "Attribution.test_bad_counter",
+      "Attribution.test_missing_counter",
+      "Attribution.test_missing_trace",
+      "Attribution.test_order",
+      "Attribution.test_overlap",
+      "Attribution.test_partition",
+      "Attribution.test_partition_drift"
+    ],
+    "mARScom-audit/phase40/test_fresh.py": [
+      "Freshness.test_status"
+    ],
+    "mARScom-audit/phase40/test_results.py": [
+      "Attribution.test_bad_counter",
+      "Attribution.test_missing_counter",
+      "Attribution.test_missing_step",
+      "Attribution.test_missing_trace",
+      "Attribution.test_order",
+      "Attribution.test_overlap",
+      "Attribution.test_partition",
+      "Attribution.test_partition_drift",
+      "Attribution.test_unexpected_prepare"
+    ],
+    "mARScom-audit/phase41/test_results.py": [
+      "Attribution.test_bad_counter",
+      "Attribution.test_early_first_request",
+      "Attribution.test_extra_preemption",
+      "Attribution.test_missing_counter",
+      "Attribution.test_missing_ready_station",
+      "Attribution.test_missing_step",
+      "Attribution.test_missing_trace",
+      "Attribution.test_order",
+      "Attribution.test_overlap",
+      "Attribution.test_partition",
+      "Attribution.test_partition_drift",
+      "Attribution.test_readiness_is_cold",
+      "Attribution.test_reordered_query",
+      "Attribution.test_step_wait_outside_handler",
+      "Attribution.test_unexpected_prepare",
+      "Attribution.test_wrong_step_total"
+    ],
+    "mARScom-audit/phase42/test_results.py": [
+      "Attribution.test_bad_counter",
+      "Attribution.test_counts_outside_status",
+      "Attribution.test_early_first_request",
+      "Attribution.test_engine_order",
+      "Attribution.test_extra_preemption",
+      "Attribution.test_impossible_wait",
+      "Attribution.test_late_engine",
+      "Attribution.test_missing_counter",
+      "Attribution.test_missing_engine",
+      "Attribution.test_missing_hold",
+      "Attribution.test_missing_ready_station",
+      "Attribution.test_missing_reset",
+      "Attribution.test_missing_step",
+      "Attribution.test_missing_trace",
+      "Attribution.test_order",
+      "Attribution.test_overlap",
+      "Attribution.test_overlap_bound",
+      "Attribution.test_partition",
+      "Attribution.test_partition_drift",
+      "Attribution.test_parts_outside_usage",
+      "Attribution.test_readiness_is_cold",
+      "Attribution.test_reordered_query",
+      "Attribution.test_step_wait_outside_handler",
+      "Attribution.test_unexpected_prepare",
+      "Attribution.test_value_cost_outside_usage",
+      "Attribution.test_wrong_step_total"
+    ],
+    "mARScom-audit/phase43/test_results.py": [
+      "Evidence.test_bad_offset",
+      "Evidence.test_client_rotation",
+      "Evidence.test_missing_message",
+      "Evidence.test_missing_wal",
+      "Evidence.test_overlap_boundaries",
+      "Evidence.test_percentile",
+      "Evidence.test_precedence",
+      "Evidence.test_prior",
+      "Evidence.test_reversed_writer",
+      "Evidence.test_wal_outside_commit",
+      "Evidence.test_writer_cutoff",
+      "Evidence.test_wrong_batch",
+      "Evidence.test_wrong_wal_duration"
+    ],
+    "mARScom-audit/phase44/test_results.py": [
+      "Attribution.test_bad_offset",
+      "Attribution.test_client_order",
+      "Attribution.test_groups",
+      "Attribution.test_history",
+      "Attribution.test_missing_event",
+      "Attribution.test_mixed_workload",
+      "Attribution.test_placement",
+      "Attribution.test_prelock",
+      "Attribution.test_queued",
+      "Attribution.test_response",
+      "Attribution.test_rotation",
+      "Attribution.test_socket_identity",
+      "Attribution.test_worker_wait",
+      "Attribution.test_writer_cutoff"
+    ],
+    "mARScom-audit/phase45/test_results.py": [
+      "Attribution.test_ack_order",
+      "Attribution.test_bad_offset",
+      "Attribution.test_client_order",
+      "Attribution.test_delivery_sum",
+      "Attribution.test_groups",
+      "Attribution.test_history",
+      "Attribution.test_inbox_order",
+      "Attribution.test_missing_ack",
+      "Attribution.test_missing_event",
+      "Attribution.test_mixed_workload",
+      "Attribution.test_placement",
+      "Attribution.test_prelock",
+      "Attribution.test_queued",
+      "Attribution.test_response",
+      "Attribution.test_rotation",
+      "Attribution.test_socket_identity",
+      "Attribution.test_worker_wait",
+      "Attribution.test_writer_cutoff"
+    ],
+    "mARScom-audit/phase46/test_results.py": [
+      "Attribution.test_ack_order",
+      "Attribution.test_bad_offset",
+      "Attribution.test_bounds",
+      "Attribution.test_client_order",
+      "Attribution.test_delivery_sum",
+      "Attribution.test_groups",
+      "Attribution.test_history",
+      "Attribution.test_inbox_order",
+      "Attribution.test_missing_ack",
+      "Attribution.test_missing_event",
+      "Attribution.test_missing_get",
+      "Attribution.test_missing_wal",
+      "Attribution.test_mixed_workload",
+      "Attribution.test_phase",
+      "Attribution.test_placement",
+      "Attribution.test_prelock",
+      "Attribution.test_queued",
+      "Attribution.test_response",
+      "Attribution.test_rotation",
+      "Attribution.test_route",
+      "Attribution.test_sleep",
+      "Attribution.test_socket_identity",
+      "Attribution.test_sqlite",
+      "Attribution.test_sync",
+      "Attribution.test_view",
+      "Attribution.test_worker_wait",
+      "Attribution.test_writer_cutoff"
+    ],
+    "mARScom-audit/phase46confirm/test_confirm.py": [
+      "Confirmation.test_diagnostic",
+      "Confirmation.test_incomplete",
+      "Confirmation.test_individual_gate",
+      "Confirmation.test_repeated",
+      "Confirmation.test_splicing",
+      "Confirmation.test_wrong_release"
+    ],
+    "mARScom-audit/phase46host/test_control.py": [
+      "Control.test_bounds"
+    ],
+    "mARScom-audit/phase47/test_extended.py": [
+      "Extended.test_arms",
+      "Extended.test_counter",
+      "Extended.test_short"
+    ],
+    "mARScom-audit/phase47/test_host.py": [
+      "Host.test_bare",
+      "Host.test_nested",
+      "Host.test_quota",
+      "Host.test_unavailable",
+      "Host.test_unknown"
+    ],
+    "mARScom-audit/phase47/test_pilot.py": [
+      "Pilot.test_boundary",
+      "Pilot.test_incomplete",
+      "Pilot.test_mismatched",
+      "Pilot.test_no_progress",
+      "Pilot.test_observation"
+    ],
+    "mARScom-audit/phase48/test48.py": [
+      "Guard.test_distinguish_policy",
+      "Guard.test_transaction_bounds",
+      "Guard.test_union"
+    ],
+    "mARScom-audit/phase49/test49.py": [
+      "Placement.test_crossover",
+      "Placement.test_disk",
+      "Placement.test_ranked_gap_rejected",
+      "Placement.test_release"
+    ],
+    "mARScom-audit/phase50/test50.py": [
+      "Counters.test_disk",
+      "Counters.test_psi",
+      "TimeSeries.test_alignment",
+      "TimeSeries.test_gap",
+      "TimeSeries.test_reset"
+    ],
+    "mARScom-audit/phase51/test51.py": [
+      "Trace.test_clip",
+      "Trace.test_concurrent_same_sector",
+      "Trace.test_counters",
+      "Trace.test_rank",
+      "Trace.test_reject"
+    ],
+    "mARScom-audit/phase8/test_check.py": [
+      "Coverage.test_archive",
+      "Coverage.test_failed_step",
+      "Coverage.test_missing_grant",
+      "Coverage.test_missing_receipt",
+      "Coverage.test_skipped_walk",
+      "Coverage.test_wrong_service"
+    ],
+    "mARScom-audit/phase9/test_check.py": [
+      "PolicyTest.test_reject_duplicate_run",
+      "PolicyTest.test_reject_slow_inbox_or_ack"
+    ],
+    "mARScom-contracts/test_contracts.py": [
+      "Contracts.test_evidence",
+      "Contracts.test_guide_contract",
+      "Contracts.test_guide_vectors",
+      "Contracts.test_observation",
+      "Contracts.test_recording_sidecar",
+      "Contracts.test_usage"
+    ],
+    "mARScom-contracts/test_harness_layers.py": [
+      "HarnessLayers.test_clean",
+      "HarnessLayers.test_departures",
+      "HarnessLayers.test_exception_and_ratchet",
+      "HarnessLayers.test_policy",
+      "HarnessLayers.test_unregistered_file"
+    ],
+    "mARScom-contracts/test_phase2.py": [
+      "PhaseTwo.test_api",
+      "PhaseTwo.test_event",
+      "PhaseTwo.test_guide",
+      "PhaseTwo.test_layers",
+      "PhaseTwo.test_stage_pages",
+      "PhaseTwo.test_ste_guide"
+    ],
+    "mARScom-directory/tests/test_check_layers.py": [
+      "CheckLayers.test_accepts_a_leaf",
+      "CheckLayers.test_refuses_a_sibling_by_import",
+      "CheckLayers.test_refuses_a_sibling_by_include",
+      "CheckLayers.test_refuses_a_sibling_by_name_in_the_build",
+      "CheckLayers.test_refuses_radio_socket_process_and_database",
+      "CheckLayers.test_refuses_signature_and_compression_code",
+      "CheckLayers.test_this_checkout_is_clean"
+    ],
+    "mARScom-harness/proofs/ledger/test_ledger.py": [
+      "Compare.test_candidates_differ",
+      "Compare.test_measuring_files",
+      "Compare.test_modes_plan_and_input",
+      "Compare.test_processor",
+      "Compare.test_same",
+      "Compare.test_soft_differences_and_skipped_modes",
+      "Compare.test_status_and_detail",
+      "Compare.test_unrecorded_facts",
+      "Record.test_board_is_the_one_the_model_check_admits",
+      "Record.test_records_and_reruns_identically",
+      "Record.test_refuses_a_result_of_another_bundle_or_commit",
+      "Record.test_refuses_an_unrecorded_input",
+      "Record.test_refuses_arms_that_disagree",
+      "Record.test_refuses_each_receipt_mismatch",
+      "Record.test_refuses_flags_the_bytes_do_not_give",
+      "Record.test_refuses_other_dates",
+      "Record.test_refuses_results_the_summary_does_not_hold",
+      "Record.test_status_follows_the_job",
+      "View.test_a_later_bad_run_is_not_hidden",
+      "View.test_check",
+      "View.test_contradictions",
+      "View.test_core_commits",
+      "View.test_default_build_is_decided_by_the_flags",
+      "View.test_feature_limit_and_not_exercised_objects",
+      "View.test_features_need_agreeing_flags",
+      "View.test_incomplete_and_stopped_are_never_shown_as_passed",
+      "View.test_newest_first",
+      "View.test_passed_and_differs",
+      "View.test_prepared_not_run",
+      "View.test_top_block_and_limits",
+      "View.test_unchecked_and_absent_fields"
+    ],
+    "mARScom-harness/proofs/p0/test_preflight.py": [
+      "AsShipped.test_build_script_with_a_define_fails",
+      "AsShipped.test_bundle_with_flags_fails",
+      "AsShipped.test_candidate_behind_the_baseline_fails",
+      "AsShipped.test_control_receiver_that_differs_fails",
+      "AsShipped.test_extra_file_fails",
+      "AsShipped.test_hashes_that_contradict_the_list_fail",
+      "AsShipped.test_identical_receiver_expected_to_differ_fails",
+      "AsShipped.test_listed_files_pass",
+      "AsShipped.test_missing_file_fails",
+      "AsShipped.test_null_macro_without_as_shipped_fails",
+      "AsShipped.test_shipped_build_passes",
+      "Candidate.test_extra_file_fails",
+      "Candidate.test_guarded_addition_passes",
+      "Candidate.test_other_macro_fails",
+      "Candidate.test_removal_fails",
+      "Candidate.test_unguarded_addition_fails",
+      "Children.test_every_child_has_the_parent_death_signal",
+      "Children.test_reap_kills_and_waits_for_a_running_child",
+      "Pattern.test_errors_positional",
+      "Pattern.test_modes",
+      "Pattern.test_seeds_unique",
+      "Pattern.test_unbroken_across_segments",
+      "Verifier.test_both_failed_is_failed_whatever_the_flag_says",
+      "Verifier.test_failed_in_baseline_only_differs",
+      "Verifier.test_failed_in_both_arms_is_accepted_and_the_verdict_is_failed",
+      "Verifier.test_failed_in_candidate_only_differs",
+      "Verifier.test_failed_message_is_capped_in_the_summary",
+      "Verifier.test_failed_message_longer_than_the_task_keeps_is_rejected",
+      "Verifier.test_failed_smoke_task_is_rejected",
+      "Verifier.test_overlong_stream_under_the_cap_is_accepted_with_its_extra_bits",
+      "Verifier.test_oversized_result_is_rejected",
+      "Verifier.test_oversized_stream_is_rejected_by_the_bound",
+      "Verifier.test_stream_over_the_cap_is_rejected_with_its_reason",
+      "Verifier.test_summary_refuses_an_unreadable_result_with_a_reason",
+      "Verifier.test_truncated_stream_is_rejected",
+      "Verifier.test_wrong_decode_without_failure_is_accepted"
+    ],
+    "mARScom-log/test_checkpoint.py": [
+      "Adaptive.test_bad_config",
+      "Adaptive.test_boundary_and_telemetry",
+      "Adaptive.test_cloud_only",
+      "Adaptive.test_custom_and_forced",
+      "Adaptive.test_damage_blocks_later_writes",
+      "Adaptive.test_failure_and_receipt_interruption",
+      "Adaptive.test_fault_record_only",
+      "Adaptive.test_over_49_checkpoints",
+      "Adaptive.test_rollover_and_restore",
+      "Adaptive.test_size_configuration_and_shutdown",
+      "Adaptive.test_timeout_on_idle",
+      "Adaptive.test_two_media_same_events"
+    ],
+    "mARScom-log/test_full_disc.py": [
+      "Lifetime.test_annual_cutoff",
+      "Lifetime.test_compare_costs_and_real_writer",
+      "Lifetime.test_daily_counts",
+      "Lifetime.test_flush_before_next_year",
+      "Lifetime.test_timer_and_size"
+    ],
+    "mARScom-log/paper/test_member.py": [
+      "PaperTest.test_alignment",
+      "PaperTest.test_bad_input_does_not_block_replay",
+      "PaperTest.test_cover_and_backlog",
+      "PaperTest.test_crash_after_accept_before_checkpoint",
+      "PaperTest.test_immediate_and_private",
+      "PaperTest.test_legacy_state",
+      "PaperTest.test_offline_during_setup",
+      "PaperTest.test_outage_and_return",
+      "PaperTest.test_plain_restart_and_gap_count_toward_form",
+      "PaperTest.test_reject_invalid_fields",
+      "PaperTest.test_restart_during_offline_wait",
+      "PaperTest.test_sample_day",
+      "PaperTest.test_setup_interrupted_before_checkpoint"
+    ],
+    "mARScom-log/mars-packet/test_packets.py": [
+      "PacketTest.test_01_rows_and_geometry",
+      "PacketTest.test_02_packing",
+      "PacketTest.test_03_append_and_receipt",
+      "PacketTest.test_04_torn_tail",
+      "PacketTest.test_05_damaged_middle",
+      "PacketTest.test_06_missing_packet",
+      "PacketTest.test_07_invalid_lines",
+      "PacketTest.test_08_budget",
+      "PacketTest.test_09_survey_read_only",
+      "PacketTest.test_10_two_packet_order_and_fresh_reader",
+      "PacketTest.test_11_wrong_or_used_disc",
+      "PacketTest.test_12_mode_ignored",
+      "PacketTest.test_13_unusable_nwa",
+      "PacketTest.test_14_sync_failure",
+      "PacketTest.test_15_wrong_step_or_mode_or_read",
+      "PacketTest.test_16_ro_guard",
+      "PacketTest.test_17_receipt_reuse",
+      "PacketTest.test_18_capture_mirror"
+    ],
+    "mARScom-HMI/test/board.test.js": [
+      "the cable wins over the receiver",
+      "only the light interface of a Q6 counts",
+      "lit keys go in zone 0 with their colors, the rest in the dark zone",
+      "the zone mode is switched on last",
+      "the same colors again send nothing",
+      "restore puts every setting back, as often as it is used",
+      "restore survives being stored as JSON",
+      "restore switches back to the normal effect first",
+      "it knows when the keyboard has restarted and shows the colors again",
+      "a restart is noticed even when the normal lights use zones",
+      "lights the owner changed in between are seen",
+      "a refused command fails",
+      "a silent keyboard fails after a second",
+      "a failed change is sent in full the next time",
+      "nothing is ever saved, and brightness, speed and base color are never written"
+    ],
+    "mARScom-HMI/test/lights.test.js": [
+      "lights while in front, normal lights when away",
+      "a quick look away and back changes nothing",
+      "moving between two mARScom windows shows the one in front",
+      "closing a page that is not in front changes nothing",
+      "closing the page restores at once",
+      "many quick changes end on the last one",
+      "a new worker keeps the normal lights the first one saved",
+      "after a crash the next start restores the normal lights",
+      "a start with nothing to restore sends nothing",
+      "a restarted keyboard gets its colors again at the next tick",
+      "pulling the cable moves to the receiver at the next tick",
+      "no keyboard is no error, and it lights up when it appears",
+      "a restore that fails is tried again at the next tick",
+      "new normal lights chosen while away are shown over, then put back",
+      "a tick with the lights as they should be changes nothing"
+    ],
+    "mARScom-HMI/test/look.test.js": [
+      "a key name gives its light and its modifiers",
+      "an unknown name gives nothing",
+      "the keys in the list are lit and nothing else",
+      "a modifier is lit with its key",
+      "arrows are lit like any other key",
+      "under a question yes is red and the rest green",
+      "y is green when it does not answer a question",
+      "typing lights the typing keys white and keeps the rest of the list in color",
+      "a question that wants a word typed shows the typing keys, Enter and Esc",
+      "a name it does not know is skipped",
+      "a list with nothing ready lights nothing",
+      "normal lights when mARScom is not in front",
+      "every key in the sample key list has a light"
+    ],
+    "mARScom-HMI/test/rules.test.js": [
+      "it may only store data, and only sees mARScom",
+      "it never acts on the page, reads its words or uses the network",
+      "its ID is fixed",
+      "the policy names this add-on, and only the Q6 and its receiver"
+    ]
+  }
+}
