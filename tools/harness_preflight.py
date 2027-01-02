@@ -107,6 +107,12 @@ def t1(case=None, core=None, services=None, modem=None, running=False, build=Tru
 
 CHAIN_WEB = 'apps/gale-web/dist'  # what t0:build makes
 
+def require_client_revision(tier, expected, supplied):
+    if supplied != expected:
+        raise Refusal(tier, f'NOT RUN: expected core {expected}, supplied {supplied or "unknown"}',
+                      'use the candidate build and its full GALE_CORE_COMMIT, or build in rehearsal')
+
+
 def unit(tier, files):
     """Check unit inputs and return (tier, path, builder) for the plan's build and final check."""
     if tier.startswith('unit:m110-modem-'):
@@ -177,11 +183,7 @@ def unit(tier, files):
         if path == 'tests/test_core_client.py':
             if os.environ.get('GALE_REHEARSE_CORE'):
                 # A supplied core bypasses the rehearsal build. Require the same source revision as that build.
-                expected = local_core(tier)
-                actual = os.environ.get('GALE_CORE_COMMIT')
-                if actual != expected:
-                    raise Refusal(tier, f'NOT RUN: expected core {expected}, supplied {actual or "unknown"}',
-                                  'use the candidate build and its full GALE_CORE_COMMIT, or build in rehearsal')
+                require_client_revision(tier, local_core(tier), os.environ.get('GALE_CORE_COMMIT'))
             directory = ROOT / 'tests/contract'
             for fixture in ('core-api.json', 'interfaces.json', 'guide-vectors.json'):
                 if not (directory / fixture).is_file():

@@ -320,6 +320,14 @@ class PathMap(unittest.TestCase):
                 programs = harness.preflight.unit(target, [path])
             self.assertEqual(programs, [(target, Path(tmp, 'appliance-core'), 'rehearsal')])
 
+    def test_contract_client_refuses_incomplete_evidence_and_wrong_revisions(self):
+        for evidence in ('', 'Ran 0 tests in 0s\nOK', 'Ran 3 tests in 1s\nOK', 'Ran 4 tests in 1s\nOK (skipped=1)'):
+            self.assertFalse(harness.contract_client_complete(evidence))
+        for supplied in (None, 'other'):
+            with self.assertRaisesRegex(harness.preflight.Refusal, 'expected core candidate, supplied ' +
+                                        (supplied or 'unknown')):
+                harness.preflight.require_client_revision('unit:contracts-client', 'candidate', supplied)
+
     def test_a_module_maps_to_its_tests(self):
         picked, unmapped = harness.select(self.m, ['tools/gale_key.py'])
         self.assertEqual(unmapped, [])
