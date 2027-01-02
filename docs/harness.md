@@ -75,8 +75,16 @@ the end of the output (also in `local/test-results/harness/last.txt`):
   that target again. The list of what a file needs is `file_needs` in `tools/harness_targets.json`:
   `env:NAME` (a variable that names a file or folder), `rehearsal:VAR:PROGRAM` (a program of
   `scripts/rehearse_sis.sh`) and `user-systemd`.
-- **skipped tests** gives the number and each reason. A skipped test does not stop a PASS. Examine the
-  reasons. `conformance/test_summary_page.py` needs `GREYBEARD_PI_CLUSTER`, a checkout of greybeard-pi-cluster.
+- **skipped tests** gives the count and reasons. Under the [owner's rule](https://github.com/Alex-Pennington/mARScom-harness/issues/56#issuecomment-8296679421),
+  a skipped test makes its unit group NOT RUN even if the test process exits zero. A failure or harness error
+  still takes precedence. Supply the missing input and rerun. For example, `conformance/test_summary_page.py`
+  requires a local `GREYBEARD_PI_CLUSTER` checkout.
+- Only the owner may approve an exception. The reviewed list `ACCEPTED_UNIT_SKIPS` in `tools/harness.py` is
+  empty. Each entry requires the exact target, file, method, reported reason and a nonempty approval rationale.
+  Counts alone, unknown reasons and incomplete discovery cannot qualify. An accepted skip remains in the
+  summary with its reason. There is no runtime option to add exceptions.
+- A unit file that gave no output, or whose skips cannot be read one by one, is NOT RUN. The summary carries
+  `skip_policy`, and a summary that has skips but lacks the current policy cannot be reused as a pass.
 
 ## Appendix D receiver gate
 
@@ -272,6 +280,13 @@ can skip for that missing program.
 The rehearsal pair is `appliance-core` and `m110a_tx_file` under
 `GALE_REHEARSE_BUILD` (default `~/.cache/greybeard-ale/rehearse`), individually
 overridable with `GALE_REHEARSE_CORE` and `GALE_M110A_TX_FILE`.
+
+The runner gives these files the programs of the unit builds, so that their tests run and do not skip
+(each unless the variable is already set): `tests/test_live_110a.py` gets `LIVE_110A_MODEM` (`m110_lan`) and
+`LIVE_110A_TXWAV` (`modem_tx_wav`) from `local/modem-build/bin/`; `tests/test_content_serial.py` gets
+`M110D_BIN` (that folder) and `APPC_BIN` (the test build); `tests/test_gale_tx.py` gets `GALE_APPC_TX` and
+`GALE_APPC_RX`, and `tests/test_scanner_lag.py` gets `GALE_ALE_SCAN`, from the test build. The preflight of each
+file names the same programs.
 
 ### Pinned station bisect
 
