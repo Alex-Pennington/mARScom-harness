@@ -73,7 +73,7 @@ def lay_tree(tree):
 
 def commit_all(folder):
     """A git checkout of folder with one commit; its HEAD."""
-    git = ["git", "-C", str(folder), "-c", "user.name=t", "-c", "user.email=t@t"]
+    git = ["git", "-C", str(folder), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
     subprocess.run(["git", "init", "-q", str(folder)], check=True)
     subprocess.run([*git, "add", "-f", "-A"], check=True)
     subprocess.run([*git, "commit", "-qm", "x"], check=True)
@@ -2364,7 +2364,34 @@ class ChangeChecks(unittest.TestCase):
         # checkout that the tree does not carry must still be found.
         with open(self.source / LAID[0], 'a') as changed:
             changed.write('# a line of the pinned harness that the tree does not carry\n')
+        write_pins(self.root, {**self.pins, 'mARScom-harness': commit_all(self.source)})
         self.refuses(f'differ, first {LAID[0]}')
+
+    def test_a_dirty_pinned_harness_checkout_is_refused(self):
+        # HEAD is the pin, but an edit not committed would be the reference: refused, tracked or untracked.
+        for dirty in ('edit', 'new'):
+            with self.subTest(dirty=dirty):
+                if dirty == 'edit':
+                    with open(self.source / LAID[0], 'a') as changed:
+                        changed.write('# not committed\n')
+                    with open(self.tree / LAID[0], 'a') as changed:   # the tree equals the edited file
+                        changed.write('# not committed\n')
+                else:
+                    subprocess.run(['git', '-C', str(self.source), 'checkout', '-q', '--', LAID[0]], check=True)
+                    shutil.copyfile(Path(harness.REPO) / LAID[0], self.tree / LAID[0])
+                    (self.source / 'tools' / 'new_file.py').write_text('x')
+                self.refuses('uncommitted changes')
+                self.assertTrue(any(str(self.source) in line for line in self.lines), self.lines)
+
+    def test_a_dirty_contracts_checkout_is_refused(self):
+        for name in ('check_harness.py', 'v1/H.layers.json'):
+            with self.subTest(name=name):
+                with open(self.contracts / name, 'a') as changed:
+                    changed.write(' ')
+                self.refuses('uncommitted changes')
+                self.assertTrue(any(str(self.contracts) in line for line in self.lines), self.lines)
+                subprocess.run(['git', '-C', str(self.contracts), 'checkout', '-q', '--', name], check=True)
+        self.assertEqual(self.check(['tools/a_page.py'], 'A change.\n'), 0, self.lines)
 
     def test_a_harness_checkout_that_is_the_tree_itself_is_refused(self):
         shutil.rmtree(self.source)

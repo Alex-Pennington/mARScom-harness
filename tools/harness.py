@@ -331,6 +331,23 @@ def assembly(repo=None):
     return tree, contracts, harness_files
 
 
+def uncommitted(checkout, paths):
+    """The lines of `git status --porcelain` of checkout for paths, tracked and untracked: what is not in its HEAD."""
+    done = subprocess.run(['git', '-C', str(checkout), 'status', '--porcelain', '--untracked-files=all', '--', *paths],
+                          capture_output=True, text=True)
+    if done.returncode:
+        raise UsageError(f'check-change: git status in {checkout} failed: {done.stderr.strip()}')
+    return done.stdout.splitlines()
+
+
+def require_committed(checkout, paths):
+    """A pinned checkout is the reference only as its HEAD is: refused when the files it gives are edited."""
+    dirty = uncommitted(checkout, paths)
+    if dirty:
+        raise UsageError(f'check-change: {checkout} has {len(dirty)} uncommitted changes in {" ".join(paths)}, first '
+                         f'"{dirty[0]}": the pinned checkout must be as committed')
+
+
 def laid_files(source):
     """The files the workflow copies onto the station: `git ls-files tools tests scripts docs apps` of source."""
     done = subprocess.run(['git', 'ls-files', '-z', '--', *LAID_FOLDERS], cwd=source, capture_output=True)
@@ -362,6 +379,8 @@ def change_checks(changed, body, out):
     for needed in (layers, checker):
         if not needed.is_file():
             raise UsageError(f'check-change: {needed} is not there')
+    require_committed(contracts, ('v1/H.layers.json', 'check_harness.py'))
+    require_committed(source, LAID_FOLDERS)
     check_tree(tree, source)
     modules = json.loads(layers.read_text(encoding='utf-8'))['modules']
     marked = sorted(name for name in changed if modules.get(name) in ('STEP', 'MENU'))
