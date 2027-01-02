@@ -2043,28 +2043,32 @@ class ParallelUnits(unittest.TestCase):
                     [('unit:rx-offline', 'tests/test_m110d_stream.py')])
             self.assertEqual(launch.call_args.kwargs['env']['M110D_BIN'], expected)
 
-    def test_core_channels_gets_the_core_its_preflight_names(self):
-        path = 'tests/test_core_channels.py'
-        self.assertEqual(harness.load()['file_needs'][path], ['rehearsal:GALE_REHEARSE_CORE:appliance-core'])
-        for env, expected in (({}, None), ({'GALE_REHEARSE_CORE': '/other/core'}, '/other/core')):
-            launch = mock.Mock(return_value=mock.Mock(**{'poll.return_value': 0}))
-            with tempfile.TemporaryDirectory() as tmp, mock.patch.object(harness, 'local_scratch', return_value=tmp), \
-                    mock.patch.object(harness.test_slot, 'start_command', launch), \
-                    mock.patch.object(harness.test_slot, 'stop_command'):
-                harness.Runner({'by_id': {'unit:core-services': {}}}, env=dict(env, GALE_REHEARSE_BUILD=tmp)).unit_files(
-                    [('unit:core-services', path)])
-                self.assertEqual(launch.call_args.kwargs['env']['GALE_REHEARSE_CORE'],
-                                 expected or str(Path(tmp, 'appliance-core')))
+    CORE_VARS = {'tests/test_core_channels.py': 'GALE_REHEARSE_CORE', 'tests/test_gale_msg.py': 'PNA_CORE_BIN',
+                 'tests/test_gale_term.py': 'PNA_CORE_BIN'}
 
-    def test_core_channels_without_a_core_is_not_run_and_names_it(self):
-        path = 'tests/test_core_channels.py'
+    def test_the_core_files_get_the_core_their_preflight_names(self):
+        for path, var in self.CORE_VARS.items():
+            self.assertEqual(harness.load()['file_needs'][path], [f'rehearsal:{var}:appliance-core'])
+            for env, expected in (({}, None), ({var: '/other/core'}, '/other/core')):
+                launch = mock.Mock(return_value=mock.Mock(**{'poll.return_value': 0}))
+                with tempfile.TemporaryDirectory() as tmp, mock.patch.object(harness, 'local_scratch', return_value=tmp), \
+                        mock.patch.object(harness.test_slot, 'start_command', launch), \
+                        mock.patch.object(harness.test_slot, 'stop_command'):
+                    harness.Runner({'by_id': {'unit:core-services': {}}},
+                                   env=dict(env, GALE_REHEARSE_BUILD=tmp)).unit_files([('unit:core-services', path)])
+                    self.assertEqual(launch.call_args.kwargs['env'][var], expected or str(Path(tmp, 'appliance-core')))
+
+    def test_the_core_files_without_a_core_are_not_run_and_name_it(self):
         with tempfile.TemporaryDirectory() as tmp:
             runner = harness.Runner(harness.load(), env={'GALE_REHEARSE_BUILD': tmp})
-            self.assertEqual(runner.missing_needs(path), ['appliance-core (GALE_REHEARSE_CORE or the rehearsal build)'])
+            for path in self.CORE_VARS:
+                self.assertEqual(runner.missing_needs(path),
+                                 [f'appliance-core ({self.CORE_VARS[path]} or the rehearsal build)'])
             core = Path(tmp, 'appliance-core')
             core.write_text('')
             core.chmod(0o755)
-            self.assertEqual(runner.missing_needs(path), [])
+            for path in self.CORE_VARS:
+                self.assertEqual(runner.missing_needs(path), [])
 
     def test_reencode_serial_gets_the_unit_builds_programs(self):
         path, modem = 'tests/test_reencode_serial.py', Path(harness.REPO, 'local/modem-build/bin')
