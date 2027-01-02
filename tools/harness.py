@@ -50,12 +50,17 @@ import sys
 import tempfile
 import threading
 import time
+import uuid
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TOOLS)
 # Standalone receipt readers do not have the assembled station's runtime.
 # The CLI and installed imports still require every station dependency.
-if __name__ != '_harness_receipts':
+# Offline subcommands operate against a supplied assembly. Import its launcher
+# only after verifying the inputs, never from the caller's current directory.
+OFFLINE = {'change': 'local'}
+review_command = __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] in OFFLINE
+if __name__ != '_harness_receipts' and not review_command:
     sys.path.insert(0, TOOLS)
     from harness_paths import MANIFEST, glob_re, load, run_files, target_paths  # noqa: E402,F401
     import harness_preflight as preflight  # noqa: E402
@@ -923,9 +928,157 @@ def exit_code(results):
     return CODES[worst(r for r, _, _ in results.values())] if results else 0
 
 
+# The expected-case receipt API uses only the standard library. It is also
+# used by offline collectors running against an earlier, frozen installation.
+VERSION = 'marscom-local-2'
 ACCEPTED_SKIP = 'ACCEPTED SKIP'
 AUTHORITY = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 CODES = {'FAIL': 1, 'HARNESS': 5, 'REFUSED': 2, 'NOT RUN': 2, 'PASS': 0}
+BIND = ('format', 'authority', 'scope', 'suite', 'core', 'inputs', 'run_id', 'plan_id')
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':'),
+                                     allow_nan=False).encode()).hexdigest()
+
+
+def string(item):
+    return isinstance(item, str) and bool(item.strip())
+
+
+def duration(item):
+    return type(item) in (int, float) and 0 <= item < math.inf
+
+
+def make_plan(scope, suite, core, inputs, cases):
+    cases = list(cases)
+    if not all(map(string, (scope, suite, core, *cases))) or len(set(cases)) != len(cases):
+        raise ValueError('need scope, suite, core and unique, nonempty case names')
+    plan = dict(format=VERSION, authority=AUTHORITY, scope=scope, suite=suite, core=core, inputs=digest(inputs),
+                run_id=uuid.uuid4().hex, cases=cases)
+    return dict(plan, plan_id=digest(plan))
+
+
+def binding(plan):
+    return {key: plan[key] for key in BIND}
+
+
+def row(plan, case_id, outcome, seconds, evidence, reason=''):
+    observation = dict(binding(plan), id=case_id, attempt=1, outcome=outcome, seconds=seconds,
+                       evidence=os.fspath(evidence), reason=reason)
+    if outcome == ACCEPTED_SKIP and isinstance(reason, tuple):
+        observation['reason'], observation['skip_reason'] = reason
+    return observation
+
+
+def check_plan(plan):
+    if (plan['format'] != VERSION or plan['authority'] != AUTHORITY or
+            digest({k: v for k, v in plan.items() if k != 'plan_id'}) != plan['plan_id'] or
+            not all(map(string, plan['cases'])) or len(set(plan['cases'])) != len(plan['cases'])):
+        raise ValueError('unknown or changed plan')
+
+
+def read_receipts(plan, result, raw=None):
+    """Validate a stored decision without running any policy again.
+
+    The digest detects stale or altered local files. It is not a signature.
+    """
+    check_plan(plan)
+    if (binding(result) != binding(plan) or result['qualified'] is not False or
+            result['digest'] != digest({k: v for k, v in result.items() if k != 'digest'}) or
+            [item['id'] for item in result['cases']] != plan['cases'] or
+            raw is not None and digest(raw) != result['observations_sha256']):
+        raise ValueError('mismatched or damaged harness report')
+    return result
+
+
+def finish_receipts(plan, rows, *, child_exit=0, cleanup=True, diagnostics=()):
+    """Do not trust a wrapper exit or infer the expected set from the observations.
+
+    Each plan authorizes one attempt. Retries need a fresh plan and run ID.
+    A duplicate never supersedes a failure. Missing cases remain individually visible.
+    """
+    check_plan(plan)
+    rows = list(rows)
+    expected = dict.fromkeys(plan['cases'])
+    problems, statuses = list(diagnostics), set()
+
+    def report(status, problem):
+        problems.append(problem)
+        statuses.add(status)
+
+    if not expected:
+        report('NOT RUN', 'empty selection, no checks performed')
+    if cleanup is not True:
+        report('HARNESS', 'cleanup unconfirmed, block all subsequent work')
+    for item in rows:
+        if not isinstance(item, dict) or not string(item.get('id')):
+            report('HARNESS', 'invalid result row')
+            continue
+        case, status = item['id'], item.get('outcome')
+        if case not in expected or any(item.get(k) != plan[k] for k in BIND):
+            report('HARNESS', f'unexpected case or stale receipt: {case}')
+            continue
+        if status == ACCEPTED_SKIP:
+            target, _, rest = case.partition('/')
+            path, _, method = rest.partition('::')
+            if (not target.startswith('unit:') or not string(item.get('reason')) or
+                    not string(item.get('skip_reason')) or
+                    ACCEPTED_UNIT_SKIPS.get((target, path, method, item['skip_reason'])) != item['reason']):
+                report(HARNESS, f'unapproved skip receipt: {case}')
+                continue
+            status = PASS  # The named exception remains explicit in the recorded row.
+        if (type(item.get('attempt')) is not int or item['attempt'] != 1 or
+                not string(status) or status not in CODES or not duration(item.get('seconds')) or
+                not string(item.get('evidence')) or not isinstance(item.get('reason'), str) or
+                status != 'PASS' and not item['reason'].strip()):
+            report('HARNESS', f'incomplete or invalid receipt: {case}')
+            continue
+        statuses.add(status)
+        if expected[case] is not None:
+            report('HARNESS', f'duplicate receipt: {case}')
+            if status != 'FAIL':
+                continue
+        expected[case] = item
+    if type(child_exit) is not int or child_exit != 0:
+        # REFUSED and NOT RUN both exit 2. Retain an explicit incomplete
+        # observation. A bare 2 without such evidence remains a refusal.
+        status = rc_result(child_exit) if type(child_exit) is int else HARNESS
+        if status == REFUSED and NOT_RUN in statuses and REFUSED not in statuses:
+            status = NOT_RUN
+        report(status, f'child exit {child_exit}')
+    for case, item in expected.items():
+        if item is None:
+            report('NOT RUN', f'missing: {case}')
+            expected[case] = row(plan, case, 'NOT RUN', 0, 'plan.json', 'missing receipt')
+    # File groups and unit targets include all their planned children, even
+    # when a wrapper exits zero. Preserve case evidence and failure precedence.
+    groups = {}
+    for case, item in expected.items():
+        status = PASS if item['outcome'] == ACCEPTED_SKIP else item['outcome']
+        path, _, method = case.partition('::')
+        if method:
+            groups.setdefault(path, []).append(status)
+        if case.startswith(('unit:', 't0/')) and '/' in case:
+            groups.setdefault(case.split('/', 1)[0], []).append(status)
+    for name, children in groups.items():
+        if name in expected:
+            parent = expected[name]
+            children.append(parent['outcome'])
+            status = worst(children)
+            if status != parent['outcome']:
+                expected[name] = dict(parent, outcome=status, reason='nested case ' + status)
+        groups[name] = worst(children)
+    outcome = worst(statuses)
+    result = dict(binding(plan), cases=list(expected.values()), groups=groups,
+                  outcome=outcome, exit=CODES[outcome], child_exit=child_exit, cleanup=cleanup is True,
+                  qualified=False, problems=problems)
+    # Invalid numeric input is a harness error and must not prevent its report.
+    try:
+        result['observations_sha256'] = digest(rows)
+    except (TypeError, ValueError):
+        result['observations_sha256'] = None
+    return dict(result, digest=digest(result))
 
 
 def check_unit(text, names, skips=None, *, require_unittest=False):
@@ -944,6 +1097,31 @@ def check_unit(text, names, skips=None, *, require_unittest=False):
             return 'HARNESS', 'test count or completion does not match plan'
     elif require_unittest or not re.search(r'(?im)^100% tests passed, 0 tests failed out of [1-9]\d*\s*$', text):
         return 'NOT RUN', 'no positive discovery evidence'
+    return 'PASS', ''
+
+
+def check_walk(doc, expected, tier):
+    """A successful top-level exit cannot erase a failed, absent or skipped phase."""
+    phases = doc['phases']
+    steps = [step for phase in phases for step in phase['steps']]
+    statuses = [record['result'] for record in [doc, *phases, *steps]]
+    if 'fail' in statuses or doc.get('first_failure'):
+        return 'FAIL', 'failed walk phase or step'
+    if not doc.get('ended') or doc.get('tier') != tier or not steps:
+        return 'HARNESS', 'wrong tier or incomplete walk'
+    if tier == 'T0':
+        seen = Counter(step['case'] for step in steps)
+        if any(seen[key] != 1 for key in expected):
+            return 'HARNESS', 'missing or duplicate T0 check'
+    else:
+        labels = [phase['name'].split(' (')[0] for phase in phases]
+        if any(labels.count(key) != 1 or not phases[labels.index(key)]['steps'] for key in expected):
+            return 'HARNESS', 'missing or duplicate T1 phase'
+    if any(x != 'pass' for x in statuses):
+        bad = next(x for x in [*steps, *phases, doc] if x['result'] != 'pass')
+        return 'NOT RUN', f"walk {bad['result']}: {bad.get('label', bad.get('name', tier))}"
+    if tier == 'T1' and ('build' in expected or 'real-core specs' in expected):
+        return 'NOT RUN', 'browser phases require independent per-spec receipts'
     return 'PASS', ''
 
 
@@ -986,6 +1164,92 @@ def unit_observations(tid, path, rc, text, names, skips, *, require_unittest=Fal
         elif absent:
             status, reason = NOT_RUN, 'missing method evidence: ' + ', '.join(absent)
     return status, reason, methods
+
+
+def merge_observation(current, check, note):
+    """Keep the same target result in the runner, its summary and the case ledger."""
+    status, seconds, reason = current
+    if status != check and worst((status, check)) == check:
+        return check, seconds, note
+    return current
+
+
+def challenge_observation(rc, text, case):
+    """A historical fault requires one actual assertion in the specified test."""
+    if unit_skips(text).blocked or re.findall(r'(?m)^Ran (\d+) tests? in ', text) != ['1']:
+        return 'UNPROVEN'
+    if rc == 0 and check_unit(text, [case])[0] == PASS:
+        return PASS
+    if (rc == 1 and 'AssertionError' in text and 'FAIL: ' + case.split('.')[-1] + ' ' in text
+            and 'errors=' not in text):
+        return FAIL
+    return 'UNPROVEN'
+
+
+def proof_exit(*reports, consistent=True, complete=True):
+    """Carry existing exits through comparisons, never re-evaluate a case."""
+    code = CODES[worst(r['outcome'] for r in reports)]
+    if code:
+        return code
+    if not consistent:
+        return CODES[HARNESS]
+    return 0 if complete else CODES[NOT_RUN]
+
+
+def parse_output(text):
+    """Parse ci/bench.sh CASE lines, including multiword labels, without reducing duplicates."""
+    seen = []
+    for line in text.splitlines(keepends=True):
+        if not re.match(r'^\s*CASE\b', line):
+            continue
+        if re.fullmatch(r'CASE web under test [a-f0-9]{40}\r?\n', line):
+            continue  # provenance from webrun(), never an outcome
+        match = re.fullmatch(r'CASE (\S+(?: \S+)*) rc=(\d{1,3})(?: \d+s)?\r?\n', line)
+        if not match or ' rc=' in match[1] or int(match[2]) > 255:
+            raise ValueError('invalid or truncated CASE record')
+        seen.append((match[1], int(match[2])))
+    return seen
+
+
+def replay(plan, text, *, child_exit=0, evidence='bench.log'):
+    """Reconcile a single fresh bench stream against a predeclared plan."""
+    rows = []
+    try:
+        for label, rc in parse_output(text):
+            rows.append(row(plan, label, 'FAIL' if rc else 'PASS', 0, evidence, f'CASE exit {rc}'))
+    except ValueError as exc:
+        return finish_receipts(plan, [], child_exit=1 if child_exit == 1 else 5, diagnostics=[str(exc)])
+    return finish_receipts(plan, rows, child_exit=child_exit)
+
+
+def bench_receipts(plan, remote, tables):
+    """Read only. Both independent reports must refer to this exact clean pair.
+
+    This is a prerequisite check only. It has no station launcher, no bypass
+    for missing tables, and cannot certify physical interlocks or operator consent.
+    """
+    if (plan['scope'] != 'bench' or not {'t0', 't1', 't1:station-tables'} <= set(plan['cases'])
+            or plan['cases'].index('t0') >= plan['cases'].index('t1')):
+        raise ValueError('need complete ordered bench plan')
+    binary = remote.get('core_binary') if isinstance(remote, dict) else None
+    reports = (('Munin', remote, [c for c in plan['cases'] if c != 't1:station-tables']),
+               ('local', tables, ['t1:station-tables']))
+    rows = []
+    problems = []
+    for site, report, wanted in reports:
+        if not isinstance(report, dict):
+            problems.append(f'{site}: report unavailable')
+            continue
+        if (report.get('site') != site or report.get('clean') is not True or
+                report.get('complete') is not True or report.get('cleanup') is not True or
+                report.get('core_binary') != binary or
+                not string(report.get('core_binary')) or type(report.get('exit')) is not int or
+                report.get('exit') != 0 or not isinstance(report.get('cases'), list) or
+                [x.get('id') if isinstance(x, dict) else None for x in report['cases']] != wanted):
+            problems.append(f'{site}: dirty, incomplete, out of order, failed or mismatched report')
+        if isinstance(report.get('cases'), list):
+            rows.extend(report['cases'])
+    return finish_receipts(plan, rows, child_exit=2 if problems else 0, diagnostics=problems)
 
 
 def reusable_targets(m, plan):
@@ -1837,6 +2101,12 @@ def terminate(signum, frame):
 
 
 if __name__ == '__main__':
+    if review_command:
+        import importlib
+        sys.path.insert(0, str(Path(TOOLS) / 'offline'))
+        entry = OFFLINE[sys.argv.pop(1)]
+        os.umask(0o077)
+        sys.exit(importlib.import_module(entry).main())
     signal.signal(signal.SIGTERM, terminate)
     signal.signal(signal.SIGINT, terminate)
     run_record.enabled = True
