@@ -353,7 +353,15 @@ def check_bare_plans():
 
 # Issue 56. Only the owner can admit an exception. Each entry binds
 # (target, file, 'Class.test_method', exact reported reason) to the approval rationale.
-ACCEPTED_UNIT_SKIPS = {}
+_MELPE_APPROVAL = "Owner, 2027-01-02 12:55Z (relayed by Skuld): MELPe library is in no build of the candidate"
+ACCEPTED_UNIT_SKIPS = {
+    ('unit:rx', 'tests/test_gale_rx.py', 'Controller.test_live_melpe_clip_is_admitted_and_decoded',
+     'requires the source-built MELPe library'): _MELPE_APPROVAL,
+    ('unit:voice', 'tests/test_gale_voice.py', 'VoiceLegEncode.test_a_long_source_is_trimmed_and_fits_each_burst_real',
+     'needs GALE_MELPE_STREAM'): _MELPE_APPROVAL,
+    ('unit:voice', 'tests/test_gale_voice.py', 'VoiceLegEncode.test_melpe_each_rate_real',
+     'needs GALE_MELPE_STREAM'): _MELPE_APPROVAL,
+}
 UnitSkips = namedtuple('UnitSkips', 'reasons accepted blocked accepted_reasons named')
 
 

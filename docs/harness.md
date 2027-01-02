@@ -301,11 +301,15 @@ before it starts, when Codec2 (`c2enc` and `c2dec` from `GALE_C2ENC`/`GALE_C2DEC
 missing for `tests/test_gale_voice.py` or `tests/test_gale_rx.py`, when `node` is missing for `tests/test_frames_tap.py`
 and `tests/test_frames_record.py`, or `arduino-cli` for `tests/test_gps_pps_firmware.py`.
 
-### Proposal for the first accepted skips (proposal, not approved)
+### Accepted skips (issue 56)
 
-`ACCEPTED_UNIT_SKIPS` in `tools/harness.py` is empty and stays empty until the owner approves a list. This is the list
-that the facts support, read from mARScom-station `integ/c15-0102` (1862123) and the PR text of #73. It is not from a
-run: the exact `Class.method` of each skip and its printed reason need one unit run with `GALE_UNIT_LOGS` set.
+Owner's answer, relayed by Skuld on 2027-01-02 12:55Z. The question: "May a skipped program test count as not run, with
+three voice tests excepted?" The answer: "Yes, add it". `ACCEPTED_UNIT_SKIPS` in `tools/harness.py` holds exactly the
+three entries below and no more. Every other skip needs the owner's word by name. The approval reason of each entry is
+"Owner, 2027-01-02 12:55Z (relayed by Skuld): MELPe library is in no build of the candidate". The facts are from
+mARScom-station `integ/c15-0102` (1862123) and the PR text of #73. The reasons are the text that unittest prints: for
+`unit:voice` from the printed `-v` lines of the #57 run; for `unit:rx` no printed line exists, so it is the static
+string literal of the `skipUnless` decorator in `tests/test_gale_rx.py:7151`.
 
 | Target | File | Class.method | Reported reason | Why accepted |
 |---|---|---|---|---|
@@ -330,7 +334,7 @@ and `CutChain` line 1463 of the station's file, each skipped without `GALE_CHAIN
 classes by name. `StationChain` holds no test of its own. This is a change of the list of steps, which the owner
 decides.
 
-Not proposed until a unit run lists them. Each skip below is named only by a file or a class, not by a `Class.method` and
+Not accepted until a unit run lists them and the owner names them. Each skip below is named only by a file or a class, not by a `Class.method` and
 the reason it prints, and the list takes only whole entries:
 
 | Target | File | What is known | Why not proposed |

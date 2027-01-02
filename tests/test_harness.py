@@ -1946,8 +1946,45 @@ class SkipPolicy(unittest.TestCase):
         with mock.patch.object(self.runner, 'unit_files', return_value=finished):
             return self.runner.run_unit([self.TARGET])
 
-    def test_the_list_is_empty_until_the_owner_approves_it(self):
-        self.assertEqual(harness.ACCEPTED_UNIT_SKIPS, {})
+    MELPE = 'Owner, 2027-01-02 12:55Z (relayed by Skuld): MELPe library is in no build of the candidate'
+    ACCEPTED = {
+        ('unit:rx', 'tests/test_gale_rx.py', 'Controller.test_live_melpe_clip_is_admitted_and_decoded',
+         'requires the source-built MELPe library'),
+        ('unit:voice', 'tests/test_gale_voice.py', 'VoiceLegEncode.test_a_long_source_is_trimmed_and_fits_each_burst_real',
+         'needs GALE_MELPE_STREAM'),
+        ('unit:voice', 'tests/test_gale_voice.py', 'VoiceLegEncode.test_melpe_each_rate_real', 'needs GALE_MELPE_STREAM'),
+    }
+
+    def melpe_output(self, key, printed=None):
+        _, _, name, reason = key
+        cls, method = name.split('.')
+        return (f'{method} ({printed or "__main__." + name}) ... skipped {reason!r}\n\n'
+                f'{"-" * 70}\nRan 1 test in 0.001s\n\nOK (skipped=1)\n')
+
+    def test_the_list_holds_exactly_the_three_melpe_entries_the_owner_approved(self):
+        self.assertEqual(set(harness.ACCEPTED_UNIT_SKIPS), self.ACCEPTED)
+        for key, rationale in harness.ACCEPTED_UNIT_SKIPS.items():
+            self.assertEqual(rationale, self.MELPE, key)
+
+    def test_each_accepted_melpe_skip_passes_and_each_near_miss_stays_not_run(self):
+        for key in sorted(self.ACCEPTED):
+            tid, path, name, reason = key
+
+            def run(text, tid=tid, path=path):
+                self.TARGET, self.FILE = tid, path
+                return self.group(text)[tid][0]
+            with self.subTest(key=key):
+                self.assertEqual(run(self.melpe_output(key)), harness.PASS)
+            cls, method = name.split('.')
+            for label, text, at, where in [
+                    ('other reason', self.melpe_output(key).replace(reason, reason + ' x'), tid, path),
+                    ('other method', self.melpe_output(key).replace(method, method + '_2'), tid, path),
+                    ('other class', self.melpe_output(key).replace(cls, 'X' + cls), tid, path),
+                    ('other target', self.melpe_output(key), tid + '_other', path),
+                    ('other file', self.melpe_output(key), tid, path.replace('.py', '_other.py'))]:
+                with self.subTest(key=key, near_miss=label):
+                    self.TARGET, self.FILE = at, where
+                    self.assertEqual(self.group(text)[at][0], harness.NOT_RUN)
 
     def test_zero_exit_with_one_skip_is_not_run_in_the_group_and_the_summary(self):
         results = self.group(self.VERBOSE)
