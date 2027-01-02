@@ -169,10 +169,6 @@ def standing_line(on):
     return W("bbs-standing") + (names or W("keying.none"))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class LinkQuality(unittest.TestCase):
     """report(): a wait for the far station's decode, or its QSL's, that the stations' records show is link quality (#190)
     is logged and passes; every other failure fails."""
@@ -224,3 +220,7 @@ class LinkQuality(unittest.TestCase):
             self.assertEqual(rc, 1, lines)
             self.assertNotIn(self.MISS, lines)
             self.assertEqual(w[0].asked + w[1].asked, [])
+
+
+if __name__ == "__main__":
+    unittest.main()
