@@ -167,6 +167,20 @@ class Manifest(unittest.TestCase):
         t0 = {t['run'] for t in self.m['targets'] if t['kind'] == 't0'}
         self.assertEqual(t0, set(agent_walk.t0_ids()))
 
+    def test_restart_chain_runs_only_in_unit_keying_chain(self):
+        # Step list change, owner decides: unit:keying has no chain environment, so the chain classes of
+        # test_setup_never_keys.py run only in the chain units, and unit:keying-setup runs the others by name.
+        by_id, f = self.m['by_id'], 'tests/test_setup_never_keys.py'
+        self.assertNotIn(f, by_id['unit:keying']['run'])
+        self.assertEqual((by_id['unit:keying-chain']['run'], by_id['unit:keying-chain']['classes']), ([f], ['RestartChain']))
+        self.assertIn('unit:keying-chain', harness.preflight.CHAIN_UNITS)
+        setup = by_id['unit:keying-setup']
+        self.assertEqual(setup['run'], [f])
+        self.assertFalse({'StationChain', 'RestartChain', 'CutChain'} & set(setup['classes']), setup['classes'])
+        self.assertNotIn('unit:keying-setup', harness.preflight.CHAIN_UNITS)
+        self.assertEqual(setup['paths'], by_id['unit:keying']['paths'])   # a change that ran the file still runs it
+        self.assertEqual(self.m['components']['keying'][:2], ['unit:keying', 'unit:keying-setup'])
+
     def test_every_test_file_runs_once(self):
         in_t0 = set()
         for _, cmd, _ in agent_walk.T0_CHECKS:
@@ -194,7 +208,8 @@ class Manifest(unittest.TestCase):
             with mock.patch.object(sys, 'path', sys.path.copy()):
                 suite = unittest.TestLoader().discover(HERE, pattern=Path(f).name)
             classes = {type(case).__name__ for module in suite for group in module for case in group}
-            self.assertCountEqual([c for t in targets for c in t['classes']], classes, f)
+            named = targets + [t for t in chain if f in t['run']]   # the chain classes too, each once
+            self.assertCountEqual([c for t in named for c in t['classes']], classes, f)
         on_disk = {os.path.relpath(f, ROOT) for f in glob.glob(os.path.join(ROOT, 'tests', 'test_*.py'))}
         # T0 runs only part of these two; the unit targets run them whole.
         partial = {'tests/test_gale_key.py', 'tests/test_gale_rx.py'}
@@ -2270,7 +2285,8 @@ class ChangeChecks(unittest.TestCase):
         self.assertIn('PASS: layer check', self.lines)
 
     def test_gate_stops_before_any_plan_when_a_check_refuses(self):
-        with mock.patch.object(harness, 'do_run') as run, mock.patch.object(harness, 'select') as select:
+        with mock.patch.object(harness, 'do_run', return_value=0) as run, \
+                mock.patch.object(harness, 'select', return_value=([], [])) as select:
             self.assertEqual(self.check(['tools/a_step.py'], 'A change.\n', command='gate'), 2)
             run.assert_not_called()
             select.assert_not_called()
@@ -2282,8 +2298,8 @@ class ChangeChecks(unittest.TestCase):
 
     def test_gate_without_the_pr_text_refuses_before_any_plan(self):
         for command in ('check-change', 'gate'):
-            with self.subTest(command=command), mock.patch.object(harness, 'do_run') as run, \
-                    mock.patch.object(harness, 'select') as select:
+            with self.subTest(command=command), mock.patch.object(harness, 'do_run', return_value=0) as run, \
+                    mock.patch.object(harness, 'select', return_value=([], [])) as select:
                 self.lines.clear()
                 self.assertEqual(self.check(['tools/a_page.py'], 'A change.\n', command=command, drop=True), 2)
                 run.assert_not_called()

@@ -324,6 +324,12 @@ source in the repositories read says the coder is licensed; the claim made here 
 makes the library. If the owner side-loads `third_party/melpe` into the assembly the three tests stop skipping and the
 entries go.
 
+`tests/test_setup_never_keys.py` needs no entry: its chain classes (`StationChain` line 1197, `RestartChain` line 1320
+and `CutChain` line 1463 of the station's file, each skipped without `GALE_CHAIN_MODEM` and `GALE_CHAIN_WEB`) run only in
+`unit:keying-chain` and `unit:key-cut`, which give that environment, and `unit:keying-setup` runs the file's other
+classes by name. `StationChain` holds no test of its own. This is a change of the list of steps, which the owner
+decides.
+
 Not proposed until a unit run lists them. Each skip below is named only by a file or a class, not by a `Class.method` and
 the reason it prints, and the list takes only whole entries:
 
@@ -331,7 +337,6 @@ the reason it prints, and the list takes only whole entries:
 |---|---|---|---|
 | `unit:modem` | `tests/test_m110a_check.py` (modem repo, not read) | #73 names three methods, `test_1200h_matches_coder`, `test_1200h_without_header`, `test_standard_mode_all_rates`; the class is unknown | File not read, class unknown. The reason is MELPe reference coder not installed: the same absent `third_party/melpe`. |
 | `unit:rx` | `tests/test_install_rx_sched.py` (line 166 names "MELPe not installed: no third_party/melpe") | Methods unknown | Not read for its methods; the same absent `third_party/melpe`. |
-| `unit:keying` | `tests/test_setup_never_keys.py`: class `RestartChain` (the skip decorator is line 1194, the class line 1197); the earlier names `StationChain` and `CutChain` are not in the file | One whole class; its methods are unknown | The skip is `GALE_CHAIN_MODEM` and `GALE_CHAIN_WEB` unset. `unit:keying` runs the whole file, and the chain class needs T1's ports, so `unit:keying-chain` and `unit:key-cut` run it with the chain environment. Without an entry or a change of the list of steps, `unit:keying` is always NOT RUN. The owner decides which (the list of steps is his). |
 
 Not proposed, because each is an input to give and the target's preflight names it or the entry is NEEDS:
 
