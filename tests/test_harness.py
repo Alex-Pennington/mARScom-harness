@@ -115,6 +115,20 @@ class Manifest(unittest.TestCase):
         t0 = {t['run'] for t in self.m['targets'] if t['kind'] == 't0'}
         self.assertEqual(t0, set(agent_walk.t0_ids()))
 
+    def test_restart_chain_runs_only_in_unit_keying_chain(self):
+        # Step list change, owner decides: unit:keying has no chain environment, so the chain classes of
+        # test_setup_never_keys.py run only in the chain units, and unit:keying-setup runs the others by name.
+        by_id, f = self.m['by_id'], 'tests/test_setup_never_keys.py'
+        self.assertNotIn(f, by_id['unit:keying']['run'])
+        self.assertEqual((by_id['unit:keying-chain']['run'], by_id['unit:keying-chain']['classes']), ([f], ['RestartChain']))
+        self.assertIn('unit:keying-chain', harness.preflight.CHAIN_UNITS)
+        setup = by_id['unit:keying-setup']
+        self.assertEqual(setup['run'], [f])
+        self.assertFalse({'StationChain', 'RestartChain', 'CutChain'} & set(setup['classes']), setup['classes'])
+        self.assertNotIn('unit:keying-setup', harness.preflight.CHAIN_UNITS)
+        self.assertEqual(setup['paths'], by_id['unit:keying']['paths'])   # a change that ran the file still runs it
+        self.assertEqual(self.m['components']['keying'][:2], ['unit:keying', 'unit:keying-setup'])
+
     def test_every_test_file_runs_once(self):
         in_t0 = set()
         for _, cmd, _ in agent_walk.T0_CHECKS:
@@ -142,7 +156,8 @@ class Manifest(unittest.TestCase):
             with mock.patch.object(sys, 'path', sys.path.copy()):
                 suite = unittest.TestLoader().discover(HERE, pattern=Path(f).name)
             classes = {type(case).__name__ for module in suite for group in module for case in group}
-            self.assertCountEqual([c for t in targets for c in t['classes']], classes, f)
+            named = targets + [t for t in chain if f in t['run']]   # the chain classes too, each once
+            self.assertCountEqual([c for t in named for c in t['classes']], classes, f)
         on_disk = {os.path.relpath(f, ROOT) for f in glob.glob(os.path.join(ROOT, 'tests', 'test_*.py'))}
         # T0 runs only part of these two; the unit targets run them whole.
         partial = {'tests/test_gale_key.py', 'tests/test_gale_rx.py'}
@@ -568,6 +583,8 @@ class FakeRunner(harness.Runner):
         completed = {}
         for tid, f in files:
             rc, text, secs = self.call([sys.executable, '-I', f], timeout=harness.UNIT_TIMEOUT)
+            if rc == 0 and not text.strip():   # a passing unit child prints what unittest prints
+                text = 'Ran 1 test in 0.001s\n\nOK\n'
             completed[tid, f] = (rc, text, 0, secs)
         return completed
 
@@ -1909,6 +1926,422 @@ unittest.main()
         self.assertEqual(set(m['file_needs']) - ran, set())
 
 
+class SkipPolicy(unittest.TestCase):
+    """Issue 56. A skipped test makes its unit group NOT RUN unless an exact, owner-approved entry names it."""
+    TARGET, FILE = 'unit:sample', 'tests/test_sample.py'
+    KEY = ('unit:sample', 'tests/test_sample.py', 'Example.test_missing', 'missing input')
+    REVIEW = 'Owner approved this one fixture in a test of the parser'
+    VERBOSE = (
+        'test_missing (__main__.Example.test_missing)\n'
+        'Test description on the following line. ... skipped \'missing input\'\n'
+        'test_present (__main__.Example.test_present) ... ok\n\n'
+        '----------------------------------------------------------------------\n'
+        'Ran 2 tests in 0.001s\n\nOK (skipped=1)\n')
+
+    def group(self, text, extra=()):
+        files = [self.FILE, *(path for path, _, _ in extra)]
+        self.manifest = {'order': {self.TARGET: 0}, 'by_id': {self.TARGET: {'run': files, 'kind': 'unit', 'needs': []}}}
+        self.runner = harness.Runner(self.manifest, env={}, out=lambda *_: None)
+        finished = {(self.TARGET, path): (rc, output, 1, 2) for path, rc, output in [(self.FILE, 0, text), *extra]}
+        with mock.patch.object(self.runner, 'unit_files', return_value=finished):
+            return self.runner.run_unit([self.TARGET])
+
+    MELPE = 'Owner, 2027-01-02 12:55Z (relayed by Skuld): MELPe library is in no build of the candidate'
+    ACCEPTED = {
+        ('unit:rx', 'tests/test_gale_rx.py', 'Controller.test_live_melpe_clip_is_admitted_and_decoded',
+         'requires the source-built MELPe library'),
+        ('unit:voice', 'tests/test_gale_voice.py', 'VoiceLegEncode.test_a_long_source_is_trimmed_and_fits_each_burst_real',
+         'needs GALE_MELPE_STREAM'),
+        ('unit:voice', 'tests/test_gale_voice.py', 'VoiceLegEncode.test_melpe_each_rate_real', 'needs GALE_MELPE_STREAM'),
+    }
+
+    def melpe_output(self, key, printed=None):
+        _, _, name, reason = key
+        cls, method = name.split('.')
+        return (f'{method} ({printed or "__main__." + name}) ... skipped {reason!r}\n\n'
+                f'{"-" * 70}\nRan 1 test in 0.001s\n\nOK (skipped=1)\n')
+
+    def test_the_list_holds_exactly_the_three_melpe_entries_the_owner_approved(self):
+        self.assertEqual(set(harness.ACCEPTED_UNIT_SKIPS), self.ACCEPTED)
+        for key, rationale in harness.ACCEPTED_UNIT_SKIPS.items():
+            self.assertEqual(rationale, self.MELPE, key)
+
+    def test_each_accepted_melpe_skip_passes_and_each_near_miss_stays_not_run(self):
+        for key in sorted(self.ACCEPTED):
+            tid, path, name, reason = key
+
+            def run(text, tid=tid, path=path):
+                self.TARGET, self.FILE = tid, path
+                return self.group(text)[tid][0]
+            with self.subTest(key=key):
+                self.assertEqual(run(self.melpe_output(key)), harness.PASS)
+            cls, method = name.split('.')
+            for label, text, at, where in [
+                    ('other reason', self.melpe_output(key).replace(reason, reason + ' x'), tid, path),
+                    ('other method', self.melpe_output(key).replace(method, method + '_2'), tid, path),
+                    ('other class', self.melpe_output(key).replace(cls, 'X' + cls), tid, path),
+                    ('other target', self.melpe_output(key), tid + '_other', path),
+                    ('other file', self.melpe_output(key), tid, path.replace('.py', '_other.py'))]:
+                with self.subTest(key=key, near_miss=label):
+                    self.TARGET, self.FILE = at, where
+                    self.assertEqual(self.group(text)[at][0], harness.NOT_RUN)
+
+    def test_zero_exit_with_one_skip_is_not_run_in_the_group_and_the_summary(self):
+        results = self.group(self.VERBOSE)
+        self.assertEqual(results[self.TARGET][0], harness.NOT_RUN)
+        self.assertIn(self.FILE, results[self.TARGET][2])
+        with tempfile.TemporaryDirectory() as out:
+            rc = harness.write_summary(self.manifest, [self.TARGET], results, [self.TARGET], 1, out,
+                                       skips=self.runner.skips, skip_names=self.runner.skip_names)
+            doc = json.loads((Path(out) / 'last.json').read_text())
+        self.assertEqual((rc, doc['exit'], doc['targets'][0]['result']), (2, 2, harness.NOT_RUN))
+        self.assertEqual(doc['skipped'], {'total': 1, 'reasons': {'missing input': 1}, 'tests': [
+            {'target': self.TARGET, 'file': self.FILE, 'test': 'Example.test_missing', 'reason': 'missing input'}]})
+        self.assertEqual(doc['skip_policy'], harness.AUTHORITY)
+
+    def test_the_summary_names_every_skipped_test_with_its_reason(self):
+        two = self.VERBOSE.replace('OK (skipped=1)', 'OK (skipped=2)').replace(
+            'test_present (__main__.Example.test_present) ... ok\n',
+            "test_other (__main__.Other.test_other) ... skipped 'no core'\n")
+        results = self.group(two)
+        self.assertTrue(hasattr(self.runner, 'skip_names'))
+        with tempfile.TemporaryDirectory() as out:
+            harness.write_summary(self.manifest, [self.TARGET], results, [self.TARGET], 1, out,
+                                  skips=self.runner.skips, skip_names=self.runner.skip_names)
+            doc = json.loads((Path(out) / 'last.json').read_text())
+        self.assertEqual(doc['skipped'].get('tests'), [
+            {'target': self.TARGET, 'file': self.FILE, 'test': 'Example.test_missing', 'reason': 'missing input'},
+            {'target': self.TARGET, 'file': self.FILE, 'test': 'Other.test_other', 'reason': 'no core'}])
+        self.assertEqual((doc['skipped']['total'], doc['skipped']['reasons']), (2, {'missing input': 1, 'no core': 1}))
+
+    def test_a_file_without_unit_output_is_not_run(self):
+        self.group('')
+        with mock.patch.object(self.runner, 'unit_files', return_value={}):
+            result, _, note = self.runner.run_unit([self.TARGET])[self.TARGET]
+        self.assertEqual(result, harness.NOT_RUN)
+        self.assertIn('missing unit output', note)
+
+    def test_an_exact_entry_passes_and_keeps_the_reason_in_the_output(self):
+        with mock.patch.object(harness, 'ACCEPTED_UNIT_SKIPS', {self.KEY: self.REVIEW}):
+            results = self.group(self.VERBOSE)
+            self.assertEqual(harness.exit_code(results), 0)
+            self.assertIn(self.REVIEW, results[self.TARGET][2])
+            self.assertEqual(self.runner.skips, {'missing input': 1})
+
+    def test_an_entry_matches_every_form_unittest_prints_for_the_test(self):
+        # A script path prints __main__; a module run prints the dotted module; older Pythons omit the method.
+        for printed in ('__main__.Example.test_missing', 'tests.test_sample.Example.test_missing',
+                        'test_sample.Example.test_missing', 'Example.test_missing', '__main__.Example',
+                        'tests.test_sample.Example'):
+            text = self.VERBOSE.replace('__main__.Example.test_missing', printed)
+            for same_line in (False, True):
+                if same_line:
+                    text = text.replace('\nTest description on the following line. ...', ' ...')
+                with self.subTest(printed=printed, same_line=same_line), \
+                        mock.patch.object(harness, 'ACCEPTED_UNIT_SKIPS', {self.KEY: self.REVIEW}):
+                    results = self.group(text)
+                    self.assertEqual((results[self.TARGET][0], harness.exit_code(results)), (harness.PASS, 0))
+                    self.assertIn(self.REVIEW, results[self.TARGET][2])
+
+    def test_a_near_miss_class_name_is_still_not_run(self):
+        for printed in ('__main__.XExample.test_missing', 'tests.test_sample.ExampleX.test_missing',
+                        'tests.Example_.test_missing', '__main__.test_missing', 'test_missing'):
+            text = self.VERBOSE.replace('__main__.Example.test_missing', printed)
+            with self.subTest(printed=printed), mock.patch.object(harness, 'ACCEPTED_UNIT_SKIPS', {self.KEY: self.REVIEW}):
+                self.assertEqual(self.group(text)[self.TARGET][0], harness.NOT_RUN)
+
+    def test_an_entry_cannot_cross_targets_files_methods_or_reasons(self):
+        for index in range(len(self.KEY)):
+            key = list(self.KEY)
+            key[index] += '_other'
+            with self.subTest(field=index), mock.patch.object(harness, 'ACCEPTED_UNIT_SKIPS', {tuple(key): self.REVIEW}):
+                self.assertEqual(harness.exit_code(self.group(self.VERBOSE)), 2)
+
+    def test_a_missing_or_blank_approval_reason_is_not_accepted(self):
+        for empty in ('', '  ', None):
+            with self.subTest(rationale=empty), mock.patch.object(harness, 'ACCEPTED_UNIT_SKIPS', {self.KEY: empty}):
+                self.assertEqual(harness.exit_code(self.group(self.VERBOSE)), 2)
+
+    def test_a_blank_skip_reason_is_not_read_and_never_accepted(self):
+        text = self.VERBOSE.replace("'missing input'", "''")
+        with mock.patch.object(harness, 'ACCEPTED_UNIT_SKIPS', {self.KEY[:3] + ('',): self.REVIEW}):
+            self.assertEqual(harness.exit_code(self.group(text)), 2)
+        self.assertEqual(dict(self.runner.skips), {'reason not read': 1})
+
+    def test_unknown_or_unmatched_evidence_never_uses_an_entry(self):
+        samples = [
+            'Ran 2 tests in 1s\nOK (skipped=1)\n',
+            "setUpClass (__main__.Example) ... skipped 'missing input'\nRan 1 test in 1s\nOK (skipped=1)\n",
+            self.VERBOSE.replace('skipped=1', 'skipped=2'),
+            self.VERBOSE.split('OK (')[0],
+            self.VERBOSE + self.VERBOSE,
+            'Ran 0 tests in 1s\nOK\n', 'SKIP: missing program', '***Skipped 0.01 sec', 'NOT RUN',
+            '1 skipped', '2 tests did not run', 'skipped=1', 'no tests ran in 0.02s',
+        ]
+        with mock.patch.object(harness, 'ACCEPTED_UNIT_SKIPS', {self.KEY: self.REVIEW}):
+            for sample in samples:
+                with self.subTest(sample=sample):
+                    self.assertEqual(harness.exit_code(self.group(sample)), 2)
+
+    def test_a_timeout_and_a_failure_take_precedence_over_a_skip(self):
+        timeout, failure = ('b.py', None, ''), ('c.py', 1, 'failed')
+        for extra, code in [([timeout], 5), ([failure], 1), ([timeout, failure], 1)]:
+            with self.subTest(extra=extra):
+                self.assertEqual(harness.exit_code(self.group(self.VERBOSE, extra)), code)
+
+    def test_a_skip_stays_in_its_own_group(self):
+        other = 'unit:other'
+        manifest = {'order': {self.TARGET: 0, other: 1}, 'by_id': {k: {'run': [self.FILE]} for k in (self.TARGET, other)}}
+        runner = harness.Runner(manifest, env={}, out=lambda *_: None)
+        finished = {(self.TARGET, self.FILE): (0, self.VERBOSE, 1, 2), (other, self.FILE): (0, 'Ran 1 test in 1s\nOK', 1, 2)}
+        with mock.patch.object(runner, 'unit_files', return_value=finished):
+            results = runner.run_unit([self.TARGET, other])
+        self.assertEqual((results[self.TARGET][0], results[other][0]), (harness.NOT_RUN, harness.PASS))
+
+    def test_a_summary_with_skips_but_not_this_policy_is_not_reused_as_a_pass(self):
+        self.assertTrue(harness.unverified_skips({'skipped': {'total': 1}}))
+        self.assertTrue(harness.unverified_skips({'skipped': {'total': 1}, 'skip_policy': 'old'}))
+        self.assertFalse(harness.unverified_skips({'skipped': {'total': 1}, 'skip_policy': harness.AUTHORITY}))
+        self.assertFalse(harness.unverified_skips({'targets': []}))
+        doc = {'targets': [{'target': self.TARGET, 'result': 'PASS'}], 'skipped': {'total': 1}, 'tested_commit': 'a' * 40,
+               'run_id': 'r1', 'ended': '2027-01-02T00:00:00+00:00'}
+        for policy, found in (('old', 0), (harness.AUTHORITY, 1)):
+            with tempfile.TemporaryDirectory() as tmp, mock.patch.object(harness, 'SUMMARY_DIR', tmp):
+                (Path(tmp) / 'last.json').write_text(json.dumps(dict(doc, skip_policy=policy)))
+                with self.subTest(policy=policy):
+                    self.assertEqual(len(list(harness.target_passes(self.TARGET))), found)
+
+
+class SkipInputs(unittest.TestCase):
+    """Issue 56. An input a unit file's tests skip without is given to the run, or its preflight names it."""
+    UNIT = 'unit:sample'
+
+    def env_of(self, path, env=None):
+        launch = mock.Mock(return_value=mock.Mock(**{'poll.return_value': 0}))
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(harness, 'local_scratch', return_value=tmp), \
+                mock.patch.object(harness.test_slot, 'start_command', launch), \
+                mock.patch.object(harness.test_slot, 'stop_command'), mock.patch.dict(os.environ):
+            for name in ('DRAWS_PI_BIN', 'GALE_C2DEC', 'GALE_CODEC2_ROOT', 'GALE_M110A_TX_FILE', 'GALE_M110A_RX',
+                         'GALE_REHEARSE_CORE', 'GALE_TEST_BUILD', 'M110D_BIN', 'APPC_BIN', 'GALE_APPC_TX', 'GALE_APPC_RX',
+                         'GALE_ALE_SCAN', 'LIVE_110A_MODEM', 'LIVE_110A_TXWAV'):
+                os.environ.pop(name, None)
+            harness.Runner({'by_id': {self.UNIT: {}}}, env=dict(env or {}, GALE_REHEARSE_BUILD=tmp)).unit_files(
+                [(self.UNIT, path)])
+            return launch.call_args.kwargs['env'], tmp
+
+    def test_a_child_that_exits_0_with_one_unaccepted_skip_is_not_run(self):
+        # The child is a real Python process running a real unittest file. Before issue 56 the group was PASS.
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp, 'test_skips_one.py')
+            script.write_text('import unittest\n\n\nclass Sample(unittest.TestCase):\n'
+                              '    @unittest.skip("missing input")\n    def test_needs_it(self):\n        pass\n\n'
+                              '    def test_runs(self):\n        pass\n\n\nif __name__ == "__main__":\n    unittest.main()\n')
+            done = subprocess.run([sys.executable, '-I', str(script), '-v'], capture_output=True, text=True, cwd=tmp)
+        self.assertEqual(done.returncode, 0)
+        manifest = {'order': {self.UNIT: 0}, 'by_id': {self.UNIT: {'run': ['tests/test_skips_one.py'], 'kind': 'unit',
+                                                                    'needs': []}}}
+        runner = harness.Runner(manifest, env={}, out=lambda *_: None)
+        finished = {(self.UNIT, 'tests/test_skips_one.py'): (done.returncode, done.stderr + done.stdout, 1, 2)}
+        with mock.patch.object(runner, 'unit_files', return_value=finished):
+            results = runner.run_unit([self.UNIT])
+        self.assertEqual(results[self.UNIT][0], harness.NOT_RUN)
+        self.assertEqual(harness.exit_code(results), 2)
+
+    def test_a_child_that_exits_0_with_no_output_is_not_run(self):
+        # A real Python child that exits 0 and prints nothing: it ran no test, so the group cannot pass.
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp, 'test_silent.py')
+            script.write_text('raise SystemExit(0)\n')
+            for shown in ('', ' \n\t\n'):
+                done = subprocess.run([sys.executable, '-I', str(script), '-v'], capture_output=True, text=True, cwd=tmp)
+                self.assertEqual((done.returncode, done.stdout + done.stderr), (0, ''))
+                manifest = {'order': {self.UNIT: 0}, 'by_id': {self.UNIT: {'run': ['tests/test_silent.py'],
+                                                                            'kind': 'unit', 'needs': []}}}
+                runner = harness.Runner(manifest, env={}, out=lambda *_: None)
+                finished = {(self.UNIT, 'tests/test_silent.py'): (0, shown, 1, 2)}
+                with self.subTest(output=shown), mock.patch.object(runner, 'unit_files', return_value=finished):
+                    results = runner.run_unit([self.UNIT])
+                    self.assertEqual(results[self.UNIT][0], harness.NOT_RUN)
+                    self.assertIn('NOT RUN, no output', results[self.UNIT][2])
+                    self.assertEqual(harness.exit_code(results), 2)
+
+    def test_the_pi_programs_are_given_and_named_for_the_cut_test(self):
+        env, _ = self.env_of('tests/test_unit_cut.py')
+        self.assertEqual(env.get('DRAWS_PI_BIN'), str(Path(harness.preflight.ROOT).parent / 'station-core/P/stations/draws-pi/bin'))
+        self.assertEqual(self.env_of('tests/test_unit_cut.py', {'DRAWS_PI_BIN': '/other'})[0].get('DRAWS_PI_BIN'), '/other')
+        with tempfile.TemporaryDirectory() as pi, mock.patch.dict(os.environ, DRAWS_PI_BIN=pi):
+            with self.assertRaisesRegex(harness.preflight.Refusal, 'draws-send'):
+                harness.preflight.unit('unit:radio', ['tests/test_unit_cut.py'])
+            for name in ('draws-send', 'draws-txwav', 'draws-ptt'):
+                Path(pi, name).write_text('')
+                Path(pi, name).chmod(0o755)
+            wanted = {p.name for _, p, _ in harness.preflight.unit('unit:radio', ['tests/test_unit_cut.py'])}
+            self.assertLessEqual({'draws-send', 'draws-txwav', 'draws-ptt'}, wanted)
+
+    def test_the_operator_setup_file_gets_the_rehearsal_core(self):
+        env, tmp = self.env_of('tests/test_operator_setup.py')
+        self.assertEqual(env.get('GALE_REHEARSE_CORE'), str(Path(tmp, 'appliance-core')))
+        with mock.patch.object(harness.preflight, 'binary'):
+            programs = harness.preflight.unit('unit:core-services', ['tests/test_operator_setup.py'])
+        self.assertTrue(any(exe.name == 'appliance-core' for _, exe, _ in programs))
+
+    def test_the_voice_file_gets_the_modem_backend_and_decoder(self):
+        env, tmp = self.env_of('tests/test_gale_voice.py')
+        self.assertEqual(env.get('GALE_M110A_TX_FILE'), str(Path(tmp, 'm110a_tx_file')))
+        self.assertEqual(env.get('GALE_M110A_RX'), os.path.join(harness.REPO, 'local', 'modem-build', 'bin', 'm110a_rx'))
+
+    def named(self, tier, path, **missing):
+        """The program names that the preflight of path names. numpy and scipy are present unless named by missing=."""
+        real = harness.preflight.importlib.util.find_spec
+        with mock.patch.object(harness.preflight, 'binary'), \
+                mock.patch.object(harness.preflight, 'codec2_program', return_value='/codec2'), \
+                mock.patch.object(harness.preflight.importlib.util, 'find_spec',
+                                  lambda name, *a: None if name in missing.values() else
+                                  mock.sentinel.spec if name in ('numpy', 'scipy') else real(name, *a)):
+            return {exe.name for _, exe, _ in harness.preflight.unit(tier, [path])}
+
+    def test_the_voice_file_preflight_names_the_modem_programs_numpy_and_scipy(self):
+        self.assertLessEqual({'m110a_rx', 'm110a_tx_file'}, self.named('unit:voice', 'tests/test_gale_voice.py'))
+        for module in ('numpy', 'scipy'):
+            with self.subTest(module=module), \
+                    self.assertRaisesRegex(harness.preflight.Refusal, f'{module} missing'):
+                self.named('unit:voice', 'tests/test_gale_voice.py', missing=module)
+
+    def layout_of(self, path, env=None):
+        """The env the file gets, and what each folder it names holds while the file runs: {name: link target}."""
+        seen = {}
+        def launch(*args, env, **kwargs):
+            for var in ('M110D_BIN', 'APPC_BIN'):
+                folder = env.get(var)
+                if folder and os.path.isdir(folder):
+                    seen[var] = {n: os.readlink(os.path.join(folder, n)) for n in os.listdir(folder)}
+            folder = os.path.dirname(env.get('LIVE_110A_MODEM') or '')
+            if folder and os.path.isdir(folder):
+                seen['LIVE_110A_MODEM'] = {n: os.readlink(os.path.join(folder, n)) for n in os.listdir(folder)}
+            return mock.Mock(**{'poll.return_value': 0})
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(harness, 'local_scratch', return_value=tmp), \
+                mock.patch.object(harness.test_slot, 'start_command', launch), \
+                mock.patch.object(harness.test_slot, 'stop_command'), mock.patch.dict(os.environ):
+            for name in ('GALE_TEST_BUILD', 'M110D_BIN', 'APPC_BIN', 'LIVE_110A_MODEM', 'LIVE_110A_TXWAV'):
+                os.environ.pop(name, None)
+            harness.Runner({'by_id': {self.UNIT: {}}}, env=dict(env or {}, GALE_REHEARSE_BUILD=tmp)).unit_files(
+                [(self.UNIT, path)])
+        return seen
+
+    def script_of(self, name):
+        return os.path.join(harness.REPO, 'third_party/m110-modem/test/rx', name)
+
+    def test_the_content_serial_file_gets_both_program_folders_as_an_installed_station_has_them(self):
+        bins = os.path.join(harness.REPO, 'local', 'modem-build', 'bin')
+        seen = self.layout_of('tests/test_content_serial.py', {'GALE_TEST_BUILD': '/test-build'})
+        self.assertEqual(seen.get('M110D_BIN'), {'m110d_rx': f'{bins}/m110d_rx', 'm110d_tx': f'{bins}/m110d_tx',
+                                                 'reencode_serial.py': self.script_of('reencode_serial.py')})
+        self.assertEqual(seen.get('APPC_BIN'), {'appc_rx': '/test-build/appc_rx', 'appc_tx': '/test-build/appc_tx',
+                                                'reencode_serial.py': self.script_of('reencode_serial.py')})
+        self.assertLessEqual({'appc_rx', 'appc_tx', 'm110d_rx', 'm110d_tx'},
+                             self.named('unit:rx-offline', 'tests/test_content_serial.py'))
+
+    def test_the_content_serial_file_is_refused_without_the_tree_script(self):
+        with tempfile.TemporaryDirectory() as root:
+            Path(root, 'tests').mkdir()
+            Path(root, 'tests/test_content_serial.py').write_text('')
+            with mock.patch.object(harness.preflight, 'ROOT', Path(root)), mock.patch.object(harness.preflight, 'binary'), \
+                    self.assertRaisesRegex(harness.preflight.Refusal, 'reencode_serial.py missing'):
+                harness.preflight.unit('unit:rx-offline', ['tests/test_content_serial.py'])
+
+    def test_the_gale_tx_file_gets_the_appendix_c_pair(self):
+        env, _ = self.env_of('tests/test_gale_tx.py', {'GALE_TEST_BUILD': '/test-build'})
+        self.assertEqual((env.get('GALE_APPC_TX'), env.get('GALE_APPC_RX')), ('/test-build/appc_tx', '/test-build/appc_rx'))
+        self.assertLessEqual({'appc_rx', 'appc_tx'}, self.named('unit:keying', 'tests/test_gale_tx.py'))
+
+    def test_the_scanner_lag_file_gets_ale_scan(self):
+        env, _ = self.env_of('tests/test_scanner_lag.py')
+        self.assertEqual(env.get('GALE_ALE_SCAN'), os.path.join(harness.REPO, 'build', 'ale-scan'))
+        self.assertIn('ale-scan', self.named('unit:rx', 'tests/test_scanner_lag.py'))
+
+    def test_the_live_110a_file_gets_the_modem_and_the_wave_maker(self):
+        bins = os.path.join(harness.REPO, 'local', 'modem-build', 'bin')
+        seen = self.layout_of('tests/test_live_110a.py')
+        self.assertEqual(seen.get('LIVE_110A_MODEM'), {
+            'm110_lan': f'{bins}/m110_lan', 'modem_tx_wav': f'{bins}/modem_tx_wav', 'm110a_rx': f'{bins}/m110a_rx',
+            'reencode_check.py': self.script_of('reencode_check.py')})
+        self.assertLessEqual({'m110_lan', 'modem_tx_wav', 'm110a_rx'}, self.named('unit:modem', 'tests/test_live_110a.py'))
+
+    def interop_folders(self, root, rm6=37, t5=60):
+        """Stand-in folders with the names the file's discovery counts (empty files: the preflight only counts names)."""
+        Path(root, 'rm6').mkdir()
+        Path(root, 't5-110d').mkdir()
+        for i in range(rm6):
+            Path(root, 'rm6', f'RM6_110B_{i}_32kb.wav').write_bytes(b'')
+        for i in range(1, t5 + 1):
+            Path(root, 't5-110d', f'{i:02d}_case.wav').write_bytes(b'')
+
+    def test_the_mode_interop_file_gets_its_four_inputs_from_the_run_or_the_recordings_folder(self):
+        bins = os.path.join(harness.REPO, 'local', 'modem-build', 'bin')
+        with tempfile.TemporaryDirectory() as home:
+            recordings = Path(home, '.cache/greybeard-ale/recordings')
+            recordings.mkdir(parents=True)
+            self.interop_folders(recordings)
+            env, _ = self.env_of('tests/test_mode_interop.py', {'HOME': home, 'GALE_TEST_BUILD': '/test-build'})
+            self.assertEqual({k: v for k, v in env.items() if k.startswith('MODE_INTEROP_')}, {
+                'MODE_INTEROP_APPC_BIN': '/test-build', 'MODE_INTEROP_MODEM_BIN': bins,
+                'MODE_INTEROP_APPC_DIR': str(recordings / 'rm6'), 'MODE_INTEROP_110D_DIR': str(recordings / 't5-110d')})
+            env, _ = self.env_of('tests/test_mode_interop.py', {'HOME': home, 'MODE_INTEROP_APPC_DIR': '/given'})
+            self.assertEqual(env.get('MODE_INTEROP_APPC_DIR'), '/given')
+
+    def test_the_mode_interop_file_is_refused_without_its_inputs(self):
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as home:
+            Path(root, 'tests').mkdir()
+            Path(root, 'tests/test_mode_interop.py').write_text('')
+            recordings = Path(home, '.cache/greybeard-ale/recordings')
+            recordings.mkdir(parents=True)
+
+            def refusal(**given):
+                with mock.patch.object(harness.preflight, 'ROOT', Path(root)), mock.patch.object(harness.preflight, 'binary'), \
+                        mock.patch.dict(os.environ, dict(HOME=home, **given)):
+                    for name in ('MODE_INTEROP_APPC_DIR', 'MODE_INTEROP_110D_DIR', 'GALE_TEST_BUILD'):
+                        if name not in given:
+                            os.environ.pop(name, None)
+                    with self.assertRaises(harness.preflight.Refusal) as caught:
+                        harness.preflight.unit('unit:modem', ['tests/test_mode_interop.py'])
+                    return str(caught.exception)
+            self.assertIn('MODE_INTEROP_APPC_DIR', refusal())
+            self.interop_folders(recordings, rm6=36, t5=59)
+            self.assertIn('holds 36 RM6 recordings', refusal())
+            Path(recordings, 'rm6/RM6_110B_x_32kb.wav').write_bytes(b'')
+            self.assertIn('MODE_INTEROP_110D_DIR', refusal())
+            Path(recordings, 't5-110d/60_case.wav').write_bytes(b'')
+            with mock.patch.object(harness.preflight, 'ROOT', Path(root)), mock.patch.object(harness.preflight, 'binary'), \
+                    mock.patch.dict(os.environ, HOME=home):
+                wanted = {p.name for _, p, _ in harness.preflight.unit('unit:modem', ['tests/test_mode_interop.py'])}
+            self.assertEqual(wanted, {'appc_rx', 'appc_tx', 'm110_lan', 'm110a_rx', 'm110d_rx', 'm110d_tx'})
+
+    def test_codec2_is_given_when_it_is_there_and_named_when_it_is_not(self):
+        with tempfile.TemporaryDirectory() as bindir:
+            for name in ('c2enc', 'c2dec'):
+                Path(bindir, name).write_text('')
+                Path(bindir, name).chmod(0o755)
+            with mock.patch.dict(os.environ, GALE_C2ENC=str(Path(bindir, 'c2enc')), GALE_C2DEC=str(Path(bindir, 'c2dec'))):
+                harness.preflight.unit('unit:rx', ['tests/test_gale_rx.py'])
+            with mock.patch.dict(os.environ, PATH=bindir):
+                os.environ.pop('GALE_CODEC2_ROOT', None)
+                env, _ = self.env_of('tests/test_gale_rx.py', {'PATH': bindir})
+            self.assertEqual(env.get('GALE_C2DEC'), str(Path(bindir, 'c2dec')))
+        with tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, PATH=empty):
+            for name in ('GALE_C2ENC', 'GALE_C2DEC', 'GALE_CODEC2_ROOT'):
+                os.environ.pop(name, None)
+            for path in ('tests/test_gale_rx.py', 'tests/test_gale_voice.py'):
+                with self.assertRaisesRegex(harness.preflight.Refusal, 'c2enc not found'):
+                    harness.preflight.unit('unit:rx', [path])
+
+    def test_host_programs_of_the_skipped_tests_are_named(self):
+        with tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, PATH=empty):
+            for path, name in (('tests/test_frames_tap.py', 'node'), ('tests/test_frames_record.py', 'node'),
+                               ('tests/test_gps_pps_firmware.py', 'arduino-cli')):
+                with self.subTest(path=path), self.assertRaisesRegex(harness.preflight.Refusal, name):
+                    harness.preflight.unit('unit:sample', [path])
+
+
 class ParallelUnits(unittest.TestCase):
     def setUp(self):
         self.load = self.enterContext(mock.patch.object(harness.os, 'getloadavg', return_value=(0, 0, 0)))
@@ -2103,7 +2536,7 @@ class ParallelUnits(unittest.TestCase):
     def test_target_wall_time_counts_overlap_once(self):
         m = {'by_id': {'unit:x': {'run': ['a', 'b']}}, 'order': {'unit:x': 0}}
         runner = harness.Runner(m)
-        completed = {('unit:x', 'a'): (0, '', 10, 15), ('unit:x', 'b'): (0, '', 11, 14)}
+        completed = {('unit:x', 'a'): (0, 'OK\n', 10, 15), ('unit:x', 'b'): (0, 'OK\n', 11, 14)}
         with mock.patch.object(runner, 'unit_files', return_value=completed):
             self.assertEqual(runner.run_unit(['unit:x']), {'unit:x': (harness.PASS, 5, '')})
 
@@ -2139,7 +2572,7 @@ class ParallelUnits(unittest.TestCase):
                     f"root = Path({tmp!r})\n"
                     f"(root / '{name}.batch').write_text(str(Path(os.environ['HARNESS_UNIT_DIR']).resolve()))\n"
                     f"(root / '{name}.ready').write_text(str(Path(os.environ['TMPDIR']).resolve()))\n"
-                    f"{source}\n")
+                    f"{source}\nprint('OK')\n")   # a child that ran prints something: silence is NOT RUN
                 files[name] = str(path)
             runs = {'first': [files['pass1'], files['extra_pass']], 'second': [files['pass2'], files['fail']],
                     'third': [files['timeout']]}

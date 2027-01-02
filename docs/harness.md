@@ -69,8 +69,16 @@ the end of the output (also in `local/test-results/harness/last.txt`):
   that target again. The list of what a file needs is `file_needs` in `tools/harness_targets.json`:
   `env:NAME` (a variable that names a file or folder), `rehearsal:VAR:PROGRAM` (a program of
   `scripts/rehearse_sis.sh`) and `user-systemd`.
-- **skipped tests** gives the number and each reason. A skipped test does not stop a PASS. Examine the
-  reasons. `conformance/test_summary_page.py` needs `GREYBEARD_PI_CLUSTER`, a checkout of greybeard-pi-cluster.
+- **skipped tests** gives the count and reasons. Under the [owner's rule](https://github.com/Alex-Pennington/mARScom-harness/issues/56#issuecomment-8296679421),
+  a skipped test makes its unit group NOT RUN even if the test process exits zero. A failure or harness error
+  still takes precedence. Supply the missing input and rerun. For example, `conformance/test_summary_page.py`
+  requires a local `GREYBEARD_PI_CLUSTER` checkout.
+- Only the owner may approve an exception. The reviewed list `ACCEPTED_UNIT_SKIPS` in `tools/harness.py` is
+  empty. Each entry requires the exact target, file, method, reported reason and a nonempty approval rationale.
+  Counts alone, unknown reasons and incomplete discovery cannot qualify. An accepted skip remains in the
+  summary with its reason. There is no runtime option to add exceptions.
+- A unit file that gave no output, or whose skips cannot be read one by one, is NOT RUN. The summary carries
+  `skip_policy`, and a summary that has skips but lacks the current policy cannot be reused as a pass.
 
 ## Appendix D receiver gate
 
@@ -262,6 +270,7 @@ can skip for that missing program.
 | `unit:ale` | `ALE_LINK` or `build/ale-link`, and `ale-scan` under `GALE_TEST_BUILD` or `build/`. |
 | `unit:ale-rx` | `ale-rx`, `ale_goertzel_test` and `make_ale_wav` in the test build. |
 | `unit:modem` | `appc_rx`, `appc_tx` and `appc_test` in the test build, and `m110_lan`, `m110a_rx`, `m110d_rx`, `m110d_tx` and `modem_tx_wav` under `local/modem-build/bin/`. |
+| `unit:modem`, `tests/test_mode_interop.py` | `MODE_INTEROP_APPC_BIN` (the test build) and `MODE_INTEROP_MODEM_BIN` (`local/modem-build/bin/`) are given when unset. The recordings are not in any repository: `MODE_INTEROP_APPC_DIR` (37 RM6 recordings) and `MODE_INTEROP_110D_DIR` (the Appendix D recordings 01 to 60) are taken from the run's environment, else from `~/.cache/greybeard-ale/recordings/rm6` and `.../t5-110d`. The preflight refuses a run when either folder is missing or short, so the file cannot skip for them. |
 | `unit:rx-offline` | `m110d_rx` and `m110d_tx` under `local/modem-build/bin/`, passed to `test_m110d_stream.py` as `M110D_BIN` unless it is set. `BIGBRAIN_BIN` has no default, because its programs come from both builds. Without it two `test_bigbrain.py` cases skip. |
 | `unit:radio`, `unit:scan-clock` | `ale-scan` in the test build. Scan-clock also needs `cat_audio_test` and `ale-rx`. |
 | `unit:core-services` | `ale-scan` and `ale-engine` under `build/` and the terminal's `GALE_BUILD` if set, `appc_rx` and `appc_tx` in the test build, and the rehearsal pair. |
@@ -276,6 +285,79 @@ last run on the same bytes counts, and the set's record names that run.
 The rehearsal pair is `appliance-core` and `m110a_tx_file` under
 `GALE_REHEARSE_BUILD` (default `~/.cache/greybeard-ale/rehearse`), individually
 overridable with `GALE_REHEARSE_CORE` and `GALE_M110A_TX_FILE`.
+
+The runner gives these files the programs of the unit builds, so that their tests run and do not skip
+(each unless the variable is already set): `tests/test_live_110a.py` gets `LIVE_110A_MODEM` (`m110_lan`) and
+`LIVE_110A_TXWAV` (`modem_tx_wav`) from `local/modem-build/bin/`; `tests/test_content_serial.py` gets
+`M110D_BIN` (that folder) and `APPC_BIN` (the test build); `tests/test_gale_tx.py` gets `GALE_APPC_TX` and
+`GALE_APPC_RX`, and `tests/test_scanner_lag.py` gets `GALE_ALE_SCAN`, from the test build. The preflight of each
+file names the same programs.
+
+Also given, each with the preflight naming the same inputs (issue 56): `tests/test_unit_cut.py` gets `DRAWS_PI_BIN`,
+else the folder `../station-core/P/stations/draws-pi/bin` of the assembly (the default of `tests/test_unit_cut_core.py`),
+and the preflight names `draws-send`, `draws-txwav` and `draws-ptt` there; `tests/test_operator_setup.py` gets
+`GALE_REHEARSE_CORE`; `tests/test_gale_voice.py` gets `GALE_M110A_TX_FILE` (the rehearsal build) and `GALE_M110A_RX`
+(`local/modem-build/bin/m110a_rx`); `tests/test_gale_rx.py` gets `GALE_C2DEC` from Codec2. The preflight refuses a run,
+before it starts, when Codec2 (`c2enc` and `c2dec` from `GALE_C2ENC`/`GALE_C2DEC`, `GALE_CODEC2_ROOT` or `PATH`) is
+missing for `tests/test_gale_voice.py` or `tests/test_gale_rx.py`, when `node` is missing for `tests/test_frames_tap.py`
+and `tests/test_frames_record.py`, or `arduino-cli` for `tests/test_gps_pps_firmware.py`.
+
+### Accepted skips (issue 56)
+
+Owner's answer, relayed by Skuld on 2027-01-02 12:55Z. The question: "May a skipped program test count as not run, with
+three voice tests excepted?" The answer: "Yes, add it". `ACCEPTED_UNIT_SKIPS` in `tools/harness.py` holds exactly the
+three entries below and no more. Every other skip needs the owner's word by name. The approval reason of each entry is
+"Owner, 2027-01-02 12:55Z (relayed by Skuld): MELPe library is in no build of the candidate". The facts are from
+mARScom-station `integ/c15-0102` (1862123) and the PR text of #73. The reasons are the text that unittest prints: for
+`unit:voice` from the printed `-v` lines of the #57 run; for `unit:rx` no printed line exists, so it is the static
+string literal of the `skipUnless` decorator in `tests/test_gale_rx.py:7151`.
+
+| Target | File | Class.method | Reported reason | Why accepted |
+|---|---|---|---|---|
+| `unit:rx` | `tests/test_gale_rx.py:7152` | `Controller.test_live_melpe_clip_is_admitted_and_decoded` | requires the source-built MELPe library | No build of the candidate makes the MELPe streaming library (see below). |
+| `unit:voice` | `tests/test_gale_voice.py:567` | `VoiceLegEncode.test_a_long_source_is_trimmed_and_fits_each_burst_real` | needs GALE_MELPE_STREAM | Same: the stream is `libgale_melpe_stream.so`, built only from `third_party/melpe`. |
+| `unit:voice` | `tests/test_gale_voice.py:584` | `VoiceLegEncode.test_melpe_each_rate_real` | needs GALE_MELPE_STREAM | Same. |
+
+Why the input cannot be supplied for these three. `GALE_MELPE_STREAM` names `libgale_melpe_stream.so`, which
+`tools/voice_leg.py` (`melpe_library`, line 456) and `scripts/install_rx_sched.sh` (line 425) build only from
+`third_party/melpe/CMakeLists.txt`. That folder is not in the assembly: `third_party/` holds `m110b-appc`, `m110-modem`
+and `openALE`. `docs/gale-voice.md:339` and `tools/deploy_station.py:180` say that MARS members side-load
+`third_party/melpe` (Alex, 2026-12-05), and `tools/public_export.sh:81` forbids it in the public export. The one MELPe
+thing in the assembly, `third_party/m110-modem/src/melpe_dist`, is `melpe_api.h` alone; `docs/harris-melpe.md:243` of
+the modem describes its archives as Windows COFF objects with "No source, no licence line", and they are not there. No
+source in the repositories read says the coder is licensed; the claim made here is only that no build of the candidate
+makes the library. If the owner side-loads `third_party/melpe` into the assembly the three tests stop skipping and the
+entries go.
+
+`tests/test_setup_never_keys.py` needs no entry: its chain classes (`StationChain` line 1197, `RestartChain` line 1320
+and `CutChain` line 1463 of the station's file, each skipped without `GALE_CHAIN_MODEM` and `GALE_CHAIN_WEB`) run only in
+`unit:keying-chain` and `unit:key-cut`, which give that environment, and `unit:keying-setup` runs the file's other
+classes by name. `StationChain` holds no test of its own. This is a change of the list of steps, which the owner
+decides.
+
+Not accepted until a unit run lists them and the owner names them. Each skip below is named only by a file or a class, not by a `Class.method` and
+the reason it prints, and the list takes only whole entries:
+
+| Target | File | What is known | Why not proposed |
+|---|---|---|---|
+| `unit:modem` | `tests/test_m110a_check.py` (modem repo, not read) | #73 names three methods, `test_1200h_matches_coder`, `test_1200h_without_header`, `test_standard_mode_all_rates`; the class is unknown | File not read, class unknown. The reason is MELPe reference coder not installed: the same absent `third_party/melpe`. |
+| `unit:rx` | `tests/test_install_rx_sched.py` (line 166 names "MELPe not installed: no third_party/melpe") | Methods unknown | Not read for its methods; the same absent `third_party/melpe`. |
+
+Not proposed, because each is an input to give and the target's preflight names it or the entry is NEEDS:
+
+| Skip | File | State |
+|---|---|---|
+| `DRAWS_PI_BIN` | `tests/test_unit_cut.py:954,1121` (`RealGo`, `RealPrograms`) | Given (default folder of the assembly); preflight names the three programs. |
+| `GALE_REHEARSE_CORE` | `tests/test_operator_setup.py:86` | Given. |
+| `GALE_C2DEC` | `tests/test_gale_rx.py:7122` | Given from Codec2; preflight names `c2enc`, `c2dec`. |
+| Codec2, modem backend | `tests/test_gale_voice.py:320,553` | Given and named as above. |
+| `node`; `arduino-cli` | `tests/test_frames_*.py`; `tests/test_gps_pps_firmware.py:243` | Host programs; named by the preflight. The Arduino core `arduino:renesas_uno` (line 246) is NEEDS: host setup. |
+| `sources/` vectors | `tests/test_cat_audio.py:300,316,601,688` | NEEDS the owner: no recordings in this repo, and where `sources/` comes from is not defined. |
+| Commit history | `tests/test_cat_audio.py:883` (`Plans.test_merge_audio_plans`) | NEEDS a checkout with history (`BASE` commit). |
+| `BIGBRAIN_BIN` | `tests/test_bigbrain.py:315,491` | NEEDS the owner: the real 600S fixture tools and offline receivers are outside this repo. |
+| `GALE_CORE_REPO`, Codec2 debs, `tshark`, `gpgv`, `qemu-aarch64`, `RLSU_*`, `MODE_INTEROP_*` | in #73 only | No test of station c15 reads these. `tests/test_install_gale_term.py` is not in station c15; the modem and other repos were not read. Unknown until a run lists them. |
+| Host conditions | `tests/test_gale_rx.py:1590,4211,5821`, `tests/test_unit_cut.py:727`, `tests/test_rx_events.py:148`, `tests/test_ldg_tuner.py:942`, `tests/test_services.py:219,551` | User systemd, a second file system, ACLs, a short socket path, running as root. Not inputs to give; a run on a fit host does not skip them. Not accepted. |
+| Assembled tree | `tests/test_station_health.py:54`, `tests/test_install_gaps.py:637`, `tests/test_station_values.py:298` | Skip on a partial tree; the assembly has the files. Not accepted. |
 
 ### Pinned station bisect
 
@@ -355,6 +437,11 @@ record stays on its own computer.
 | Another test computer | Set `MARSCOM_RESULTS` to the git address of that repository |
 | Several agents | Set `MARSCOM_AGENT` to a different name for each, for example `agent-2` |
 | No sending | Set `MARSCOM_RESULTS=off` |
+
+Every run that sends, and every run that cannot, prints the run id on its own line (`run record: id RUN (harness, PASS)
+is in the results repository`, or `... is not in the results repository`), so that a candidate text can cite it. A unit
+run sends as T0 does, by the same `run_record.send`; it keeps its record when its command does not set `MARSCOM_RESULTS`
+and the computer has no `/opt/repos/mARScom-results.git` (issue 57).
 
 - **What a record holds:** the kind of run, the times, the exit code, the suite commit, and the id, exit code and
   seconds of each step. The stations are `a` and `b`.

@@ -34,7 +34,7 @@ that no rule maps runs the whole offline suite. Both include choice6 with --stat
 """
 from concurrent.futures import ThreadPoolExecutor
 import ast
-from collections import Counter, deque
+from collections import Counter, deque, namedtuple
 import contextlib
 import hashlib
 import fnmatch
@@ -71,6 +71,18 @@ UNIT_WORKERS = 3
 
 
 from load_guard import UsageError, unit_workers, load_limit, LoadGuard, guarded_build  # noqa: E402,F401 (shared with T0)
+
+
+def installed_folder(folder, programs, scripts=()):
+    """A program folder laid out as an installed station has it (scripts/install_modems.sh): links to the real
+    built programs and to the tree's own content-check scripts, side by side. Returns the folder."""
+    os.makedirs(folder, exist_ok=True)
+    for source in (*programs, *(os.path.join(REPO, preflight.CHECK_SCRIPT_DIR, s) for s in scripts)):
+        link = os.path.join(folder, os.path.basename(source))
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(link)
+        os.symlink(source, link)
+    return folder
 
 
 def local_scratch(env):
@@ -351,6 +363,78 @@ def check_bare_plans():
     return FAIL, '\n'.join([*problems, f'From the checkout run: {command}'])
 
 
+# Issue 56. Only the owner can admit an exception. Each entry binds
+# (target, file, 'Class.test_method', exact reported reason) to the approval rationale.
+_MELPE_APPROVAL = "Owner, 2027-01-02 12:55Z (relayed by Skuld): MELPe library is in no build of the candidate"
+ACCEPTED_UNIT_SKIPS = {
+    ('unit:rx', 'tests/test_gale_rx.py', 'Controller.test_live_melpe_clip_is_admitted_and_decoded',
+     'requires the source-built MELPe library'): _MELPE_APPROVAL,
+    ('unit:voice', 'tests/test_gale_voice.py', 'VoiceLegEncode.test_a_long_source_is_trimmed_and_fits_each_burst_real',
+     'needs GALE_MELPE_STREAM'): _MELPE_APPROVAL,
+    ('unit:voice', 'tests/test_gale_voice.py', 'VoiceLegEncode.test_melpe_each_rate_real',
+     'needs GALE_MELPE_STREAM'): _MELPE_APPROVAL,
+}
+UnitSkips = namedtuple('UnitSkips', 'reasons accepted blocked accepted_reasons named')
+
+
+def unit_skips(text, tid='', path=''):
+    """Match individual skips, never a class, a reason alone or an aggregate count."""
+    totals = re.findall(r'(?m)^(?:OK|FAILED) \(.*?\bskipped=(\d+)', text)
+    reasons, accepted, accepted_reasons, named = Counter(), {}, {}, []
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        before, marker, detail = line.partition('... skipped')
+        if not marker:
+            continue
+        # unittest -v may put a test's description on the following line.
+        # The harness runs `python -I path.py`, so unittest prints (__main__.Class.test_x). A file run as a
+        # module prints (package.module.Class.test_x); older Pythons omit the trailing .test_x. Take the last
+        # dotted parts, so Foo.test_x never matches XFoo.test_x.
+        name = None
+        for candidate in (before.rstrip(), lines[index - 1] if index else ''):
+            match = re.fullmatch(r'(test\w*) \(([\w.]+)\)', candidate)
+            if match:
+                parts = match[2].split('.')
+                if parts[-1] == match[1]:
+                    parts.pop()
+                if len(parts) >= 2 or parts[:1] not in ([], ['__main__']):
+                    name = f'{parts[-1]}.{match[1]}'
+                break
+        reason = None
+        with contextlib.suppress(SyntaxError, ValueError):
+            if detail.strip().startswith(("'", '"')):
+                reason = ast.literal_eval(detail.strip())
+        if not isinstance(reason, str) or not reason.strip():
+            reasons['reason not read'] += 1
+            named.append({'test': name or before.strip(), 'reason': 'reason not read'})
+            continue
+        reasons[reason] += 1
+        named.append({'test': name or before.strip(), 'reason': reason})
+        if name:
+            rationale = ACCEPTED_UNIT_SKIPS.get((tid, path, name, reason))
+            if isinstance(rationale, str) and rationale.strip():
+                accepted[name] = rationale
+                accepted_reasons[name] = reason
+
+    observed, reported = sum(reasons.values()), sum(map(int, totals))
+    if reported > observed:
+        reasons['reason not read'] += reported - observed
+    blocked = ''
+    if re.search(r'(?im)^\s*Ran 0 tests?\b|^No tests (?:were found|ran|collected)', text):
+        blocked = 'empty test discovery'
+    elif re.search(r'(?im)^\s*(?:SKIP(?:PED)?\b|NOT RUN\b)|\*\*\*(?:Skipped|Not Run)\b|'
+                   r'\b[1-9]\d* (?:tests? )?(?:skipped|did not run)\b|'
+                   r'^(?!(?:OK|FAILED) \().*\bskipped=[1-9]', text):
+        blocked = 'unidentified skip'
+    elif reported or observed:
+        ran = re.findall(r'(?m)^Ran (\d+) tests? in ', text)
+        if (reported != observed or len(totals) != 1 or len(accepted) != observed or
+                len(ran) != 1 or int(ran[0]) < observed or
+                not re.search(r'(?m)^OK \(skipped=\d+\)\s*\Z', text)):
+            blocked = f'{max(observed, reported)} skipped, missing approval or incomplete evidence'
+    return UnitSkips(reasons, accepted, blocked, accepted_reasons, named)
+
+
 class Runner:
     def __init__(self, m, slot_kind='worker', out=print, env=None):
         self.m, self.slot_kind, self.out = m, slot_kind, out
@@ -360,6 +444,7 @@ class Runner:
         self.record = None     # this run's record (tools/run_record.py)
         self.not_run = []      # (unit file, what it needs): the run is not complete
         self.skips = Counter()  # reason: the number of unit tests skipped for it
+        self.skip_names = []    # each skipped test: target, file, test (Class.method) and the printed reason
 
     def check_interrupt(self):
         if self.interrupted:
@@ -446,15 +531,11 @@ class Runner:
                 raise UsageError(f'file_needs of {path}: no kind {kind}')
         return missing
 
-    def count_skips(self, text):
-        """Add the file's skipped tests: the number from unittest's last result line, the reasons from -v."""
-        total = re.findall(r'^(?:OK|FAILED) \(.*?skipped=(\d+)', text, re.M)
-        if not total:
-            return
-        reasons = [r[1] for r in re.findall(r'\.\.\. skipped ([\'"])(.*)\1$', text, re.M)][:int(total[-1])]
-        self.skips.update(reasons)
-        if int(total[-1]) > len(reasons):
-            self.skips['reason not read'] += int(total[-1]) - len(reasons)
+    def count_skips(self, text, tid='', path=''):
+        evidence = unit_skips(text, tid, path)
+        self.skips.update(evidence.reasons)
+        self.skip_names += [{'target': tid, 'file': path, **one} for one in evidence.named]
+        return evidence
 
     # Each returns {tid: (result, seconds, note)}.
     def run_unit(self, tids):
@@ -472,8 +553,20 @@ class Runner:
                     self.not_run.append((f, needs))
                     notes.append(f'{f}: NOT RUN, needs {needs}')
                     continue
+                if (tid, f) not in completed:
+                    absent = True
+                    notes.append(f'{f}: NOT RUN, missing unit output')
+                    continue
                 rc, text, start, end = completed[tid, f]
-                self.count_skips(text)
+                if rc == 0 and not text.strip():
+                    absent = True
+                    notes.append(f'{f}: NOT RUN, no output')
+                skips = self.count_skips(text, tid, f)
+                if skips.blocked:
+                    absent = True
+                    notes.append(f'{f}: NOT RUN, {skips.blocked}')
+                for name, rationale in skips.accepted.items():
+                    notes.append(f'{f} {name}: accepted skip, {rationale}')
                 starts.append(start)
                 ends.append(end)
                 if rc is None:
@@ -544,7 +637,8 @@ class Runner:
                             # gale_tx defaults to an installed backend. Use the unit build on a fresh host.
                             build = env.get('GALE_REHEARSE_BUILD') or Path.home() / '.cache/greybeard-ale/rehearse'
                             env.setdefault('GALE_M110A_TX_FILE', str(Path(build) / 'm110a_tx_file'))
-                        elif key[1] in ('tests/test_core_channels.py', 'tests/test_gale_rx_controller.py'):
+                        elif key[1] in ('tests/test_core_channels.py', 'tests/test_gale_rx_controller.py',
+                                        'tests/test_operator_setup.py'):
                             # They start the real core. Give them the one missing_needs checked.
                             build = env.get('GALE_REHEARSE_BUILD') or Path.home() / '.cache/greybeard-ale/rehearse'
                             env.setdefault('GALE_REHEARSE_CORE', str(Path(build) / 'appliance-core'))
@@ -552,9 +646,55 @@ class Runner:
                             # Its RealCore cases skip without this. Same binary as test_core_channels.
                             build = env.get('GALE_REHEARSE_BUILD') or Path.home() / '.cache/greybeard-ale/rehearse'
                             env.setdefault('PNA_CORE_BIN', str(Path(build) / 'appliance-core'))
+                        elif key[1] == 'tests/test_unit_cut.py':
+                            # RealGo and RealPrograms skip without the Pi's own programs (their preflight names the three).
+                            env.setdefault('DRAWS_PI_BIN', str(preflight.draws_pi_bin()))
+                        elif key[1] == 'tests/test_gale_voice.py':
+                            # VoiceLoopback skips without the modem's backend and decoder (their preflight names both).
+                            build = env.get('GALE_REHEARSE_BUILD') or Path.home() / '.cache/greybeard-ale/rehearse'
+                            env.setdefault('GALE_M110A_TX_FILE', str(Path(build) / 'm110a_tx_file'))
+                            env.setdefault('GALE_M110A_RX', os.path.join(REPO, 'local', 'modem-build', 'bin', 'm110a_rx'))
+                        elif key[1] == 'tests/test_gale_rx.py':
+                            # One case skips unless this names the real Codec2 decoder (the preflight refuses without it).
+                            decoder = preflight.codec2_program('c2dec')
+                            if decoder:
+                                env.setdefault('GALE_C2DEC', decoder)
                         elif key[1] == 'tests/test_m110d_stream.py':
                             # Its loopback cases skip unless this names the unit build's programs.
                             env.setdefault('M110D_BIN', os.path.join(REPO, 'local', 'modem-build', 'bin'))
+                        elif key[1] == 'tests/test_content_serial.py':
+                            # RealPrograms skips unless both name the unit builds' program folders.
+                            # The verdict reads reencode_serial.py and the transmitter from the receiver's own folder
+                            # (modem_verdict.serial_conf), so each waveform gets a folder laid out as an installed station.
+                            scripts = preflight.CHECK_SCRIPTS['test_content_serial.py']
+                            for var, names, default in (
+                                    ('M110D_BIN', ('m110d_rx', 'm110d_tx'), os.path.join(REPO, 'local', 'modem-build', 'bin')),
+                                    ('APPC_BIN', ('appc_rx', 'appc_tx'), env.get('GALE_TEST_BUILD') or os.path.join(REPO, 'build'))):
+                                source = env.get(var) or default
+                                env[var] = installed_folder(os.path.join(tmp, 'installed-' + var.lower()),
+                                                            [os.path.join(source, n) for n in names], scripts)
+                        elif key[1] == 'tests/test_mode_interop.py':
+                            # Each test skips without its input (the preflight refuses when one is missing).
+                            for name, value in preflight.interop_inputs(env).items():
+                                env.setdefault(name, value)
+                        elif key[1] == 'tests/test_gale_tx.py':
+                            # The real Appendix C loopback skips without the test build's pair.
+                            for name in ('appc_tx', 'appc_rx'):
+                                env.setdefault('GALE_' + name.upper(), os.path.join(
+                                    env.get('GALE_TEST_BUILD') or os.path.join(REPO, 'build'), name))
+                        elif key[1] == 'tests/test_scanner_lag.py':
+                            env.setdefault('GALE_ALE_SCAN', os.path.join(
+                                env.get('GALE_TEST_BUILD') or os.path.join(REPO, 'build'), 'ale-scan'))
+                        elif key[1] == 'tests/test_live_110a.py':
+                            # BurstTest skips unless these name the unit build's programs (unit:modem's preflight checks both).
+                            # The content-check case wants reencode_check.py, modem_tx_wav and m110a_rx beside m110_lan.
+                            if 'LIVE_110A_MODEM' not in env and 'LIVE_110A_TXWAV' not in env:
+                                source = os.path.join(REPO, 'local', 'modem-build', 'bin')
+                                folder = installed_folder(os.path.join(tmp, 'installed-live'),
+                                                          [os.path.join(source, n) for n in ('m110_lan', 'modem_tx_wav', 'm110a_rx')],
+                                                          preflight.CHECK_SCRIPTS['test_live_110a.py'])
+                                env['LIVE_110A_MODEM'] = os.path.join(folder, 'm110_lan')
+                                env['LIVE_110A_TXWAV'] = os.path.join(folder, 'modem_tx_wav')
                         elif key[1] == 'tests/test_reencode_serial.py':
                             # Its defaults are the modem repo's own build directories.
                             for name in ('m110d_rx', 'm110d_tx'):
@@ -756,8 +896,17 @@ def exit_code(results):
     return 0
 
 
+AUTHORITY = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+
+
 def reusable_targets(m, plan):
     return [tid for tid in plan if m['by_id'][tid]['kind'] in ('tier', 'unit')]
+
+
+def unverified_skips(doc):
+    # Old summaries counted skips even when they returned PASS. They cannot
+    # establish which group skipped or that an exact exception was approved.
+    return isinstance(doc, dict) and bool(doc.get('skipped')) and doc.get('skip_policy') != AUTHORITY
 
 
 def target_passes(tid):
@@ -769,6 +918,8 @@ def target_passes(tid):
         try:
             doc = json.loads(path.read_text())
         except (OSError, ValueError):
+            continue
+        if tid.startswith('unit:') and unverified_skips(doc):
             continue
         result = test_slot.tier_pass(doc, tid)
         if result:
@@ -807,7 +958,7 @@ def completeness(not_run, skips):
 
 
 def write_summary(m, plan, results, wanted, seconds, out_dir=None, *, commit=None, reused=None, remote_t1=False,
-                  not_run=(), skips=None):
+                  not_run=(), skips=None, skip_names=()):
     out_dir = out_dir or SUMMARY_DIR
     os.makedirs(out_dir, exist_ok=True)
     rows = [{'target': t, 'result': results[t][0], 'seconds': results[t][1], 'note': results[t][2]}
@@ -816,7 +967,8 @@ def write_summary(m, plan, results, wanted, seconds, out_dir=None, *, commit=Non
     doc = {'wanted': wanted, 'exit': rc, 'seconds': round(seconds, 1), 'targets': rows,
            'ended': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
     if skips:
-        doc['skipped'] = {'total': sum(skips.values()), 'reasons': dict(skips)}
+        doc['skip_policy'] = AUTHORITY
+        doc['skipped'] = {'total': sum(skips.values()), 'reasons': dict(skips), 'tests': list(skip_names)}
     if not_run:
         doc['not_run'] = [{'file': f, 'needs': needs} for f, needs in sorted(set(not_run))]
     if 'GALE_DEPLOY_COMMIT' in os.environ:
@@ -1113,6 +1265,10 @@ done""")
                            or not isinstance(note, str) for status, secs, note in got.values())
                     or doc['exit'] != p.returncode or exit_code(got) != p.returncode):
                 raise ValueError('inconsistent remote harness summary')
+            if unverified_skips(doc):
+                for target, (status, seconds, note) in got.items():
+                    if target.startswith('unit:') and status == PASS:
+                        got[target] = (NOT_RUN, seconds, 'remote skips lack matching policy evidence')
             folders = {'T0' if t == 't0' else 'T0-only' for t in tids
                        if (t == 't0' or t.startswith('t0:')) and got[t][0] in (PASS, FAIL)}
             for folder in sorted(folders):
@@ -1411,7 +1567,8 @@ def run_plan(m, plan, wanted, slot_kind, out, runner, remote, reuse, notices, ch
             with run_record.quiet(run_record.note):
                 runner.record.step(tid, result, seconds)
     rc = write_summary(m, full_plan, results, wanted, time.time() - started, commit=head,
-                       reused=reused, remote_t1='t1' in distant, not_run=runner.not_run, skips=runner.skips)
+                       reused=reused, remote_t1='t1' in distant, not_run=runner.not_run, skips=runner.skips,
+                       skip_names=runner.skip_names)
     for line in completeness(runner.not_run, runner.skips):
         out(line)
     out(f'harness: exit {rc} in {time.time() - started:.0f} s ({os.path.join(SUMMARY_DIR, "last.txt")})')
