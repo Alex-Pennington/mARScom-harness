@@ -14,10 +14,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { lead, literal, words } from './sheet';
-import { rowState } from '../src/screens/msg/keys';
-import { voiceProfile } from '../src/core/voice';
 import { captureBoth, CAP_MS, COMPOSE_READY_EXPR, isViewOf, select, type StepResult } from './roundtrip';
-import { goTo, press, row, screenId, sel, text, until, yes, type Station, type StationUI } from './station';
+import { clipSuffix, goTo, press, row, rowState, screenId, sel, text, until, yes, type Station, type StationUI } from './station';
 
 /** One send: a direction of the pair (0: A to B, 1: B to A), its profile, the clip file and its decoded id. */
 export interface VoiceCase {
@@ -128,7 +126,7 @@ export const VOICE_STEPS = [
 ] as const;
 
 /** The file name the clip goes in under: never the source's own name (the source clip is a station value). */
-export const clipFileName = (profile: string): string => `source-clip${voiceProfile(profile)?.suffix ?? ''}`;
+export const clipFileName = (profile: string): string => `source-clip${clipSuffix(profile)}`;
 
 const js = (v: unknown) => JSON.stringify(v);
 const COMPOSE = sel('screen-MSG-COMPOSE');

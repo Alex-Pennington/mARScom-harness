@@ -13,8 +13,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { captureBoth, composeTo, wentOut, waitOut, type StepResult } from './roundtrip';
-import { goTo, row, until, type Station } from './station';
-import { rowState } from '../src/screens/msg/keys';
+import { goTo, row, rowState, until, type Station } from './station';
 
 export const STANDING_STEPS = [
   "the sender composes to the far station and sends it (Ctrl+Enter, y)",

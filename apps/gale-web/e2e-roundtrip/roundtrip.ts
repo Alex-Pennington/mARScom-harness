@@ -11,9 +11,7 @@
 // masked summary still points at them.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { WRITTEN_WAIT_MS } from '../src/confirm/controller';
-import { rowState } from '../src/screens/msg/keys';
-import { goTo, press, row, screenId, sel, text, until, yes, yesTag, type CallLog, type Station, type StationUI } from './station';
+import { goTo, press, row, rowState, screenId, sel, text, until, yes, yesTag, type CallLog, type Station, type StationUI } from './station';
 import { literal, pattern, words } from './sheet';
 
 export interface RoundTripOptions {
@@ -205,12 +203,13 @@ export const COMPOSE_READY_EXPR = `document.querySelector(${JSON.stringify(sel('
 export const STILL_LOADING = new RegExp(`^(${[words('compose-say-form-loading'), words('compose-say-lists-loading')].map(literal).join('|')})`);
 
 /**
- * How long a Ctrl+Enter waits for the question: the Confirmer's own wait for the core to write what it queued
- * (WRITTEN_WAIT_MS, said on the help line while it lasts) and 10 s for the rest of its flight. Choice 6, 2026-12-04:
+ * How long a Ctrl+Enter waits for the question: 20 s, the harness's own limit and not a promise of the page
+ * (mARScom-contracts v1/screen.md, Not in this contract). It is the 10 s that the page waited for the core to write
+ * what it queued when this wait was fixed, and 10 s for the rest of its flight. Choice 6, 2026-12-04:
  * Har's core wrote a stage-5 send 16 s after queueing it, while it was receiving; the walk gave up at 10 s with
  * COMPOSE already empty and nothing said.
  */
-export const QUESTION_WAIT_MS = WRITTEN_WAIT_MS + 10_000;
+export const QUESTION_WAIT_MS = 20_000;
 /** The help line when the Confirmer gave up on the core's write: queued, nothing prepared, no question (controller.ts waitWritten). */
 export const WRITE_NOT_CONFIRMED = pattern('confirm.wait-not-confirmed');
 

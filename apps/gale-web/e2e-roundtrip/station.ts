@@ -4,22 +4,69 @@
 //  - RelayUI (relay.ts): the kiosk's own chromium through gale-kiosk-walk-relay (T3), with only the
 //    calls that relay allows.
 // A key is found by its fixed name in the page's key list (mARScom-contracts v1/key-list.md); the y to a question is
-// that list's own y and is pressed as it stands. Testids, the question words, the core's socket URL and the reply check
-// still come from gale-web's source, and every API reply is checked against core-api.json as it arrives, so a field
-// read from the wrong place fails here, by name.
+// that list's own y and is pressed as it stands. The tags, the values the page shows and the core's socket address are
+// the ones mARScom-contracts v1/screen.md promises. The question words and the reply check still come from gale-web's
+// source, and every API reply is checked against core-api.json as it arrives, so a field read from the wrong place
+// fails here, by name.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import { join } from 'node:path';
 import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 // ws, not the global: Node 20 (saga) has no global WebSocket; Node 22 does.
 import { WebSocket } from 'ws';
-import { CORE_WS_URL } from '../src/core/client';
 import { conform } from '../src/core/contract';
 import type { ContractCommand } from '../src/core/core-api.gen';
-import { tid } from '../src/testid';
 import { lead } from './sheet';
 
 export type Reply = Record<string, unknown>;
+
+// ---- what the page promises (mARScom-contracts v1/screen.md) ---------------------------------
+
+/** The page's socket to its core, for every page whatever the address it was loaded from (v1/screen.md, the operator API). */
+export const CORE_WS_URL = 'ws://127.0.0.1:4101/ws';
+
+/** The data-testid names the page promises (v1/screen.md, Tags; v1/key-list.md for key-list). */
+const TESTIDS: ReadonlySet<string> = new Set([
+  'bbs-standing', 'book-ale-link', 'book-ale-pick', 'compose-error', 'compose-send-voice-clip', 'confirm',
+  'confirm-line', 'confirm-question', 'confirm-typed', 'f-payload-mode', 'f-template', 'f-text', 'f-to_station', 'f-tx-to',
+  'f-voice-clip', 'f-voice-profile', 'f-rule-ale', 'f-rule-match', 'f-rule-route', 'ff-to', 'form-gate', 'forms-list',
+  'frame', 'guide-topic-screen', 'help-line', 'inbox', 'layer', 'rail', 'routes-routing', 'routes-standing',
+  'rxlog-list', 'rxlog-mark', 'screen-id', 'shown', 'shown-caption', 'st-core', 'st-counts', 'st-emcon', 'st-idle-cpu',
+  'station', 'status-strip', 'steps', 'view-from', 'view-mark-receipt', 'view-pane', 'view-title', 'view-voice',
+  'key-list',
+]);
+/** The promised names that carry a variable part: `action-<key>`, `bbs-row-<field>`, `bbs-val-<field>`, `routes-row-<n>`,
+ * `radio-audio-<radio>-card|capture|playback`, `screen-<screen>`, `rail-<screen>`, and the prefixes of the rows and status items. */
+const TESTID_PATTERNS: readonly RegExp[] = [
+  /^action-.+$/, /^bbs-row-.+$/, /^bbs-val-.+$/, /^routes-row-\d+$/, /^radio-audio-.+-(card|capture|playback)$/,
+  /^screen-.+$/, /^rail-.+$/, /^outbox-row-.+$/, /^resends-row-.+$/, /^book-row-.+$/, /^st-.+$/,
+];
+
+/** A testid the harness may name: one the page promises. Any other fails at once, and not as a wait on a station. */
+function tid(id: string): string {
+  if (!TESTIDS.has(id) && !TESTID_PATTERNS.some((re) => re.test(id))) throw new Error(`no such testid in the screen contract (v1/screen.md): ${id}`);
+  return id;
+}
+
+/** A list row's data-state: its core_state in lower case; when that is absent or null its state in lower case; else empty. */
+export function rowState(r: object): string {
+  const x = r as { core_state?: unknown; state?: unknown };
+  return String(x.core_state ?? x.state ?? '').toLowerCase();
+}
+
+/** A service's shown name: its display_name as given when it is not empty and its lower case differs from the id trimmed
+ * and put in lower case; else the id as given. The display_name is not trimmed. */
+export function shownName(id: string, displayName: string | undefined): string {
+  return displayName && displayName.toLowerCase() !== id.trim().toLowerCase() ? displayName : id;
+}
+
+/** The suffix of a voice clip's file name by profile (v1/screen.md, Values the page shows). An unknown profile is an error. */
+export function clipSuffix(profile: string): string {
+  const suffix: Record<string, string> = { 'codec2-700c': '.c2', 'melpe-600': '.melpe', 'melpe-1200': '.melpe', 'melpe-2400': '.melpe' };
+  const s = suffix[profile];
+  if (s === undefined) throw new Error(`the screen contract names no clip suffix for the voice profile ${profile}`);
+  return s;
+}
 
 /** A station's screen: read by evaluating in the page, driven by trusted keys. */
 export interface StationUI {
