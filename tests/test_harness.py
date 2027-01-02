@@ -124,12 +124,14 @@ class Manifest(unittest.TestCase):
         in_t0 |= {f for t in self.m['targets'] if t['kind'] == 't1' for f in t.get('files', [])}   # T1's own cases
         for f in unit:
             self.assertTrue(os.path.isfile(os.path.join(ROOT, f)), f'{f} is in the manifest, not on disk')
-        # unit:keying-chain is one class of unit:keying's file, which skips there for want of its programs.
-        chain = self.m['by_id']['unit:keying-chain']
-        self.assertEqual((chain['run'], chain['classes']), (['tests/test_setup_never_keys.py'], ['RestartChain']))
-        unit = [f for t in self.m['targets'] if t['kind'] == 'unit' and t is not chain for f in t['run']]
+        # unit:keying-chain and unit:key-cut are each one class of unit:keying's file, which skips there for want of
+        # its programs.
+        chain = [self.m['by_id'][i] for i in ('unit:keying-chain', 'unit:key-cut')]
+        self.assertEqual([(t['run'], t['classes']) for t in chain],
+                         [(['tests/test_setup_never_keys.py'], [c]) for c in ('RestartChain', 'CutChain')])
+        unit = [f for t in self.m['targets'] if t['kind'] == 'unit' and t not in chain for f in t['run']]
         for f in set(unit):
-            targets = [t for t in self.m['targets'] if t['kind'] == 'unit' and f in t['run'] and t is not chain]
+            targets = [t for t in self.m['targets'] if t['kind'] == 'unit' and f in t['run'] and t not in chain]
             if not any('classes' in t for t in targets):
                 self.assertEqual(unit.count(f), 1, f)
                 continue
@@ -1924,6 +1926,22 @@ class ParallelUnits(unittest.TestCase):
             results = harness.Runner(m).run_unit(list(groups))
             for t, classes in groups.items():
                 self.assertEqual(results[t][2], f"{script} exit 1: {' '.join(classes)}")
+
+    def test_the_chain_units_run_one_after_the_other(self):
+        """They share T1's ports; beside each other, one would spend its time limit on the other's lock."""
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp, 'case.py')
+            script.write_text("import sys, time\nprint(time.monotonic(), flush=True)\ntime.sleep(1.5)\n"
+                              "print(time.monotonic())\n")
+            units = ('unit:key-cut', 'unit:stuck-transmitter', 'unit:voice')
+            runner = harness.Runner({'by_id': {u: {} for u in units}},
+                                    env=dict(os.environ, GALE_UNIT_WORKERS='3', GALE_LOAD_LIMIT='1000'))
+            with mock.patch.object(harness, 'chain_env', return_value={}), \
+                    mock.patch.object(harness.os, 'cpu_count', return_value=4):
+                done = runner.unit_files([(u, str(script)) for u in units])
+            first, second, other = ([float(t) for t in done[u, str(script)][1].split()] for u in units)
+            self.assertGreaterEqual(second[0], first[1])
+            self.assertLess(other[0], first[1])  # a unit without the stand does not wait
 
     def test_5066_uses_rehearsal_backend_and_keeps_unit_output(self):
         with tempfile.TemporaryDirectory() as tmp:

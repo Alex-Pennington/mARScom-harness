@@ -255,6 +255,10 @@ can skip for that missing program.
 |---|---|
 | `unit:5066` | `s5066-node` and `s5066-channel` under `S5066_BUILD` or `build/` for ARQ, plus the node and channel used by the SIS tests (`S5066_NODE`, `S5066_CHANNEL` or `build/`). Also `ale-link`, `ale-rx`, `m110_lan`, `m110a_rx` and the rehearsal pair below. The first two default to `build/`, the modem programs to `local/modem-build/bin/`. Each accepts its uppercase environment override with hyphens replaced by underscores. |
 | `unit:keying-chain` | The rehearsal pair, `ale-link`, `s5066-node` and `s5066-channel` in `build/`, `m110_lan` under `local/modem-build/bin/`, the web build in `apps/gale-web/dist/`, and the user's systemd manager. The case takes T1's ports under T1's lock. Run it before each candidate freeze, not for each small change: `python3 -I tools/harness.py run t0:build`, then `python3 -I tools/harness.py run unit:keying-chain`. It proves that no key order goes out after the station programs restart. |
+| `unit:key-cut` | The programs of `unit:keying-chain`. It proves that EMCON, and a core that hangs or dies, cut a key that is on the air (gale-key). |
+| `unit:stuck-transmitter` | The programs of `unit:keying-chain`. It proves that PTT goes off by an ordinary stop of gale-key and by the unkey command, and that gale-key makes no disk sync between an order and PTT on, and that a held sync of its key-up line does not hold the audio. |
+| `unit:emcon-ends-links` | The programs of `unit:keying-chain`. It proves that EMCON ends an ALE link, a 5066 link and a call that waits for the tuner. |
+| `unit:cut-chain` | The programs of `unit:keying-chain`, and the Pi's own `draws-send`, `draws-txwav` and `draws-ptt` in `DRAWS_PI_BIN` or `../station-core/P/stations/draws-pi/bin`. It proves F11, a core that hangs and a core that dies in the middle of a radio head's frame. |
 | `unit:ale` | `ALE_LINK` or `build/ale-link`, and `ale-scan` under `GALE_TEST_BUILD` or `build/`. |
 | `unit:ale-rx` | `ale-rx`, `ale_goertzel_test` and `make_ale_wav` in the test build. |
 | `unit:modem` | `appc_rx`, `appc_tx` and `appc_test` in the test build, and `m110_lan`, `m110a_rx`, `m110d_rx`, `m110d_tx` and `modem_tx_wav` under `local/modem-build/bin/`. |
@@ -262,6 +266,12 @@ can skip for that missing program.
 | `unit:radio`, `unit:scan-clock` | `ale-scan` in the test build. Scan-clock also needs `cat_audio_test` and `ale-rx`. |
 | `unit:core-services` | `ale-scan` and `ale-engine` under `build/` and the terminal's `GALE_BUILD` if set, `appc_rx` and `appc_tx` in the test build, and the rehearsal pair. |
 | `unit:m110-modem-*` | CMake, g++, Make, CTest, NumPy and SciPy before the shared build. |
+
+`unit:keying-chain`, `unit:key-cut`, `unit:stuck-transmitter`, `unit:emcon-ends-links` and `unit:cut-chain` share T1's
+ports, so the harness runs them one after the other. That order holds inside one harness run only: a second run on the
+same computer waits for the lock inside its own 900 s, so do not start one. Run them before the freeze of a set that changes gale-key,
+gale-rx, ale-link, s5066-node, the message core, the EMCON or key part of the page, or these tests. For another set the
+last run on the same bytes counts, and the set's record names that run.
 
 The rehearsal pair is `appliance-core` and `m110a_tx_file` under
 `GALE_REHEARSE_BUILD` (default `~/.cache/greybeard-ale/rehearse`), individually

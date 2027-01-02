@@ -106,6 +106,8 @@ def t1(case=None, core=None, services=None, modem=None, running=False, build=Tru
 
 
 CHAIN_WEB = 'apps/gale-web/dist'  # what t0:build makes
+CHAIN_UNITS = ('unit:keying-chain', 'unit:key-cut', 'unit:stuck-transmitter', 'unit:emcon-ends-links',
+               'unit:cut-chain')  # the stand of real programs (tests/rt_stand.py)
 
 def unit(tier, files):
     """Check unit inputs and return (tier, path, builder) for the plan's build and final check."""
@@ -162,13 +164,18 @@ def unit(tier, files):
     }
     for name in ('test_ale_link.py', 'test_s5066_ale.py'):
         required[name] = [program('ale-link', override='ALE_LINK')]
-    if tier == 'unit:keying-chain':
+    if tier in CHAIN_UNITS:
         # The chain's case skips without these, so a missing one refuses the run here.
         if not (ROOT / CHAIN_WEB / 'index.html').is_file():
             raise Refusal(tier, f'{CHAIN_WEB}/index.html missing', 'python3 -I tools/harness.py run t0:build')
-        required['test_setup_never_keys.py'] = [*service_bins,
+        required['test_setup_never_keys.py'] = required['test_unit_cut_core.py'] = \
+            required['test_stuck_transmitter.py'] = required['test_emcon_ends_links.py'] = [
+                                                *service_bins,
                                                 *(program(n) for n in ('ale-link', 's5066-node', 's5066-channel')),
                                                 program('m110_lan', modem, builder='modem')]
+        pi = Path(os.environ.get('DRAWS_PI_BIN') or ROOT.parent / 'station-core/P/stations/draws-pi/bin')
+        for name in ('draws-send', 'draws-txwav', 'draws-ptt') if tier == 'unit:cut-chain' else ():
+            binary(tier, pi / name)
     programs = []
     # Check the ARQ pair first so a skipped remote SIS test cannot be hidden by another missing build.
     for path in sorted(files, key=lambda p: not p.endswith('/test_arq_ctl.py')):
