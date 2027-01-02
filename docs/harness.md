@@ -549,13 +549,6 @@ full gate.
 For vendored trees with C++ tests or top-level CMake test registrations, every path mapped to a T1 target
 also needs a unit target. This catches changes that would otherwise run only the appliance integration cases.
 
-## Core installer
-
-`python3 -I tools/harness.py run unit:install-core` runs the four class groups from
-`tests/test_install_core.py`. Each target passes its `classes` to unittest and shares the
-declared paths of `unit:core-services` through `paths_from`. The `core-services` component
-includes all four groups. The harness tests check that each class runs exactly once.
-
 ## Vendored M110 modem
 
 `python3 -I tools/harness.py run unit:m110-modem` runs four unit targets together. Each can also run alone.

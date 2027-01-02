@@ -288,16 +288,6 @@ class Plans(unittest.TestCase):
             self.assertEqual(harness.main(['plan', *flags, '--unit-workers', '2', '--paths', 'tools/harness.py'], out.append), 0)
             self.assertEqual(out[1:], [*before, f'unit batch (up to {workers} processes)', *all_units(), *after])
 
-    def test_install_core_groups_keep_component_and_path_coverage(self):
-        groups = harness.expand(self.m, ['unit:install-core'])
-        self.assertEqual(groups, [t['id'] for t in self.m['targets']
-                                  if t['kind'] == 'unit' and 'tests/test_install_core.py' in t['run']])
-        self.assertTrue(set(groups) <= set(harness.expand(self.m, ['core-services'])))
-        for path in ('tests/test_install_core.py', 'scripts/install_core.sh', 'scripts/lib_store.sh'):
-            picked, missing = harness.select(self.m, [path])
-            self.assertFalse(missing)
-            self.assertTrue(set(groups) <= set(picked), path)
-
     def test_batches_join_t0_parts_and_station_steps(self):
         b = harness.batches(self.m, ['t0:types', 't0:build', 'unit:ale', 't1:pair', 't1:stand', 'st:ale',
                                      'st:standing'])
