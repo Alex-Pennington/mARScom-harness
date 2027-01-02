@@ -2058,6 +2058,15 @@ class ParallelUnits(unittest.TestCase):
                                    env=dict(env, GALE_REHEARSE_BUILD=tmp)).unit_files([('unit:core-services', path)])
                     self.assertEqual(launch.call_args.kwargs['env'][var], expected or str(Path(tmp, 'appliance-core')))
 
+    def test_the_core_files_are_built_with_the_rehearsal_core(self):
+        core = Path(os.environ.get('GALE_REHEARSE_BUILD') or Path.home() / '.cache/greybeard-ale/rehearse', 'appliance-core')
+        for path in self.CORE_VARS:
+            with mock.patch.dict(harness.os.environ), mock.patch.object(harness.preflight, 'binary'):
+                for var in set(self.CORE_VARS.values()) | {'GALE_REHEARSE_CORE'}:
+                    harness.os.environ.pop(var, None)
+                programs = harness.preflight.unit('unit:core-services', [path])
+            self.assertIn(('unit:core-services', core, 'rehearsal'), programs)
+
     def test_the_core_files_without_a_core_are_not_run_and_name_it(self):
         with tempfile.TemporaryDirectory() as tmp:
             runner = harness.Runner(harness.load(), env={'GALE_REHEARSE_BUILD': tmp})
