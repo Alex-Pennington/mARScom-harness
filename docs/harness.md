@@ -10,7 +10,7 @@ needs are in `tools/harness_targets.json`; `tests/test_harness.py` (in T0) holds
     python3 -I tools/harness.py plan [--remote] [--stations] (--base REF [--head REF] | --paths FILE...)
     python3 -I tools/harness.py run NAME... [--unit-workers N] [--no-reuse] [--chain] [--stations] [--slot gate|worker|choice6] [--remote]
     python3 -I tools/harness.py select (--base REF [--head REF] | --paths FILE...) [--stations]
-    python3 -I tools/harness.py gate [--unit-workers N] [--no-reuse] (--base REF [--head REF] | --paths FILE...) [--stations] [--slot ...] [--remote]
+    python3 -I tools/harness.py gate --pr-text PR.txt --contracts DIR --tree DIR [--unit-workers N] [--no-reuse] (--base REF [--head REF] | --paths FILE...) [--stations] [--slot ...] [--remote]
 
 Preview a gate before pass reuse with `python3 -I tools/harness.py plan --paths tools/harness.py`.
 A full gate finishes T0, runs the units, then starts T1. With `plan --remote --paths tools/harness.py`
@@ -25,7 +25,7 @@ the one-minute load average. At or above 5 on hosts with up to six CPUs, or the 
 minus one on larger hosts, it retries every second and prints `waiting: load X >= Y` at most
 once per minute. Set `GALE_LOAD_LIMIT` to a positive number to override the threshold.
 Running units continue, so load can still rise after a launch. For a busy Saga gate, use
-`python3 -I tools/harness.py gate --unit-workers 1 --base REF` to limit overlap.
+`python3 -I tools/harness.py gate --pr-text PR.txt --contracts DIR --tree DIR --unit-workers 1 --base REF` to limit overlap.
 
 T0 uses the harness worker setting and checks the same host-local load limit before each
 check, including checks that share a worker. With neither environment variable set, a direct
@@ -335,16 +335,27 @@ Not proposed, because each is an input to give and the target's preflight names 
 ## The owner line and the layer check before a merge
 
 GitHub Actions are off, so `.github/workflows/harness.yml` guards no merge. The same two checks run here, with the text
-of the pull request in a file and a checkout of mARScom-contracts:
+of the pull request in a file, a checkout of mARScom-contracts and the assembled station tree:
 
 ```sh
-python3 -I tools/harness.py check-change --pr-text PR.txt --contracts DIR (--base REF [--head REF] | --paths FILE...)
-python3 -I tools/harness.py gate --pr-text PR.txt --contracts DIR --base REF ...   # the checks first; a refusal stops the gate
+python3 -I tools/harness.py check-change --pr-text PR.txt --contracts DIR --tree DIR (--base REF [--head REF] | --paths FILE...)
+python3 -I tools/harness.py gate --pr-text PR.txt --contracts DIR --tree DIR --base REF ...   # the checks first; a refusal stops the gate
 ```
 
-Write the options before `--paths`. Exit 2 when a STEP or MENU file of `DIR/v1/H.layers.json` changed and the text has
-no line `Owner: agreed` (a mark, not a proof that the owner agreed), or when `DIR/check_harness.py` refuses the
-checkout. Exit 0 when both pass. Missing inputs refuse (exit 2); nothing passes unchecked.
+All three options are required, for `check-change` and for `gate`. There is no option to leave the checks out: `gate`
+without one of them exits 2 and names the missing option, before it plans or runs anything. Write the options before
+`--paths`.
+
+`--tree DIR` is the tree that the workflow's `layers` job builds as `suite/station`: the station tree assembled from the
+index's pins (`station-tree.py`), with the harness files (`git ls-files tools tests scripts docs apps` of the repository
+under test) copied on top. `check_harness.py` reads that tree, not the bare harness repository. The command checks that
+`DIR/tools/harness.py` is the harness.py that is running; a missing `DIR` or another `harness.py` there refuses (exit 2),
+because the harness files are then not on top. Lay them over the tree first, as the workflow does.
+
+Exit 2 when a STEP or MENU file of `DIR/v1/H.layers.json` (the `--contracts` checkout) changed and the text has no line
+`Owner: agreed` (a mark, not a proof that the owner agreed), or when `check_harness.py` refuses the tree, or when it does
+not finish in 900 seconds (a message, not a traceback). Exit 0 when both pass. Missing inputs refuse (exit 2); nothing
+passes unchecked.
 
 ### Pinned station bisect
 
@@ -593,7 +604,7 @@ results for those pairs, and `check` names each pair for human review.
 If concurrent updates conflict in Markdown, regenerate it with
 `python3 -I tools/mode_table.py sync` after resolving the JSONL, then stage
 both files. The coordinator gates the table branch with
-`python3 -I tools/harness.py gate --base saga/main` (selects `t0:mode-table`)
+`python3 -I tools/harness.py gate --pr-text PR.txt --contracts DIR --tree DIR --base saga/main` (selects `t0:mode-table`)
 and merges the passing branch with `git merge --no-ff`.
 
 ## Station targets
