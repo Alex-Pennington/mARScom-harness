@@ -589,6 +589,8 @@ def send(out=print, spool=None, env=None, running=False):
                 if running:
                     return False        # said one time, at the end
                 out(f'run record: {len(ready)} kept in {spool}: no results repository on this computer')
+                for doc in ready.values():
+                    out(f'run record: id {doc["run"]} ({doc["kind"]}, {doc["result"]}) is not in the results repository')
                 return False
             push(where, list(ready.values()), deadline, spool.resolve())
             for path, doc in ready.items():
@@ -597,6 +599,8 @@ def send(out=print, spool=None, env=None, running=False):
             sent = True
             if not running:
                 out(f'run record: {len(ready)} sent')
+                for doc in ready.values():
+                    out(f'run record: id {doc["run"]} ({doc["kind"]}, {doc["result"]}) is in the results repository')
     if not sent:
         out(f'run record: not sent, kept in {spool} for the next run')
     return sent

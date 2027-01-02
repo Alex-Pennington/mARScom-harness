@@ -409,6 +409,29 @@ class Send(Case):
         self.assertTrue(self.send())
         self.assertEqual(len(self.docs()), 2)
 
+    def test_the_run_id_is_printed_when_the_record_is_sent_and_when_it_is_kept(self):
+        # Issue 57: a unit run kept its record with no id on the screen, so a candidate text could not cite it.
+        run = self.run_()
+        run.end(0)
+        self.assertFalse(self.send(env={'MARSCOM_BARE_REPOS': str(self.tmp / 'none')}))
+        self.assertTrue(any('no results repository' in line for line in self.lines))
+        self.assertTrue(any(f'id {run.id} ' in line and 'not in the results repository' in line for line in self.lines))
+        self.lines.clear()
+        self.assertTrue(self.send())
+        self.assertTrue(any(f'id {run.id} ' in line and line.endswith('is in the results repository') for line in self.lines))
+        self.assertEqual([d['run'] for d in self.docs()], [run.id])
+
+    def test_a_record_is_kept_without_the_results_address_and_sent_with_it(self):
+        # Issue 57: T0's command names MARSCOM_RESULTS, the unit command did not. The same send keeps or sends by it alone.
+        self.run_().end(0)
+        self.run_().end(0)
+        self.assertIsNone(rr.address({'MARSCOM_BARE_REPOS': str(self.tmp / 'none')}))
+        self.assertEqual(rr.address(self.env), str(self.bare))
+        self.assertFalse(self.send(env={'MARSCOM_BARE_REPOS': str(self.tmp / 'none')}))
+        self.assertEqual(self.files(), [])
+        self.assertTrue(self.send())
+        self.assertEqual(len(self.docs()), 2)
+
     def test_computers_that_send_together_lose_nothing(self):
         for i in range(5):
             self.run_(f's{i}').end(0)
