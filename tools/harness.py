@@ -509,7 +509,13 @@ class Runner:
                     if not guard.ready():
                         retry_at = time.monotonic() + 1
                         break
-                    key = pending.popleft()
+                    # The chain units share T1's ports. One that waits for the other's lock would use up its UNIT_TIMEOUT.
+                    chain = any(k[0] in preflight.CHAIN_UNITS for k in active)
+                    key = next((k for k in pending if not (chain and k[0] in preflight.CHAIN_UNITS)), None)
+                    if key is None:
+                        retry_at = time.monotonic() + 1
+                        break
+                    pending.remove(key)
                     resources = contextlib.ExitStack()
                     with resources:
                         tmp = resources.enter_context(tempfile.TemporaryDirectory(prefix='u', dir=scratch))

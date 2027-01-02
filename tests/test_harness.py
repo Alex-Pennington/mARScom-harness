@@ -1905,6 +1905,22 @@ class ParallelUnits(unittest.TestCase):
             for t, classes in groups.items():
                 self.assertEqual(results[t][2], f"{script} exit 1: {' '.join(classes)}")
 
+    def test_the_chain_units_run_one_after_the_other(self):
+        """They share T1's ports; beside each other, one would spend its time limit on the other's lock."""
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp, 'case.py')
+            script.write_text("import sys, time\nprint(time.monotonic(), flush=True)\ntime.sleep(1.5)\n"
+                              "print(time.monotonic())\n")
+            units = ('unit:key-cut', 'unit:stuck-transmitter', 'unit:voice')
+            runner = harness.Runner({'by_id': {u: {} for u in units}},
+                                    env=dict(os.environ, GALE_UNIT_WORKERS='3', GALE_LOAD_LIMIT='1000'))
+            with mock.patch.object(harness, 'chain_env', return_value={}), \
+                    mock.patch.object(harness.os, 'cpu_count', return_value=4):
+                done = runner.unit_files([(u, str(script)) for u in units])
+            first, second, other = ([float(t) for t in done[u, str(script)][1].split()] for u in units)
+            self.assertGreaterEqual(second[0], first[1])
+            self.assertLess(other[0], first[1])  # a unit without the stand does not wait
+
     def test_5066_uses_rehearsal_backend_and_keeps_unit_output(self):
         with tempfile.TemporaryDirectory() as tmp:
             runner = harness.Runner({'by_id': {'unit:5066': {}}},
