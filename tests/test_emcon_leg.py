@@ -129,7 +129,7 @@ class Walks:
     def settings_emcon(self, on):
         self._go(f"settings {on}")
         self.st.api({"cmd": "emcon", "on": "Y" if on else "N"})
-        return "SETTINGS e, y"
+        return "SETTINGS e"
 
     def emcon(self, on):
         self._go(f"emcon {'on' if on else 'off'}")
@@ -249,8 +249,10 @@ class SettingsKiosk:
         elif self.screen == "MAIN" and self.layer == "Station setup" and k in ("x", "u", "b"):
             self.screen = {"x": "SETTINGS", "u": "BBS-ROUTES", "b": "BBS-SETUP"}[k]
         elif self.screen == "SETTINGS" and k == "e":
-            self.question = ("act.emcon.off.ask" if self.emcon else "act.emcon.on.ask",
-                             lambda: setattr(self, "emcon", not self.emcon))
+            if self.emcon:
+                self.question = ("act.emcon.off.ask", lambda: setattr(self, "emcon", False))
+            else:
+                self.emcon = True
         elif self.screen == "BBS-ROUTES" and k == "o":
             if self.routing:
                 self.routing = False
@@ -306,7 +308,9 @@ class KioskWalk(unittest.TestCase):
         w.emcon(False)
         self.assertEqual(k.pressed, ["F11", "F11", "y"])
         self.assertFalse(k.emcon)
+        k.pressed.clear()
         w.settings_emcon(True)
+        self.assertEqual(k.pressed, ["F8", "F10", "x", "e", "F10", "F8"])
         self.assertEqual(w.screen(1)["emcon"], "ON")
         k.pressed.clear()
         w.settings_emcon(False)
