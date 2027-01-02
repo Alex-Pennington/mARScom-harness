@@ -31,13 +31,7 @@ T0 uses the harness worker setting and checks the same host-local load limit bef
 check, including checks that share a worker. With neither environment variable set, a direct
 `agent_walk.py t0` run keeps four workers and skips the load guard.
 
-The harness passes the effective `GALE_LOAD_LIMIT` to units. Just before starting the
-audio-gap stress case, `unit:ale` subtracts the current one-minute load and one CPU
-for the stations and relay from that limit. It rounds down, starts at least one busy
-process and prints the count. This caps the default of twice the CPU count.
-Direct runs and a gate running `unit:ale` on a do-compute host (`ondemand-N`) use
-full stress. With `--remote`, units run on that host, so they get full stress too.
-An explicit `ALE_GAP_LOAD_PROCS` overrides the count everywhere.
+No test loads the computer on purpose (Alex, 2027-01-02).
 
 Add `--remote` to `run` or `gate` to send all selected T0 checks, units and T1 cases to that host.
 For example, `python3 -I tools/harness.py run t0:mode-table unit:harness --remote` runs both there.
@@ -547,8 +541,13 @@ setup and any evidence from that run's ALE call.
 target's `tests/test_X.py` also maps `tools/X.py`). A path in `no_tests` (roadmap, other plans, results, docs not mapped
 elsewhere) runs nothing. A match in `run_everything`, such as `tools/harness.py`, selects `t0`, `t1` and every
 target of kind `unit`. The harness batches independent units for parallel execution. An unmapped path
-adds `t0` and `t1` while keeping units selected by other paths. Both cases add `choice6` only with
-`--stations`.
+selects the same: unknown impact runs the whole offline suite, `t0`, every unit and `t1`. The change list from
+`--base` and `--head` holds every deleted path and both the old and the new name of a rename
+(`git diff --no-renames`), so a deletion or rename that no rule maps runs the whole offline suite too. Both cases
+add `choice6` only with `--stations`.
+Every unit target then needs its programs (the core, the modem and the Pi programs). A unit target whose
+programs are not built is NOT RUN, so a small change with one unmapped file cannot pass on a computer that has not
+built them.
 The `t0:path-map` check lists every tracked path without a target or an entry in either manifest list and fails
 once if it finds any. A broad check alone does not cover a path. `gate` runs what `select` picks. A change merges when
 `gate --base saga/main` exits 0 (ROADMAP, Landing order, Alex 2026-12-11).
