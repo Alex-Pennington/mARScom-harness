@@ -28,8 +28,9 @@ the local run when any local bench target needs it. Station targets never take t
 station lock for them. The summary is local/test-results/harness/last.json and last.txt.
 
 select maps each changed path to the targets that test it (a target's paths in the manifest, and the files it
-runs). A run_everything match runs t0, t1 and all unit targets. Unmapped paths add t0 and t1.
-Both include choice6 with --stations.
+runs). A run_everything match runs t0, t1 and all unit targets. An unmapped path does the same: unknown impact
+runs the whole offline suite. The change list holds both names of a rename and every deleted path, so a name
+that no rule maps runs the whole offline suite. Both include choice6 with --stations.
 """
 from concurrent.futures import ThreadPoolExecutor
 import ast
@@ -130,6 +131,7 @@ def is_station(m, tid):
 
 def select(m, changed, stations=False):
     """Return targets and unmapped paths. run_everything selects t0, t1 and every unit.
+    An unmapped path selects the same, because unknown impact expands to the whole offline suite.
     Whole tiers cover their parts. A broad check alone leaves a path unmapped."""
     pats = {tid: [glob_re(p) for p in target_paths(t)] for tid, t in m['by_id'].items()}
     quiet = [glob_re(p) for p in m.get('no_tests', [])]
@@ -146,9 +148,10 @@ def select(m, changed, stations=False):
             unmapped.append(path)
     if unmapped or intentional:
         # Keep units together for the parallel runner. Whole tiers cover all t0/t1 parts.
+        # Unknown impact runs every unit, as a run_everything match does.
         every = [tid for tid, t in m['by_id'].items() if t['kind'] == 'local' and tid in picked]
         every.append('t0')
-        every.extend(tid for tid, t in m['by_id'].items() if t['kind'] == 'unit' and (intentional or tid in picked))
+        every.extend(tid for tid, t in m['by_id'].items() if t['kind'] == 'unit')
         every.append('t1')
         if stations:
             every.extend(leaves_of(m, 'choice6'))
@@ -290,11 +293,14 @@ def check_path_map(m, out=print):
 
 
 def changed_paths(base, head=None):
+    """Every path the change touches. --no-renames lists a rename as a deletion of the old name and an addition
+    of the new one, so both names reach select; a deleted path is listed too. -z keeps odd names whole."""
     rng = f'{base}...{head}' if head else base
-    out = subprocess.run(['git', 'diff', '--name-only', rng], cwd=REPO, capture_output=True, text=True)
+    out = subprocess.run(['git', 'diff', '--name-only', '--no-renames', '-z', rng], cwd=REPO, capture_output=True,
+                         text=True)
     if out.returncode:
         raise UsageError(f'git diff {rng}: {out.stderr.strip()}')
-    return [p for p in out.stdout.splitlines() if p]
+    return [p for p in out.stdout.split('\0') if p]
 
 
 # --- running ----------------------------------------------------------------------------------------------------
@@ -1534,7 +1540,7 @@ def main(argv=None, out=None):
                 if any(pattern.match(p) for pattern in every_paths):
                     announce(f'run_everything: {p} (runs everything)')
             for p in unmapped:
-                announce(f'unmapped: {p} (adds t0 and t1)')
+                announce(f'unmapped: {p} (runs everything)')
             if 'st:first-send-live' in picked:
                 announce('SKIP: ' + FIRST_SEND_NOTE)
                 picked.remove('st:first-send-live')
