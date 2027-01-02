@@ -3,20 +3,17 @@
 //  - PlaywrightUI: a browser Playwright starts (T1 on a real core --loopback-pair; T2 on a bench);
 //  - RelayUI (relay.ts): the kiosk's own chromium through gale-kiosk-walk-relay (T3), with only the
 //    calls that relay allows.
-// Every screen, key, testid and question word comes from gale-web's own source (screens.ts,
-// keys.ts, testid.ts, text.ts, protected.ts), and every API reply is checked against
-// core-api.json as it arrives, so a field read from the wrong place fails here, by name.
+// A key is found by its fixed name in the page's key list (mARScom-contracts v1/key-list.md). Testids, the question
+// words and the reply check still come from gale-web's source, and every API reply is checked against core-api.json as
+// it arrives, so a field read from the wrong place fails here, by name.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import { join } from 'node:path';
 import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 // ws, not the global: Node 20 (saga) has no global WebSocket; Node 22 does.
 import { WebSocket } from 'ws';
-import { ARM_MS } from '../src/confirm/protected';
-import { CORE_WS_URL } from '../src/core/client';
 import { conform } from '../src/core/contract';
 import type { ContractCommand } from '../src/core/core-api.gen';
-import { screenDef } from '../src/screens';
 import { tid } from '../src/testid';
 import { lead } from './sheet';
 
@@ -131,7 +128,24 @@ export async function until<T>(what: string, check: () => Promise<T | false | nu
 /** The screen id the frame shows. */
 export const screenId = (ui: StationUI) => text(ui, 'screen-id');
 
-/** Go to a screen by its F-key from screens.ts (any screen, either layer), and wait for it. */
+// ---- the page's key list ---------------------------------------------------------------------
+
+const keyAttr = (id: string, attr: string) =>
+  `document.querySelector(${js(`${sel('key-list')} [data-key-id="${id}"]`)})?.getAttribute(${js(attr)}) ?? null`;
+/** The key the page's list gives for an action's fixed name, and whether a press of it does that action now. */
+export const keyExpr = (id: string) => keyAttr(id, 'data-key');
+export const readyExpr = (id: string) => keyAttr(id, 'data-key-ready');
+
+/** Press the key of the action named id, read from the list before each press; it fails when the list never has it. */
+export async function press(ui: StationUI, id: string, timeoutMs = 10_000): Promise<void> {
+  await ui.key(await until(`the key list has ${id}`, () => ui.evaluate<string | null>(keyExpr(id)), timeoutMs, () => screenId(ui)));
+}
+
+/** The screens the walks go to by F-key, and the fixed name of the key that opens each. */
+const OPENS: Record<string, string> = {
+  'MSG-COMPOSE': 'fkeys.compose', 'MSG-INBOX': 'fkeys.inbox', 'MSG-OUTBOX': 'fkeys.outbox', 'BBS-ROUTES': 'fkeys.routes',
+};
+
 /**
  * A screen's rail entry, in the layer that holds it. The new profile draws the rail on MAIN only (PLAN.md, Phase 7,
  * Frame A), so from another screen go to MAIN first (F10); F8 changes the layer when the entry is not shown.
@@ -146,24 +160,41 @@ export async function railEntry(page: Page, id: string): Promise<Locator> {
   return entry;
 }
 
+/** Go to a screen by its F-key (any screen, either layer), and wait for it. */
 export async function goTo(ui: StationUI, id: string): Promise<void> {
-  const fkey = screenDef(id).fkey;
-  if (!fkey) throw new Error(`${id} has no F-key in screens.ts`);
+  const opens = OPENS[id];
+  if (!opens) throw new Error(`no F-key is named here for ${id}`);
   if ((await screenId(ui)) === id) return;
-  await ui.key(fkey);
-  await until(`screen ${id} after ${fkey}`, async () => (await screenId(ui)) === id, 10_000, () => screenId(ui));
+  await press(ui, opens);
+  await until(`screen ${id} after ${opens}`, async () => (await screenId(ui)) === id, 10_000, () => screenId(ui));
 }
 
+/** The sheet entry the open question asks (its data-text-id), or null. */
+export const ASKED_EXPR = `document.querySelector(${js(sel('confirm-question'))})?.getAttribute('data-text-id') ?? null`;
+
 /**
- * Answer the open question yes, as an operator does: the question holds `words`, then a keyboard y
- * after ARM_MS (protected.ts; a y sooner is typed ahead and dropped), then the question is gone.
+ * A keyboard y to the open question, then the question is gone. A y sooner than the panel arms is typed ahead and
+ * dropped, so it waits for the key list to say y is ready, and 150 ms more.
  */
+async function answerYes(ui: StationUI): Promise<void> {
+  const q = () => text(ui, 'confirm');
+  await until('the key list says y answers the question', async () => (await ui.evaluate<string | null>(readyExpr('confirm.yes'))) === 'true', 10_000, q);
+  await new Promise((r) => setTimeout(r, 150));
+  await press(ui, 'confirm.yes');
+  await until('the question to close after y', async () => (await q()) === null, 10_000, q);
+}
+
+/** Answer the open question yes, as an operator does: the question holds `words`, then y. */
 export async function yes(ui: StationUI, words: string): Promise<void> {
   const q = () => text(ui, 'confirm');
   await until(`the question "${words}"`, async () => (await q())?.includes(words), 10_000, q);
-  await new Promise((r) => setTimeout(r, ARM_MS + 150));
-  await ui.key('y');
-  await until('the question to close after y', async () => (await q()) === null, 10_000, q);
+  await answerYes(ui);
+}
+
+/** As yes(), the question named by its sheet entry and not by its words. */
+export async function yesTag(ui: StationUI, tag: string): Promise<void> {
+  await until(`the question ${tag}`, async () => (await ui.evaluate<string | null>(ASKED_EXPR)) === tag, 10_000, () => text(ui, 'confirm'));
+  await answerYes(ui);
 }
 
 /**
@@ -216,26 +247,25 @@ export class PlaywrightUI implements StationUI {
   constructor(readonly page: Page) {}
 
   /**
-   * A station's gale-web, served by its own core at url. The built app dials CORE_WS_URL (its own
-   * station's core, the kiosk's case); the second station of a loopback pair serves on another
-   * port, so its page's socket is carried to that core's own /ws, the page and its CSP unchanged.
+   * A station's gale-web, served by its own core at url. The built app dials /ws on loopback at one port (its own
+   * station's core, the kiosk's case); the second station of a loopback pair serves on another port, so a socket its
+   * page dials at a port other than url's is carried to that core's own /ws, the page and its CSP unchanged.
    */
   static async open(browser: Browser, url: string): Promise<PlaywrightUI> {
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
     const own = new URL(url);
-    if (own.port !== new URL(CORE_WS_URL).port) {
-      const target = `ws://${own.host}/ws`;
-      await page.routeWebSocket(CORE_WS_URL, (ws) => {
-        const core = new WebSocket(target);
-        const early: string[] = [];
-        core.onopen = () => { for (const m of early.splice(0)) core.send(m); };
-        core.onmessage = (m) => ws.send(String(m.data));
-        core.onclose = () => ws.close();
-        core.onerror = () => ws.close();
-        ws.onMessage((m) => { const t = typeof m === 'string' ? m : m.toString(); if (core.readyState === WebSocket.OPEN) core.send(t); else early.push(t); });
-        ws.onClose(() => core.close());
-      });
-    }
+    const target = `ws://${own.host}/ws`;
+    const elsewhere = (u: URL) => u.hostname === '127.0.0.1' && u.pathname === '/ws' && u.search === '' && u.port !== own.port;
+    await page.routeWebSocket(elsewhere, (ws) => {
+      const core = new WebSocket(target);
+      const early: string[] = [];
+      core.onopen = () => { for (const m of early.splice(0)) core.send(m); };
+      core.onmessage = (m) => ws.send(String(m.data));
+      core.onclose = () => ws.close();
+      core.onerror = () => ws.close();
+      ws.onMessage((m) => { const t = typeof m === 'string' ? m : m.toString(); if (core.readyState === WebSocket.OPEN) core.send(t); else early.push(t); });
+      ws.onClose(() => core.close());
+    });
     await page.goto(url);
     return new PlaywrightUI(page);
   }

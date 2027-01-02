@@ -14,9 +14,8 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SCREEN_KEYS } from '../src/screens/msg/keys';
 import { COMPOSE_READY_EXPR, composeSend, failFast } from './roundtrip';
-import { goTo, screenId, sel, text, until, type Reply, type Station, type StationUI } from './station';
+import { goTo, press, screenId, sel, text, until, type Reply, type Station, type StationUI } from './station';
 import { literal, lead, words } from './sheet';
 
 /** The plain template (compose_templates' id), as T1's payload-mode case sends. */
@@ -124,7 +123,7 @@ export async function sendInMode(a: Station, b: Station, mode: string, n: number
   if ((await screenId(a.ui)) === 'MSG-COMPOSE') await goTo(a.ui, 'MSG-OUTBOX');
   await goTo(a.ui, 'MSG-COMPOSE');
   await until(`${a.name}: COMPOSE's To has the focus`, async () => (await a.ui.evaluate<string | null>(ACTIVE_EXPR)) === 'f-to_station', W);
-  await a.ui.key(SCREEN_KEYS['MSG-COMPOSE'].template.key);
+  await press(a.ui, 'compose.template', W);
   await choose(a.ui, 'f-template', TEMPLATE, W);
   await until(`${a.name}: COMPOSE has the ${TEMPLATE} form`, async () => (await a.ui.evaluate<string>(COMPOSE_READY_EXPR)) === 'ready', W);
   await focus(a.ui, 'f-to_station', W);
