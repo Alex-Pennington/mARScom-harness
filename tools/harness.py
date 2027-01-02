@@ -299,6 +299,12 @@ def changed_paths(base, head=None):
 
 # --- running ----------------------------------------------------------------------------------------------------
 
+def contract_client_complete(text):
+    """Only a complete, unskipped unittest run counts for the independent client."""
+    counts = re.findall(r'(?m)^Ran (\d+) tests? in ', text)
+    return len(counts) == 1 and int(counts[0]) >= 4 and text.rstrip().splitlines()[-1:] == ['OK']
+
+
 def batches(m, plan):
     """Consecutive T0 parts run as one agent_walk t0 --only call, consecutive station steps as one test-menu
     steps call. Independent consecutive units share one bounded pool."""
@@ -477,6 +483,11 @@ class Runner:
                     bad.append(FAIL)
                     last = '\n'.join(text.splitlines()[-40:])
                     notes.append(f'{f} exit {rc}: {last}')
+                elif tid == 'unit:contracts-client' and not contract_client_complete(text):
+                    absent = True
+                    reason = 'expected all four independent client cases, no skips'
+                    self.not_run.append((f, reason))
+                    notes.append(f'{f}: NOT RUN, {reason}')
             result = FAIL if FAIL in bad else HARNESS if bad else NOT_RUN if absent else PASS
             res[tid] = (result, round(max(ends) - min(starts), 1) if starts else 0, '; '.join(notes))
         return res
@@ -532,6 +543,12 @@ class Runner:
                             # gale_tx defaults to an installed backend. Use the unit build on a fresh host.
                             build = env.get('GALE_REHEARSE_BUILD') or Path.home() / '.cache/greybeard-ale/rehearse'
                             env.setdefault('GALE_M110A_TX_FILE', str(Path(build) / 'm110a_tx_file'))
+                        elif key[1] == 'tests/test_core_client.py':
+                            # Use only this candidate's contract, fixture and core, even with direct-run overrides set.
+                            build = env.get('GALE_REHEARSE_BUILD') or Path.home() / '.cache/greybeard-ale/rehearse'
+                            env['GALE_REHEARSE_CORE'] = env.get('GALE_REHEARSE_CORE') or str(Path(build) / 'appliance-core')
+                            env['MARSCOM_CONTRACT_DIR'] = os.path.join(REPO, 'tests', 'contract')
+                            env['GALE_CLIENT_SERVICES_DIR'] = os.path.join(env['MARSCOM_CONTRACT_DIR'], 'services')
                         elif key[1] == 'tests/test_core_channels.py':
                             # It starts the real core. Give it the one missing_needs checked.
                             build = env.get('GALE_REHEARSE_BUILD') or Path.home() / '.cache/greybeard-ale/rehearse'
@@ -769,6 +786,9 @@ def reusable_tiers(m, plan, head):
     if not tree:
         return reused
     for tid in reusable_targets(m, plan):
+        # The station tree alone cannot identify the paired core. Always repeat the independent proof.
+        if tid == 'unit:contracts-client':
+            continue
         shared = test_slot.shared_pass(tid, tree)
         if shared:
             stamp, source = shared
