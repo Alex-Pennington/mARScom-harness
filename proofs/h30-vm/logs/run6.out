@@ -1,0 +1,13 @@
+fixture: the drop-in was already in the overlay with our text (an earlier run)
+fixture: attach-write done, /dev/nbd9 free
+green: exit 0 PASS
+red-gale-key-approver: exit 2 PASS
+red-gale-key: exit 2 PASS
+red-gale-appa-tx: exit 2 PASS
+dead-har: exit 2 PASS
+not-installed: exit 0 PASS
+reinstall of gale-appa-tx: real, installed by scripts/install_modem; check exit 0; all loaded and active
+qemu gone
+next.qcow2 sha256 unchanged
+run.sh exit 0
+fixture: release done, /dev/nbd9 free

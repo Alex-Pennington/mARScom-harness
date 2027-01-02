@@ -1,0 +1,10 @@
+# linkstop job: both fixed station names reach the one VM through the forwarded local port.
+Host gangleri har
+    HostName 127.0.0.1
+    Port 22130
+    User member
+    IdentityFile /home/rayven/skuld-agents/linkstop/vm30/id_job
+    IdentitiesOnly yes
+    UserKnownHostsFile /home/rayven/skuld-agents/linkstop/vm30/known_hosts
+    StrictHostKeyChecking yes
+    PasswordAuthentication no
