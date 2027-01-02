@@ -2076,6 +2076,24 @@ class SkipInputs(unittest.TestCase):
         self.assertEqual(results[self.UNIT][0], harness.NOT_RUN)
         self.assertEqual(harness.exit_code(results), 2)
 
+    def test_a_child_that_exits_0_with_no_output_is_not_run(self):
+        # A real Python child that exits 0 and prints nothing: it ran no test, so the group cannot pass.
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp, 'test_silent.py')
+            script.write_text('raise SystemExit(0)\n')
+            for shown in ('', ' \n\t\n'):
+                done = subprocess.run([sys.executable, '-I', str(script), '-v'], capture_output=True, text=True, cwd=tmp)
+                self.assertEqual((done.returncode, done.stdout + done.stderr), (0, ''))
+                manifest = {'order': {self.UNIT: 0}, 'by_id': {self.UNIT: {'run': ['tests/test_silent.py'],
+                                                                            'kind': 'unit', 'needs': []}}}
+                runner = harness.Runner(manifest, env={}, out=lambda *_: None)
+                finished = {(self.UNIT, 'tests/test_silent.py'): (0, shown, 1, 2)}
+                with self.subTest(output=shown), mock.patch.object(runner, 'unit_files', return_value=finished):
+                    results = runner.run_unit([self.UNIT])
+                    self.assertEqual(results[self.UNIT][0], harness.NOT_RUN)
+                    self.assertIn('NOT RUN, no output', results[self.UNIT][2])
+                    self.assertEqual(harness.exit_code(results), 2)
+
     def test_the_pi_programs_are_given_and_named_for_the_cut_test(self):
         env, _ = self.env_of('tests/test_unit_cut.py')
         self.assertEqual(env['DRAWS_PI_BIN'], str(harness.preflight.draws_pi_bin()))

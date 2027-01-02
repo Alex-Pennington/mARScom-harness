@@ -568,6 +568,9 @@ class Runner:
                     notes.append(f'{f}: NOT RUN, missing unit output')
                     continue
                 rc, text, start, end = completed[tid, f]
+                if rc == 0 and not text.strip():
+                    absent = True
+                    notes.append(f'{f}: NOT RUN, no output')
                 skips = self.count_skips(text, tid, f)
                 if skips.blocked:
                     absent = True
