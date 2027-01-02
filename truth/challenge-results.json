@@ -1,0 +1,257 @@
+[
+ {
+  "kind": "coverage",
+  "fix": "8c9d091",
+  "fault": "scripts/station_scan.sh",
+  "caught": true,
+  "reason": "select:unit:install-gaps"
+ },
+ {
+  "kind": "coverage",
+  "fix": "1761736",
+  "fault": "tests/test_setup_never_keys.py",
+  "caught": true,
+  "reason": "target:unit:keying"
+ },
+ {
+  "kind": "coverage",
+  "fix": "eaf9956",
+  "fault": "scripts/station_radio.py",
+  "caught": true,
+  "reason": "select:unit:keying"
+ },
+ {
+  "kind": "coverage",
+  "fix": "c434292",
+  "fault": "tools/jitc_scan.py",
+  "caught": true,
+  "reason": "select:unit:kiosk"
+ },
+ {
+  "kind": "coverage",
+  "fix": "6865079",
+  "fault": "tools/run_record.py",
+  "caught": true,
+  "reason": "select:run_everything"
+ },
+ {
+  "kind": "coverage",
+  "fix": "d11a21d",
+  "fault": "tests/test_install_download.py",
+  "caught": true,
+  "reason": "target:unit:install-gaps"
+ },
+ {
+  "kind": "coverage",
+  "fix": "0e4ebac",
+  "fault": "tools/emcon_start.py",
+  "caught": true,
+  "reason": "select:t1:emcon"
+ },
+ {
+  "kind": "coverage",
+  "fix": "015bb2b",
+  "fault": "tests/test_live_check_chain.py",
+  "caught": true,
+  "reason": "target:unit:5066"
+ },
+ {
+  "kind": "coverage",
+  "fix": "e6fbd87",
+  "fault": "unit:keying-chain",
+  "caught": true,
+  "reason": "target:unit:keying-chain"
+ },
+ {
+  "kind": "coverage",
+  "fix": "e42a7af",
+  "fault": "tests/test_install_tx.py",
+  "caught": true,
+  "reason": "target:unit:install-gaps"
+ },
+ {
+  "kind": "coverage",
+  "fix": "2e91606",
+  "fault": "tests/test_operator_setup.py",
+  "caught": true,
+  "reason": "target:unit:core-services"
+ },
+ {
+  "kind": "coverage",
+  "fix": "10c59ed",
+  "fault": "tests/test_install_progress.py",
+  "caught": true,
+  "reason": "target:unit:install-gaps"
+ },
+ {
+  "kind": "coverage",
+  "fix": "fec3e49",
+  "fault": "conformance/test_summary_page.py",
+  "caught": true,
+  "reason": "input:conformance/test_summary_page.py"
+ },
+ {
+  "kind": "coverage",
+  "fix": "465ab96",
+  "fault": "t1:real-core",
+  "caught": true,
+  "reason": "target:t1:real-core"
+ },
+ {
+  "kind": "wrapper",
+  "job": 160535347234,
+  "fault": "t0:service-names",
+  "caught": true,
+  "reason": "nonzero CASE under exit 0"
+ },
+ {
+  "kind": "wrapper",
+  "job": 160535347268,
+  "fault": "t1:payload-modes",
+  "caught": true,
+  "reason": "nonzero CASE under exit 0"
+ },
+ {
+  "kind": "wrapper",
+  "job": 160535347269,
+  "fault": "qualify_bigbrain",
+  "caught": true,
+  "reason": "nonzero CASE under exit 0"
+ },
+ {
+  "kind": "wrapper",
+  "job": 160535347269,
+  "fault": "patched qualify_bigbrain",
+  "caught": true,
+  "reason": "nonzero CASE under exit 0"
+ },
+ {
+  "kind": "wrapper",
+  "job": 160535347280,
+  "fault": "summary-page-without-cluster",
+  "caught": true,
+  "reason": "nonzero CASE under exit 0"
+ },
+ {
+  "kind": "wrapper",
+  "job": 160535347281,
+  "fault": "browser pair",
+  "caught": true,
+  "reason": "nonzero CASE under exit 0"
+ },
+ {
+  "kind": "wrapper",
+  "job": 160535347350,
+  "fault": "unit:radio",
+  "caught": true,
+  "reason": "nonzero CASE under exit 0"
+ },
+ {
+  "kind": "old module",
+  "fix": "225ce72",
+  "fault": "Release.test_rows_that_a_later_run_adds_to_the_shared_table_keep_the_evidence",
+  "reason": "tools/run_record.py",
+  "controls": [
+   "PASS",
+   "FAIL",
+   "PASS"
+  ],
+  "caught": true
+ },
+ {
+  "kind": "old module",
+  "fix": "a57f733",
+  "fault": "Release.test_a_later_run_does_not_change_the_evidence_of_a_run",
+  "reason": "tools/run_record.py",
+  "controls": [
+   "PASS",
+   "FAIL",
+   "PASS"
+  ],
+  "caught": true
+ },
+ {
+  "kind": "old module",
+  "fix": "55c1605",
+  "fault": "Release.test_a_recording_is_listed_and_never_opened",
+  "reason": "tools/run_record.py",
+  "controls": [
+   "PASS",
+   "FAIL",
+   "PASS"
+  ],
+  "caught": true
+ },
+ {
+  "kind": "old module",
+  "fix": "9c607a7",
+  "fault": "TestMessages.test_the_marker_in_free_text_is_both_whole_lines_one_after_the_other",
+  "reason": "tools/standing_leg.py",
+  "controls": [
+   "PASS",
+   "FAIL",
+   "PASS"
+  ],
+  "caught": true
+ },
+ {
+  "kind": "old module",
+  "fix": "9149e9c",
+  "fault": "ScanPickFollowsThePark.test_the_wrap_skips_18aale",
+  "reason": "tools/ale_leg.py",
+  "controls": [
+   "PASS",
+   "FAIL",
+   "PASS"
+  ],
+  "caught": true
+ },
+ {
+  "kind": "old module",
+  "fix": "f9b2ce9",
+  "fault": "FirstSend.test_each_unit_is_read_from_its_own_manager",
+  "reason": "tools/first_send_live.py",
+  "controls": [
+   "PASS",
+   "FAIL",
+   "PASS"
+  ],
+  "caught": true
+ },
+ {
+  "kind": "old module",
+  "fix": "75f9b06",
+  "fault": "View.test_default_build_is_decided_by_the_flags",
+  "reason": "proofs/ledger/view.py",
+  "controls": [
+   "PASS",
+   "FAIL",
+   "PASS"
+  ],
+  "caught": true
+ },
+ {
+  "kind": "old module",
+  "fix": "cd52eb1",
+  "fault": "Compare.test_unrecorded_facts",
+  "reason": "proofs/ledger/compare.py",
+  "controls": [
+   "PASS",
+   "FAIL",
+   "PASS"
+  ],
+  "caught": true
+ },
+ {
+  "kind": "old module",
+  "fix": "29c5329",
+  "fault": "Record.test_refuses_other_dates",
+  "reason": "proofs/ledger/record.py",
+  "controls": [
+   "PASS",
+   "FAIL",
+   "PASS"
+  ],
+  "caught": true
+ }
+]

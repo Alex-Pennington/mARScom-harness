@@ -58,7 +58,7 @@ REPO = os.path.dirname(TOOLS)
 # The CLI and installed imports still require every station dependency.
 # Offline subcommands operate against a supplied assembly. Import its launcher
 # only after verifying the inputs, never from the caller's current directory.
-OFFLINE = {'change': 'local', 'panel': 'activate'}
+OFFLINE = {'change': 'local', 'panel': 'activate', 'challenge': 'challenge'}
 review_command = __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] in OFFLINE
 if __name__ != '_harness_receipts' and not review_command:
     sys.path.insert(0, TOOLS)
