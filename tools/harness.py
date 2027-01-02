@@ -314,7 +314,8 @@ def assembly(repo=None):
     if tree.name != 'station' or not (root / PINS).is_file():
         raise UsageError(f'check-change: {tree} is not ROOT/station of an assembly (no {root / PINS}): run it from '
                          f'the assembled tree, as idx/suite-harness.sh runs the harness')
-    pins = dict(line.split()[:2] for line in (root / PINS).read_text(encoding='utf-8').splitlines() if line.strip())
+    rows = [line.split() for line in (root / PINS).read_text(encoding='utf-8').splitlines()]
+    pins = {row[0]: row[1] for row in rows if len(row) >= 2}
     found = []
     for name in ('mARScom-contracts', 'mARScom-harness'):
         path = (root / name).resolve()
