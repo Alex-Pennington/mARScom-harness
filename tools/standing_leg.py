@@ -114,6 +114,13 @@ FREE_SUBJ = re.compile(r"^STANDING STEP \d{1,6}$")
 FREE_REMARKS = "STATION RUNS ITSELF CHECK"
 LEFT_STATES = ("queued", "written")   # waiting to go: an operator's send stays written until his y, which never comes
 QSL_FINAL = ("cancelled", "delivered", "acked")  # sent still has an ACK retry clock
+# A message with the transmitter is "written" until its result is in, and the core refuses its cancel for some of that
+# time. The longest the result takes: its time to live (600 s), the controller's answer (270 s) and the status reads
+# after that (270 s), and 10 s. This wait is only after a refusal: a passing run does not wait.
+WRITTEN_END_S = 1150
+WRITTEN_POLL_S = 1.0
+# The core's log line for a cancel it refused for this (Core::cancel).
+REFUSED_HANDED = "not done: it was already handed to the station controller"
 # MSG-OUTBOX (gale-web screens.ts: F5; screens/msg/keys.ts OUTBOX_KEYS.cancel x; msg/acts.ts askCancel)
 OUTBOX_SCREEN = "MSG-OUTBOX"
 CANCEL_ASKS = ("ask-cancel.question", {})
@@ -466,7 +473,23 @@ def state_of(io, mid):
     return str(m.get("core_state") or m.get("state") or "").lower()
 
 
-def outbox_cancel_walk(io, drv, mid, final=("cancelled",)):
+def refusals(io, mid):
+    """How many cancels of mid the core refused because it was with the transmitter (its get reply's events)."""
+    g = io.api({"cmd": "get", "id": mid}) or {}
+    return sum(REFUSED_HANDED in str(e.get("text") or "") for e in g.get("events") or [] if isinstance(e, dict))
+
+
+def wait_written_ends(io, drv, mid, out):
+    """The core refused the cancel: wait until mid is not "written", with the kiosk's connection in use."""
+    out(f'     {io.station}: {mid} is with the transmitter: wait up to {WRITTEN_END_S} s for the end of "written", '
+        "then cancel it again")
+    end = time.time() + WRITTEN_END_S
+    while state_of(io, mid) == "written" and time.time() < end:
+        drv.do({"op": "peek"})
+        time.sleep(WRITTEN_POLL_S)
+
+
+def outbox_cancel_walk(io, drv, mid, final=("cancelled",), out=print):
     """MSG-OUTBOX on the station's kiosk (F5 from MAIN, Operate): the row mid selected, x, and y to "Cancel it?";
     then verify cancellation or an accepted final state if an ACK won the race. Returns (what was done, the keys pressed)."""
     import agent_walk as aw
@@ -475,11 +498,25 @@ def outbox_cancel_walk(io, drv, mid, final=("cancelled",)):
         aw._wait_screen(drv, aw.on_screen("MAIN", "Operate"), 20, "the kiosk on MAIN, Operate")
         press("F5")
         aw._wait_screen(drv, aw.on_screen(OUTBOX_SCREEN), 10, OUTBOX_SCREEN)
-        aw._select_where(drv, press, lambda e: e["row"].startswith("outbox-row-") and e["rid"] == mid, mid)  # data-id
-        press("x")
-        aw._answer_y(drv, press, CANCEL_ASKS)
+        def ask():
+            aw._select_where(drv, press, lambda e: e["row"].startswith("outbox-row-") and e["rid"] == mid, mid)  # data-id
+            press("x")
+            aw._answer_y(drv, press, CANCEL_ASKS)
+
+        ask()
         end = time.time() + GRANT_S
+        again = False
         while (st := state_of(io, mid)) not in final:
+            if not again and st == "written" and refusals(io, mid):
+                again = True
+                wait_written_ends(io, drv, mid, out)
+                if (st := state_of(io, mid)) == "written":
+                    raise aw.DriverError(f'{io.station}: {mid} still reads written {WRITTEN_END_S} s after the core '
+                                         "refused its cancel")
+                if st not in final:
+                    ask()
+                end = time.time() + GRANT_S
+                continue
             if time.time() > end:
                 raise aw.DriverError(f"{io.station}: {mid} reads {st or 'nothing'} in the core, expected {final}, "
                                      f"{GRANT_S} s after the y")
@@ -507,7 +544,7 @@ def settle_qsl(io, mid, out):
             return 0
         why += f" ({state}, prevent an ACK retry)"
         try:
-            done, keys = walk_on(io, lambda d: outbox_cancel_walk(io, d, mid, QSL_FINAL))
+            done, keys = walk_on(io, lambda d: outbox_cancel_walk(io, d, mid, QSL_FINAL, out=out))
         except Exception:
             # An ACK can remove the cancel action before the kiosk even offers the question.
             if (now := state_of(io, mid)) not in QSL_FINAL:
@@ -526,7 +563,7 @@ def cancel_test_rows(io, ids, why, out):
     rc = 0
     for mid in ids:
         try:
-            done, keys = walk_on(io, lambda d, mid=mid: outbox_cancel_walk(io, d, mid))
+            done, keys = walk_on(io, lambda d, mid=mid: outbox_cancel_walk(io, d, mid, out=out))
             out(f"PASS {io.station}: {why} {mid}: {done} (pressed {' '.join(keys)})")
         except Exception as e:  # noqa: BLE001 - named, and the step fails
             out(f"FAIL {io.station}: {why} {mid}: not cancelled: {type(e).__name__}: {e}")

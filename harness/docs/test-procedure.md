@@ -82,7 +82,7 @@ disk passphrase. Only that person enters it at the disk prompt. Agents never hol
 
 **The first send after a restart is in EMCON.** The operator first presses F11, reads the question and presses y. These
 two keys count: the first send must be confirmed in at most 11 key presses. This step is always that case. With EMCON
-released already the limit is fewer than 10, and the keyboard test on the stub core proves it. Both questions stay. The
+released already the limit is fewer than 10, and the limit is checked in tests/test_first_send_live.py. Both questions stay. The
 evidence file names its case in `after_restart`. A file without it is refused.
 
 **The named station sends, and the other one must receive.** Both stations must be up; only the sender needs the reboot.
@@ -939,7 +939,18 @@ radio is in memory mode. It keys and tunes nothing, so it asks for no DUMMY LOAD
 names addresses and counts, never a dial.
 
 Exit 0 pass, 1 fail (a pair still differs after its write: the radio did not take it), 2 refused (a read failed, the
-radio is in memory mode or keyed, or gale-rx did not answer: nothing was written), 3 driver error. T2 runs the same read
+radio is in memory mode or keyed, or gale-rx did not answer: nothing was written), 3 driver error.
+
+In choice 6 alone, after the step passes and before a step that can transmit, it reads the transmit services
+`gale-key-approver`, `gale-key` and `gale-appa-tx` on each station. The setup with station values enables them, so they
+start with the computer, and one that does not run is a fault. An installed service in a state other than active stops
+the run (exit 2), and the refusal names the station, the service and its state. A station that cannot be asked stops the
+run and is named. A service that is not installed is not a failure (Har keys through its Pi). The step starts and enables
+nothing. Do not start a service by hand to pass the test: find the cause. Named steps and the mode matrix do not make
+this read. The step knows its caller from the chain of parent processes. When it cannot read that chain to its end, it
+says that the caller is not known and makes the read, also in a named step.
+
+T2 runs the same read
 with no write (`frontend` check of `tools/agent_walk.py`): it fails naming the pairs that differ. gale-rx also sets the
 front end at its start, and the tuner protocol (`tools/ldg_tuner_protocol.py`) sets it before anything else and refuses
 (exit 2) or fails (exit 1) before it keys. T1 runs the case on the controller stand
