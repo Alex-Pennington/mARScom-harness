@@ -64,7 +64,7 @@ def t0(only=None):
             ref = coreref.default_ref(ROOT / 'docs/ui-review' / (name + '.json'))
             require_ref('T0', coreref.DEFAULT_REPO, ref)
     if not only or not set(only) <= NO_WEB:
-        web('T0', not only or 'stub-e2e' in only)
+        web('T0', not only or 'replay-e2e' in only)
 
 
 def t1(case=None, core=None, services=None, modem=None, running=False, build=True):

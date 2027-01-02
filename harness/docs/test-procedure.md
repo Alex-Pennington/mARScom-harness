@@ -82,7 +82,7 @@ disk passphrase. Only that person enters it at the disk prompt. Agents never hol
 
 **The first send after a restart is in EMCON.** The operator first presses F11, reads the question and presses y. These
 two keys count: the first send must be confirmed in at most 11 key presses. This step is always that case. With EMCON
-released already the limit is fewer than 10, and the keyboard test on the stub core proves it. Both questions stay. The
+released already the limit is fewer than 10, and the limit is checked in tests/test_first_send_live.py. Both questions stay. The
 evidence file names its case in `after_restart`. A file without it is refused.
 
 **The named station sends, and the other one must receive.** Both stations must be up; only the sender needs the reboot.
