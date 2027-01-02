@@ -5,17 +5,16 @@
 //    calls that relay allows.
 // A key is found by its fixed name in the page's key list (mARScom-contracts v1/key-list.md); the y to a question is
 // that list's own y and is pressed as it stands. The tags, the values the page shows and the core's socket address are
-// the ones mARScom-contracts v1/screen.md promises. The question words and the reply check still come from gale-web's
-// source, and every API reply is checked against core-api.json as it arrives, so a field read from the wrong place
-// fails here, by name.
-import { mkdirSync, writeFileSync } from 'node:fs';
+// the ones mARScom-contracts v1/screen.md promises. The question words still come from gale-web's sheet (sheet.ts).
+// Every API reply is checked against core-api.json as it arrives, by the harness's own reader below, so a field read
+// from the wrong place fails here, by name.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 // ws, not the global: Node 20 (saga) has no global WebSocket; Node 22 does.
 import { WebSocket } from 'ws';
-import { conform } from '../src/core/contract';
-import type { ContractCommand } from '../src/core/core-api.gen';
 import { lead } from './sheet';
 
 export type Reply = Record<string, unknown>;
@@ -82,7 +81,7 @@ export interface StationUI {
 
 /** A station's core: one request on its line API, the reply checked against the contract. */
 export interface StationAPI {
-  call(cmd: ContractCommand, args?: Record<string, string>): Promise<Reply>;
+  call(cmd: string, args?: Record<string, string>): Promise<Reply>;
 }
 
 export interface Station {
@@ -109,8 +108,136 @@ export interface CallLog {
 /** A reply that breaks core-api.json: the run stops on it (T3 run 5's reception was one). */
 export class ContractBreak extends Error {}
 
+// ---- the core's contract (mARScom-contracts v1/core-api.json) --------------------------------
+
+/**
+ * The contract's own copy of core-api.json in the assembled station tree (mARScom-contracts v1/screen.md, "Where a
+ * reader finds core-api.json"): tests/contract/core-api.json, three folders above this file. Never web's copy.
+ */
+export const CORE_API_JSON = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'tests', 'contract', 'core-api.json');
+
+interface TypeSpec { fields?: Record<string, string>; optional?: string[]; open?: unknown }
+interface CommandSpec { reply?: TypeSpec }
+/** core-api.json as the reader uses it: its named types and its commands. */
+export interface CoreContract { types: Record<string, TypeSpec>; commands: Record<string, CommandSpec> }
+
+const own = (o: object, k: string): boolean => Object.hasOwn(o, k);
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** Read core-api.json; a missing or unreadable file stops the run with its path. */
+export function loadContract(path = CORE_API_JSON): CoreContract {
+  let c: unknown;
+  try {
+    c = JSON.parse(readFileSync(path, 'utf8'));
+  } catch (e) {
+    throw new Error(`core-api.json: not read at ${path}, where v1/screen.md says the assembled tree holds it: ${(e as Error).message}`);
+  }
+  if (!isObject(c) || !isObject(c.types) || !isObject(c.commands)) throw new Error(`core-api.json at ${path}: no types and commands`);
+  return c as unknown as CoreContract;
+}
+
+/** The type string without parentheses around all of it; null when its parentheses do not pair. */
+function trimParens(type: string): string | null {
+  let t = type.trim();
+  let d = 0;
+  for (const ch of t) {
+    d += ch === '(' ? 1 : ch === ')' ? -1 : 0;
+    if (d < 0) return null;
+  }
+  if (d !== 0) return null;
+  while (t.startsWith('(') && t.endsWith(')')) {
+    let depth = 0;
+    let whole = true;
+    for (let i = 0; i < t.length; i++) {
+      depth += t[i] === '(' ? 1 : t[i] === ')' ? -1 : 0;
+      if (depth === 0 && i < t.length - 1) whole = false;
+    }
+    if (!whole) break;
+    t = t.slice(1, -1);
+  }
+  return t;
+}
+
+/** The alternatives of T|U at the top level (not inside parentheses). */
+function alternatives(t: string): string[] {
+  const out: string[] = [];
+  let d = 0;
+  let start = 0;
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] === '(') d++;
+    else if (t[i] === ')') d--;
+    else if (t[i] === '|' && d === 0) {
+      out.push(t.slice(start, i));
+      start = i + 1;
+    }
+  }
+  out.push(t.slice(start));
+  return out;
+}
+
+function checkObject(c: CoreContract, v: Record<string, unknown>, spec: TypeSpec, path: string, errs: string[]): void {
+  const fields = isObject(spec.fields) ? (spec.fields as Record<string, string>) : {};
+  const optional = new Set(Array.isArray(spec.optional) ? spec.optional : []);
+  for (const [k, x] of Object.entries(v)) {
+    if (!own(fields, k)) {
+      if (spec.open !== true) errs.push(`${path}.${k}: a field the contract does not declare`);
+      continue;
+    }
+    checkValue(c, x, fields[k], `${path}.${k}`, errs);
+  }
+  for (const k of Object.keys(fields)) if (!optional.has(k) && !own(v, k)) errs.push(`${path}.${k}: required by the contract, missing`);
+}
+
+function checkValue(c: CoreContract, v: unknown, type: string, path: string, errs: string[]): void {
+  if (typeof type !== 'string') return void errs.push(`${path}: the contract gives no type string`);
+  const t = trimParens(type);
+  if (t === null) return void errs.push(`${path}: the contract's type ${type} has parentheses that do not pair`);
+  const alts = alternatives(t);
+  if (alts.length > 1) {
+    let best: string[] | null = null;
+    for (const a of alts) {
+      const e: string[] = [];
+      checkValue(c, v, a, path, e);
+      if (!e.length) return;
+      if (!best || e.length < best.length) best = e;
+    }
+    for (const e of best!) errs.push(`${e} (as one of ${t})`);
+    return;
+  }
+  if (t.endsWith('[]')) {
+    if (!Array.isArray(v)) return void errs.push(`${path}: not a list (${t})`);
+    v.forEach((x, i) => checkValue(c, x, t.slice(0, -2), `${path}[${i}]`, errs));
+    return;
+  }
+  if (t === 'any') return;
+  if (t === 'null') return void (v !== null && errs.push(`${path}: not null`));
+  if (t === 'string') return void (typeof v !== 'string' && errs.push(`${path}: not a string`));
+  if (t === 'number') return void (typeof v !== 'number' && errs.push(`${path}: not a number`));
+  if (t === 'bool') return void (typeof v !== 'boolean' && errs.push(`${path}: not a bool`));
+  if (!own(c.types, t) || !isObject(c.types[t])) return void errs.push(`${path}: the contract names no type ${t}`);
+  if (!isObject(v)) return void errs.push(`${path}: not an object (${t})`);
+  checkObject(c, v, c.types[t], path, errs);
+}
+
+/**
+ * The reply's breaks of core-api.json by the rules of its doc, [] when it conforms or the command declares no reply.
+ * A command the contract does not name is an error, never [].
+ */
+export function conform(c: CoreContract, cmd: string, reply: Record<string, unknown>): string[] {
+  if (!own(c.commands, cmd)) return [`${cmd}: a command core-api.json does not name`];
+  const spec = c.commands[cmd]?.reply;
+  if (spec === undefined) return [];
+  if (!isObject(spec)) return [`${cmd}: core-api.json gives its reply as no object`];
+  if (!isObject(reply)) return [`${cmd}: the reply is not an object`];
+  const errs: string[] = [];
+  checkObject(c, reply, spec, cmd, errs);
+  return errs;
+}
+
 /** The line API at host:port (one JSON object per line, one request per connection). */
 export function lineApi(station: string, port: number, log: CallLog[] = [], host = '127.0.0.1', timeoutMs = 15_000): StationAPI {
+  // Read when the walk makes its client, so a missing contract stops it before its first request.
+  const contract = loadContract();
   const one = (req: Reply) => new Promise<Reply>((resolve, reject) => {
     const s = net.connect(port, host, () => s.write(JSON.stringify(req) + '\n'));
     let buf = '';
@@ -127,11 +254,13 @@ export function lineApi(station: string, port: number, log: CallLog[] = [], host
   });
   return {
     async call(cmd, args = {}) {
+      // A name the contract does not know fails here, before anything is sent (it was a compile error with web's type).
+      if (!own(contract.commands, cmd)) throw new ContractBreak(`${station} ${cmd}: a command core-api.json does not name; nothing sent`);
       const t0 = Date.now();
       const r = await one({ cmd, ...args });
       log.push({ station, cmd, ok: r.ok === true, ms: Date.now() - t0 });
       if (r.ok === true) {
-        const errs = conform(cmd, r);
+        const errs = conform(contract, cmd, r);
         if (errs.length) throw new ContractBreak(`${station} ${cmd}: the reply breaks core-api.json: ${errs.slice(0, 5).join('; ')}`);
       }
       return r;
