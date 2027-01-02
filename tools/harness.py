@@ -470,26 +470,18 @@ def check_bare_plans():
 # Issue 56. Only the owner can admit an exception. Each entry binds
 # (target, file, 'Class.test_method', exact reported reason) to the approval rationale.
 ACCEPTED_UNIT_SKIPS = {}
-UnitSkips = namedtuple('UnitSkips', 'reasons accepted blocked accepted_reasons')
+UnitSkips = namedtuple('UnitSkips', 'reasons accepted blocked accepted_reasons named')
 
 
 def unit_skips(text, tid='', path=''):
     """Match individual skips, never a class, a reason alone or an aggregate count."""
     totals = re.findall(r'(?m)^(?:OK|FAILED) \(.*?\bskipped=(\d+)', text)
-    reasons, accepted, accepted_reasons = Counter(), {}, {}
+    reasons, accepted, accepted_reasons, named = Counter(), {}, {}, []
     lines = text.splitlines()
     for index, line in enumerate(lines):
         before, marker, detail = line.partition('... skipped')
         if not marker:
             continue
-        reason = None
-        with contextlib.suppress(SyntaxError, ValueError):
-            if detail.strip().startswith(("'", '"')):
-                reason = ast.literal_eval(detail.strip())
-        if not isinstance(reason, str) or not reason.strip():
-            reasons['reason not read'] += 1
-            continue
-        reasons[reason] += 1
         # unittest -v may put a test's description on the following line.
         # The harness runs `python -I path.py`, so unittest prints (__main__.Class.test_x). A file run as a
         # module prints (package.module.Class.test_x); older Pythons omit the trailing .test_x. Take the last
@@ -504,6 +496,16 @@ def unit_skips(text, tid='', path=''):
                 if len(parts) >= 2 or parts[:1] not in ([], ['__main__']):
                     name = f'{parts[-1]}.{match[1]}'
                 break
+        reason = None
+        with contextlib.suppress(SyntaxError, ValueError):
+            if detail.strip().startswith(("'", '"')):
+                reason = ast.literal_eval(detail.strip())
+        if not isinstance(reason, str) or not reason.strip():
+            reasons['reason not read'] += 1
+            named.append({'test': name or before.strip(), 'reason': 'reason not read'})
+            continue
+        reasons[reason] += 1
+        named.append({'test': name or before.strip(), 'reason': reason})
         if name:
             rationale = ACCEPTED_UNIT_SKIPS.get((tid, path, name, reason))
             if isinstance(rationale, str) and rationale.strip():
@@ -526,7 +528,7 @@ def unit_skips(text, tid='', path=''):
                 len(ran) != 1 or int(ran[0]) < observed or
                 not re.search(r'(?m)^OK \(skipped=\d+\)\s*\Z', text)):
             blocked = f'{max(observed, reported)} skipped, missing approval or incomplete evidence'
-    return UnitSkips(reasons, accepted, blocked, accepted_reasons)
+    return UnitSkips(reasons, accepted, blocked, accepted_reasons, named)
 
 
 class Runner:
@@ -538,6 +540,7 @@ class Runner:
         self.record = None     # this run's record (tools/run_record.py)
         self.not_run = []      # (unit file, what it needs): the run is not complete
         self.skips = Counter()  # reason: the number of unit tests skipped for it
+        self.skip_names = []    # each skipped test: target, file, test (Class.method) and the printed reason
 
     def check_interrupt(self):
         if self.interrupted:
@@ -627,6 +630,7 @@ class Runner:
     def count_skips(self, text, tid='', path=''):
         evidence = unit_skips(text, tid, path)
         self.skips.update(evidence.reasons)
+        self.skip_names += [{'target': tid, 'file': path, **one} for one in evidence.named]
         return evidence
 
     # Each returns {tid: (result, seconds, note)}.
@@ -1033,7 +1037,7 @@ def completeness(not_run, skips):
 
 
 def write_summary(m, plan, results, wanted, seconds, out_dir=None, *, commit=None, reused=None, remote_t1=False,
-                  not_run=(), skips=None):
+                  not_run=(), skips=None, skip_names=()):
     out_dir = out_dir or SUMMARY_DIR
     os.makedirs(out_dir, exist_ok=True)
     rows = [{'target': t, 'result': results[t][0], 'seconds': results[t][1], 'note': results[t][2]}
@@ -1043,7 +1047,7 @@ def write_summary(m, plan, results, wanted, seconds, out_dir=None, *, commit=Non
            'ended': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
     if skips:
         doc['skip_policy'] = AUTHORITY
-        doc['skipped'] = {'total': sum(skips.values()), 'reasons': dict(skips)}
+        doc['skipped'] = {'total': sum(skips.values()), 'reasons': dict(skips), 'tests': list(skip_names)}
     if not_run:
         doc['not_run'] = [{'file': f, 'needs': needs} for f, needs in sorted(set(not_run))]
     if 'GALE_DEPLOY_COMMIT' in os.environ:
@@ -1642,7 +1646,8 @@ def run_plan(m, plan, wanted, slot_kind, out, runner, remote, reuse, notices, ch
             with run_record.quiet(run_record.note):
                 runner.record.step(tid, result, seconds)
     rc = write_summary(m, full_plan, results, wanted, time.time() - started, commit=head,
-                       reused=reused, remote_t1='t1' in distant, not_run=runner.not_run, skips=runner.skips)
+                       reused=reused, remote_t1='t1' in distant, not_run=runner.not_run, skips=runner.skips,
+                       skip_names=runner.skip_names)
     for line in completeness(runner.not_run, runner.skips):
         out(line)
     out(f'harness: exit {rc} in {time.time() - started:.0f} s ({os.path.join(SUMMARY_DIR, "last.txt")})')

@@ -2017,11 +2017,27 @@ class SkipPolicy(unittest.TestCase):
         self.assertIn(self.FILE, results[self.TARGET][2])
         with tempfile.TemporaryDirectory() as out:
             rc = harness.write_summary(self.manifest, [self.TARGET], results, [self.TARGET], 1, out,
-                                       skips=self.runner.skips)
+                                       skips=self.runner.skips, skip_names=self.runner.skip_names)
             doc = json.loads((Path(out) / 'last.json').read_text())
         self.assertEqual((rc, doc['exit'], doc['targets'][0]['result']), (2, 2, harness.NOT_RUN))
-        self.assertEqual(doc['skipped'], {'total': 1, 'reasons': {'missing input': 1}})
+        self.assertEqual(doc['skipped'], {'total': 1, 'reasons': {'missing input': 1}, 'tests': [
+            {'target': self.TARGET, 'file': self.FILE, 'test': 'Example.test_missing', 'reason': 'missing input'}]})
         self.assertEqual(doc['skip_policy'], harness.AUTHORITY)
+
+    def test_the_summary_names_every_skipped_test_with_its_reason(self):
+        two = self.VERBOSE.replace('OK (skipped=1)', 'OK (skipped=2)').replace(
+            'test_present (__main__.Example.test_present) ... ok\n',
+            "test_other (__main__.Other.test_other) ... skipped 'no core'\n")
+        results = self.group(two)
+        self.assertTrue(hasattr(self.runner, 'skip_names'))
+        with tempfile.TemporaryDirectory() as out:
+            harness.write_summary(self.manifest, [self.TARGET], results, [self.TARGET], 1, out,
+                                  skips=self.runner.skips, skip_names=self.runner.skip_names)
+            doc = json.loads((Path(out) / 'last.json').read_text())
+        self.assertEqual(doc['skipped'].get('tests'), [
+            {'target': self.TARGET, 'file': self.FILE, 'test': 'Example.test_missing', 'reason': 'missing input'},
+            {'target': self.TARGET, 'file': self.FILE, 'test': 'Other.test_other', 'reason': 'no core'}])
+        self.assertEqual((doc['skipped']['total'], doc['skipped']['reasons']), (2, {'missing input': 1, 'no core': 1}))
 
     def test_a_file_without_unit_output_is_not_run(self):
         self.group('')
