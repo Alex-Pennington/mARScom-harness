@@ -400,6 +400,8 @@ class PathMap(unittest.TestCase):
         self.assertEqual((picked, unmapped), (full, ['tools/new_unmapped.py']))
         picked, unmapped = harness.select(self.m, ['tools/gale_key.py', 'tools/new_unmapped.py'])
         self.assertEqual((picked, unmapped), (full, ['tools/new_unmapped.py']))
+        picked, _ = harness.select(self.m, ['tools/new_unmapped.py'], stations=True)
+        self.assertEqual(picked, full + self.m['systems']['choice6'])
 
     def test_changed_paths_lists_both_names_of_a_rename(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(harness, 'REPO', tmp):
@@ -408,9 +410,10 @@ class PathMap(unittest.TestCase):
                                        '-c', 'commit.gpgsign=false', *args], cwd=tmp, check=True,
                                       capture_output=True, text=True).stdout.strip()
             os.makedirs(os.path.join(tmp, 'tools'))
-            for name in ('gale_key.py', 'old_unmapped.py', 'gone_unmapped.py'):
+            for name in ('gale_key.py', 'old_unmapped.py'):
                 Path(tmp, 'tools', name).write_text(name * 20 + '\n')
             git('init', '-q')
+            git('config', 'diff.renames', 'true')  # the default; a global diff.renames=false would hide the fault
             git('add', 'tools')
             git('commit', '-q', '-m', 'base')
             base = git('rev-parse', 'HEAD')
@@ -436,7 +439,7 @@ class PathMap(unittest.TestCase):
         self.assertEqual(picked, ['t0', *all_units(), 't1'] + self.m['systems']['choice6'])
         self.assertEqual(unmapped, ['tools/new_unmapped.py'])
 
-    def test_gate_plans_all_units_only_for_run_everything(self):
+    def test_gate_plans_all_units_for_run_everything_and_a_mapped_path_only_its_unit(self):
         for path, expected in [('tools/harness.py', ['t0', *all_units(), 't1']),
                                ('tests/test_s5066_arq.py', ['unit:5066'])]:
             with self.subTest(path=path), mock.patch.object(harness, 'do_run', return_value=0) as run:
