@@ -2239,7 +2239,7 @@ class ChangeChecks(unittest.TestCase):
         (self.contracts / 'check_harness.py').unlink()
         with self.assertRaises(harness.UsageError):
             harness.change_checks(['tools/a_page.py'], '', str(self.contracts), str(self.tree), self.lines.append)
-        self.assertEqual(harness.main(['check-change', '--paths', 'x', '--contracts', str(self.contracts)],
+        self.assertEqual(harness.main(['check-change', '--contracts', str(self.contracts), '--paths', 'x'],
                                       self.lines.append), 2)
         self.assertTrue(any('--pr-text, --tree required' in line for line in self.lines), self.lines)
 
@@ -2481,7 +2481,7 @@ class ParallelUnits(unittest.TestCase):
     def test_target_wall_time_counts_overlap_once(self):
         m = {'by_id': {'unit:x': {'run': ['a', 'b']}}, 'order': {'unit:x': 0}}
         runner = harness.Runner(m)
-        completed = {('unit:x', 'a'): (0, '', 10, 15), ('unit:x', 'b'): (0, '', 11, 14)}
+        completed = {('unit:x', 'a'): (0, 'OK\n', 10, 15), ('unit:x', 'b'): (0, 'OK\n', 11, 14)}
         with mock.patch.object(runner, 'unit_files', return_value=completed):
             self.assertEqual(runner.run_unit(['unit:x']), {'unit:x': (harness.PASS, 5, '')})
 
@@ -2517,7 +2517,7 @@ class ParallelUnits(unittest.TestCase):
                     f"root = Path({tmp!r})\n"
                     f"(root / '{name}.batch').write_text(str(Path(os.environ['HARNESS_UNIT_DIR']).resolve()))\n"
                     f"(root / '{name}.ready').write_text(str(Path(os.environ['TMPDIR']).resolve()))\n"
-                    f"{source}\n")
+                    f"{source}\nprint('OK')\n")   # a child that ran prints something: silence is NOT RUN
                 files[name] = str(path)
             runs = {'first': [files['pass1'], files['extra_pass']], 'second': [files['pass2'], files['fail']],
                     'third': [files['timeout']]}
