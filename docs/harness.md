@@ -573,7 +573,7 @@ its registered case count before running so a missing dependency cannot silently
 | `unit:m110-modem-rx` | 15 | `test_appd_preamble`, `test_serial_acquisition`, `test_sample_source`, `test_iq_file_source`, `test_iq_loopback`, `test_late_start`, `test_signal_end`, `test_block_gate`, `test_grid_step`, `test_dfe_context`, `test_multipath_acq`, `test_preamble_frames`, `test_table_xi_modes`, `hfchansim_freq_tones`, `hfchansim_freq_loopback` |
 | `unit:m110-modem-tx` | 15 | `test_modem_tx`, `harris_tx_loopback`, `tx_loopback_rrc`, `tx_loopback_rrc_4800S`, `tx_loopback_rect`, `tx_loopback_lengths`, `tx_loopback_drift`, `rx_end_fade`, `tx_noise_gate`, `server_output_dir`, `appd_interop_quick`, `harris_melpe_scorer`, `test_melp_synth`, `melp_synth_cli`, `test_stanag4591_tables` |
 | `unit:m110-modem-m75` | 9 | `test_m75`, `m75_fading_check`, `m75_awgn`, `m75_watterson_poor`, `m75_iq`, `m75_iq_lowsnr`, `m75_4415_awgn`, `m75_4415_doppler`, `m75_4415_interference` |
-| `unit:m110-modem-lan` | 6 | `test_appa_proto`, `appa_rx_block_errors`, `appa_lan_dte`, `appa_rx_stream`, `appa_lan_75`, `appa_lan_110d` |
+| `unit:m110-modem-lan` | 8 | `test_appa_proto`, `appa_rx_block_errors`, `appa_lan_dte`, `appa_rx_stream`, `appa_lan_75`, `appa_lan_75_short_stream`, `appa_lan_75_length_sweep`, `appa_lan_110d` |
 
 `rx_reencode_window` exceeded the harness’s 900-second unit budget including the build, even when
 started immediately after compilation. It remains available separately in the modem’s CTest suite.
