@@ -1,0 +1,15 @@
+{
+  "receipt": {
+    "station-pins.txt": "71135947fba37e8bef351c18510f8e14426ec5199f16934bc8ee079e24c78561",
+    "station-files.txt": "744e87b00ca7902d7ea4733e66c16a6bf61b4b2737a27da17e4c1d2ce147c932",
+    "format": "marscom-pair-1",
+    "core": "baa698cc08db5d03dd206146fd5eb561cbcfee0c3de47209b5bf1e5b0e6d51bc",
+    "commit": "951201253a4437b12921463e4489d60d1cb787f2",
+    "tree": "cd513b3e6f46918a73dfbb8b70fbfa8cde721787",
+    "base": "76d5c2b940365713f88582571730d332f2f2e8e6",
+    "core_commit": "637017c07a5432c77846fdc124ae89999e46cd9a",
+    "core_tree": "38c3b824234ce4bfd9a8be95d4d0403eea2424eb",
+    "core_base": "f1e2d4024907cf46389875acc77d6846b5e70cc2"
+  },
+  "removed_sha256": "25404defd27920b32eec7c4a04d839523d6d3c696c8e8967e54fced489d32841"
+}

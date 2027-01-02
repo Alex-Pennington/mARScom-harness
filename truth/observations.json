@@ -1,0 +1,23 @@
+{
+  "kind": "historical diagnostics, not qualification",
+  "run": 51923251319,
+  "station_commit": "60d0ff330ea1daeeb2a491ca359a500dd0ffa075",
+  "cases": [
+    ["t0:service-names", 1, 1, 160535347234, "unresolved", "Service scan failed. The job only retained a reference to the child log."],
+    ["t1:payload-modes", 1, 204, 160535347268, "environment", "Station table lookup could not resolve its host."],
+    ["qualify_bigbrain", 1, 81, 160535347269, "environment", "Cannot import bigbrain."],
+    ["patched qualify_bigbrain", 1, 71, 160535347269, "environment", "Cannot import bigbrain after the diagnostic patch."],
+    ["summary-page-without-cluster", 1, 0, 160535347280, "negative control", "Cluster checkout deliberately absent. Require the exact refusal, never accept an arbitrary error."],
+    ["browser pair", 1, 81, 160535347281, "unresolved", "Seven individual real-core regressions require separate confirmation."],
+    ["unit:radio", 1, 219, 160535347350, "harness", "Schedule.test_week_rollover compared a resolved path with a descriptor alias."]
+  ],
+  "browser_pair_failures": [
+    ["parity.spec.ts:85", "FORMS confirmation"],
+    ["real.spec.ts:81", "first message"],
+    ["real.spec.ts:125", "inbox and read"],
+    ["real.spec.ts:203", "outbox controls"],
+    ["w2.spec.ts:124", "RESENDS"],
+    ["w3-bbs.spec.ts:108", "BBS machine mode"],
+    ["w3-bbs.spec.ts:170", "BBS routes"]
+  ]
+}

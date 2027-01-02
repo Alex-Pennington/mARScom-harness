@@ -1,0 +1,402 @@
+{
+ "catalog": {
+  "mARScom": {
+   "files": 58,
+   "no_start": 5,
+   "skips": 1,
+   "doubles": 0
+  },
+  "mARScom-HMI": {
+   "files": 4,
+   "no_start": 4,
+   "skips": 0,
+   "doubles": 0
+  },
+  "mARScom-agents": {
+   "files": 1,
+   "no_start": 1,
+   "skips": 0,
+   "doubles": 0
+  },
+  "mARScom-apps": {
+   "files": 81,
+   "no_start": 5,
+   "skips": 5,
+   "doubles": 1
+  },
+  "mARScom-ask": {
+   "files": 3,
+   "no_start": 2,
+   "skips": 0,
+   "doubles": 0
+  },
+  "mARScom-audit": {
+   "files": 121,
+   "no_start": 54,
+   "skips": 8,
+   "doubles": 0
+  },
+  "mARScom-contracts": {
+   "files": 6,
+   "no_start": 3,
+   "skips": 0,
+   "doubles": 0
+  },
+  "mARScom-directory": {
+   "files": 2,
+   "no_start": 1,
+   "skips": 0,
+   "doubles": 0
+  },
+  "mARScom-harness": {
+   "files": 74,
+   "no_start": 6,
+   "skips": 27,
+   "doubles": 5
+  },
+  "mARScom-link": {
+   "files": 37,
+   "no_start": 1,
+   "skips": 16,
+   "doubles": 0
+  },
+  "mARScom-log": {
+   "files": 6,
+   "no_start": 6,
+   "skips": 0,
+   "doubles": 0
+  },
+  "mARScom-modem": {
+   "files": 180,
+   "no_start": 7,
+   "skips": 30,
+   "doubles": 0
+  },
+  "mARScom-network": {
+   "files": 34,
+   "no_start": 0,
+   "skips": 0,
+   "doubles": 0
+  },
+  "mARScom-recordings": {
+   "files": 2,
+   "no_start": 0,
+   "skips": 0,
+   "doubles": 0
+  },
+  "mARScom-station": {
+   "files": 187,
+   "no_start": 44,
+   "skips": 90,
+   "doubles": 18
+  },
+  "mARScom-tutorials": {
+   "files": 0,
+   "no_start": 0,
+   "skips": 0,
+   "doubles": 0
+  },
+  "mARScom-web": {
+   "files": 250,
+   "no_start": 85,
+   "skips": 71,
+   "doubles": 24
+  },
+  "mARScom-web-ARS": {
+   "files": 245,
+   "no_start": 192,
+   "skips": 70,
+   "doubles": 24
+  }
+ },
+ "assembly_seconds": [
+  38.4,
+  41.3
+ ],
+ "plan_samples": {
+  "docs": {
+   "paths": [
+    "docs/harness.md"
+   ],
+   "observations": [
+    {
+     "stage": "first",
+     "seconds": 1.7001,
+     "output": "b7d5a4d932a419c4fdd7bc85574c3adcac4a902e32ced8201f3dfe1aa15eb104",
+     "lines": 1
+    },
+    {
+     "stage": "repeat",
+     "seconds": 1.1002,
+     "output": "b7d5a4d932a419c4fdd7bc85574c3adcac4a902e32ced8201f3dfe1aa15eb104",
+     "lines": 1
+    },
+    {
+     "stage": "first",
+     "seconds": 1.3088,
+     "output": "b7d5a4d932a419c4fdd7bc85574c3adcac4a902e32ced8201f3dfe1aa15eb104",
+     "lines": 1
+    },
+    {
+     "stage": "repeat",
+     "seconds": 1.2652,
+     "output": "b7d5a4d932a419c4fdd7bc85574c3adcac4a902e32ced8201f3dfe1aa15eb104",
+     "lines": 1
+    },
+    {
+     "stage": "first",
+     "seconds": 3.1965,
+     "output": "b7d5a4d932a419c4fdd7bc85574c3adcac4a902e32ced8201f3dfe1aa15eb104",
+     "lines": 1
+    },
+    {
+     "stage": "repeat",
+     "seconds": 1.1533,
+     "output": "b7d5a4d932a419c4fdd7bc85574c3adcac4a902e32ced8201f3dfe1aa15eb104",
+     "lines": 1
+    }
+   ],
+   "median": {
+    "first": 1.7001,
+    "repeat": 1.1533
+   }
+  },
+  "scanner": {
+   "paths": [
+    "scripts/station_scan.sh"
+   ],
+   "observations": [
+    {
+     "stage": "first",
+     "seconds": 1.7269,
+     "output": "5c71928862d30f094394fdcd8fe8d0cb58a688e0a13c7fa3d8b959148beae632",
+     "lines": 2
+    },
+    {
+     "stage": "repeat",
+     "seconds": 1.2067,
+     "output": "5c71928862d30f094394fdcd8fe8d0cb58a688e0a13c7fa3d8b959148beae632",
+     "lines": 2
+    },
+    {
+     "stage": "first",
+     "seconds": 1.2983,
+     "output": "5c71928862d30f094394fdcd8fe8d0cb58a688e0a13c7fa3d8b959148beae632",
+     "lines": 2
+    },
+    {
+     "stage": "repeat",
+     "seconds": 0.9112,
+     "output": "5c71928862d30f094394fdcd8fe8d0cb58a688e0a13c7fa3d8b959148beae632",
+     "lines": 2
+    },
+    {
+     "stage": "first",
+     "seconds": 1.2236,
+     "output": "5c71928862d30f094394fdcd8fe8d0cb58a688e0a13c7fa3d8b959148beae632",
+     "lines": 2
+    },
+    {
+     "stage": "repeat",
+     "seconds": 1.1713,
+     "output": "5c71928862d30f094394fdcd8fe8d0cb58a688e0a13c7fa3d8b959148beae632",
+     "lines": 2
+    }
+   ],
+   "median": {
+    "first": 1.2983,
+    "repeat": 1.1713
+   }
+  },
+  "ui": {
+   "paths": [
+    "apps/gale-web/e2e-roundtrip/voice.spec.ts"
+   ],
+   "observations": [
+    {
+     "stage": "first",
+     "seconds": 1.1567,
+     "output": "d25778b5eeeaecf17f7e7c18d476187351ad6df7195e9397e539d60820cf0221",
+     "lines": 10
+    },
+    {
+     "stage": "repeat",
+     "seconds": 0.7655,
+     "output": "d25778b5eeeaecf17f7e7c18d476187351ad6df7195e9397e539d60820cf0221",
+     "lines": 10
+    },
+    {
+     "stage": "first",
+     "seconds": 0.9512,
+     "output": "d25778b5eeeaecf17f7e7c18d476187351ad6df7195e9397e539d60820cf0221",
+     "lines": 10
+    },
+    {
+     "stage": "repeat",
+     "seconds": 0.8232,
+     "output": "d25778b5eeeaecf17f7e7c18d476187351ad6df7195e9397e539d60820cf0221",
+     "lines": 10
+    },
+    {
+     "stage": "first",
+     "seconds": 1.285,
+     "output": "d25778b5eeeaecf17f7e7c18d476187351ad6df7195e9397e539d60820cf0221",
+     "lines": 10
+    },
+    {
+     "stage": "repeat",
+     "seconds": 1.3899,
+     "output": "d25778b5eeeaecf17f7e7c18d476187351ad6df7195e9397e539d60820cf0221",
+     "lines": 10
+    }
+   ],
+   "median": {
+    "first": 1.1567,
+    "repeat": 0.8232
+   }
+  },
+  "shared": {
+   "paths": [
+    "tools/harness.py"
+   ],
+   "observations": [
+    {
+     "stage": "first",
+     "seconds": 0.8648,
+     "output": "13989278401390c5abe1a90e437922d1a98593cc7919ff3a859ab7fd5020a2a6",
+     "lines": 33
+    },
+    {
+     "stage": "repeat",
+     "seconds": 0.8139,
+     "output": "13989278401390c5abe1a90e437922d1a98593cc7919ff3a859ab7fd5020a2a6",
+     "lines": 33
+    },
+    {
+     "stage": "first",
+     "seconds": 0.8978,
+     "output": "13989278401390c5abe1a90e437922d1a98593cc7919ff3a859ab7fd5020a2a6",
+     "lines": 33
+    },
+    {
+     "stage": "repeat",
+     "seconds": 1.0083,
+     "output": "13989278401390c5abe1a90e437922d1a98593cc7919ff3a859ab7fd5020a2a6",
+     "lines": 33
+    },
+    {
+     "stage": "first",
+     "seconds": 4.093,
+     "output": "13989278401390c5abe1a90e437922d1a98593cc7919ff3a859ab7fd5020a2a6",
+     "lines": 33
+    },
+    {
+     "stage": "repeat",
+     "seconds": 3.9358,
+     "output": "13989278401390c5abe1a90e437922d1a98593cc7919ff3a859ab7fd5020a2a6",
+     "lines": 33
+    }
+   ],
+   "median": {
+    "first": 0.8978,
+    "repeat": 1.0083
+   }
+  },
+  "new": {
+   "paths": [
+    "new/unregistered.py"
+   ],
+   "observations": [
+    {
+     "stage": "first",
+     "seconds": 1.0099,
+     "output": "fc54a61447152d3efde16ce2e150a1d6610b65002257d6cf8087f995aab84053",
+     "lines": 3
+    },
+    {
+     "stage": "repeat",
+     "seconds": 0.989,
+     "output": "fc54a61447152d3efde16ce2e150a1d6610b65002257d6cf8087f995aab84053",
+     "lines": 3
+    },
+    {
+     "stage": "first",
+     "seconds": 0.9185,
+     "output": "fc54a61447152d3efde16ce2e150a1d6610b65002257d6cf8087f995aab84053",
+     "lines": 3
+    },
+    {
+     "stage": "repeat",
+     "seconds": 2.5479,
+     "output": "fc54a61447152d3efde16ce2e150a1d6610b65002257d6cf8087f995aab84053",
+     "lines": 3
+    },
+    {
+     "stage": "first",
+     "seconds": 1.9967,
+     "output": "fc54a61447152d3efde16ce2e150a1d6610b65002257d6cf8087f995aab84053",
+     "lines": 3
+    },
+    {
+     "stage": "repeat",
+     "seconds": 1.3191,
+     "output": "fc54a61447152d3efde16ce2e150a1d6610b65002257d6cf8087f995aab84053",
+     "lines": 3
+    }
+   ],
+   "median": {
+    "first": 1.0099,
+    "repeat": 1.3191
+   }
+  },
+  "mixed": {
+   "paths": [
+    ".gitignore",
+    "tools/ale_leg.py",
+    "scripts/station_scan.sh"
+   ],
+   "observations": [
+    {
+     "stage": "first",
+     "seconds": 1.0431,
+     "output": "ef6bbe0c59146803649ec81686c5445771dc68878989a46b6cc4e2ccde89f404",
+     "lines": 33
+    },
+    {
+     "stage": "repeat",
+     "seconds": 1.0235,
+     "output": "ef6bbe0c59146803649ec81686c5445771dc68878989a46b6cc4e2ccde89f404",
+     "lines": 33
+    },
+    {
+     "stage": "first",
+     "seconds": 3.0845,
+     "output": "ef6bbe0c59146803649ec81686c5445771dc68878989a46b6cc4e2ccde89f404",
+     "lines": 33
+    },
+    {
+     "stage": "repeat",
+     "seconds": 1.3154,
+     "output": "ef6bbe0c59146803649ec81686c5445771dc68878989a46b6cc4e2ccde89f404",
+     "lines": 33
+    },
+    {
+     "stage": "first",
+     "seconds": 0.4742,
+     "output": "ef6bbe0c59146803649ec81686c5445771dc68878989a46b6cc4e2ccde89f404",
+     "lines": 33
+    },
+    {
+     "stage": "repeat",
+     "seconds": 0.489,
+     "output": "ef6bbe0c59146803649ec81686c5445771dc68878989a46b6cc4e2ccde89f404",
+     "lines": 33
+    }
+   ],
+   "median": {
+    "first": 1.0431,
+    "repeat": 1.0235
+   }
+  }
+ }
+}
