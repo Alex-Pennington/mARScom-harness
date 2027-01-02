@@ -142,6 +142,7 @@ def unit(tier, files):
         # Each of these starts the real core.
         'test_core_channels.py': service_bins[:1],
         'test_gale_msg.py': service_bins[:1],
+        'test_gale_rx_controller.py': service_bins[:1],  # the radio head's grants ask it about EMCON
         'test_setup_never_keys.py': service_bins[:1],  # the practice case runs the core
         'test_gale_term.py': [*service_bins[:1], program('ale-scan', gale), program('ale-engine', gale)],
         'test_m110d_stream.py': [program(n, modem, builder='modem') for n in ('m110d_rx', 'm110d_tx')],
