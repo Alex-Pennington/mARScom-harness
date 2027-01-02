@@ -357,7 +357,7 @@
   "emcon": ["unit:emcon", "t1:emcon", "st:emcon"],
   "standing": ["unit:standing", "t1:standing-routing", "st:standing"],
   "voice": ["unit:voice", "st:voice"],
-  "keying": ["unit:keying", "st:tx-read", "st:key-order"],
+  "keying": ["unit:keying", "unit:cut-chain", "st:tx-read", "st:key-order"],
   "keying-chain": ["unit:keying-chain"],
   "radio": ["unit:radio", "t1:power", "t1:tuner", "t1:frontend", "st:frontend"],
   "install-gaps": ["unit:install-gaps"],
