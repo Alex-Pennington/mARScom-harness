@@ -635,6 +635,8 @@ class FakeRunner(harness.Runner):
         completed = {}
         for tid, f in files:
             rc, text, secs = self.call([sys.executable, '-I', f], timeout=harness.UNIT_TIMEOUT)
+            if rc == 0 and not text.strip():   # a passing unit child prints what unittest prints
+                text = 'Ran 1 test in 0.001s\n\nOK\n'
             completed[tid, f] = (rc, text, 0, secs)
         return completed
 
@@ -1521,6 +1523,8 @@ class Remote(unittest.TestCase):
     def archive(self, cmd, **kwargs):
         if cmd[-2:-1] == [str(ASSEMBLY[1] / 'check_harness.py')]:   # the layer check of a gate is real
             return subprocess.run(cmd, **kwargs)
+        if cmd[:2] == ['git', '-C'] and cmd[3:5] == ['status', '--porcelain']:   # require_committed: the pinned checkout is clean
+            return subprocess.CompletedProcess(cmd, 0, stdout='', stderr='')
         if cmd[:2] == ['git', 'ls-remote']:
             self.assertEqual(cmd[3:], [self.archive_remote, 'refs/heads/feat/appliance-core'])
             return
