@@ -2127,7 +2127,8 @@ class SkipInputs(unittest.TestCase):
                 mock.patch.object(harness.test_slot, 'start_command', launch), \
                 mock.patch.object(harness.test_slot, 'stop_command'), mock.patch.dict(os.environ):
             for name in ('DRAWS_PI_BIN', 'GALE_C2DEC', 'GALE_CODEC2_ROOT', 'GALE_M110A_TX_FILE', 'GALE_M110A_RX',
-                         'GALE_REHEARSE_CORE'):
+                         'GALE_REHEARSE_CORE', 'GALE_TEST_BUILD', 'M110D_BIN', 'APPC_BIN', 'GALE_APPC_TX', 'GALE_APPC_RX',
+                         'GALE_ALE_SCAN', 'LIVE_110A_MODEM', 'LIVE_110A_TXWAV'):
                 os.environ.pop(name, None)
             harness.Runner({'by_id': {self.UNIT: {}}}, env=dict(env or {}, GALE_REHEARSE_BUILD=tmp)).unit_files(
                 [(self.UNIT, path)])
@@ -2171,8 +2172,8 @@ class SkipInputs(unittest.TestCase):
 
     def test_the_pi_programs_are_given_and_named_for_the_cut_test(self):
         env, _ = self.env_of('tests/test_unit_cut.py')
-        self.assertEqual(env['DRAWS_PI_BIN'], str(harness.preflight.draws_pi_bin()))
-        self.assertEqual(self.env_of('tests/test_unit_cut.py', {'DRAWS_PI_BIN': '/other'})[0]['DRAWS_PI_BIN'], '/other')
+        self.assertEqual(env.get('DRAWS_PI_BIN'), str(Path(harness.preflight.ROOT).parent / 'station-core/P/stations/draws-pi/bin'))
+        self.assertEqual(self.env_of('tests/test_unit_cut.py', {'DRAWS_PI_BIN': '/other'})[0].get('DRAWS_PI_BIN'), '/other')
         with tempfile.TemporaryDirectory() as pi, mock.patch.dict(os.environ, DRAWS_PI_BIN=pi):
             with self.assertRaisesRegex(harness.preflight.Refusal, 'draws-send'):
                 harness.preflight.unit('unit:radio', ['tests/test_unit_cut.py'])
@@ -2184,15 +2185,58 @@ class SkipInputs(unittest.TestCase):
 
     def test_the_operator_setup_file_gets_the_rehearsal_core(self):
         env, tmp = self.env_of('tests/test_operator_setup.py')
-        self.assertEqual(env['GALE_REHEARSE_CORE'], str(Path(tmp, 'appliance-core')))
+        self.assertEqual(env.get('GALE_REHEARSE_CORE'), str(Path(tmp, 'appliance-core')))
         with mock.patch.object(harness.preflight, 'binary'):
             programs = harness.preflight.unit('unit:core-services', ['tests/test_operator_setup.py'])
         self.assertTrue(any(exe.name == 'appliance-core' for _, exe, _ in programs))
 
     def test_the_voice_file_gets_the_modem_backend_and_decoder(self):
         env, tmp = self.env_of('tests/test_gale_voice.py')
-        self.assertEqual(env['GALE_M110A_TX_FILE'], str(Path(tmp, 'm110a_tx_file')))
-        self.assertEqual(env['GALE_M110A_RX'], os.path.join(harness.REPO, 'local', 'modem-build', 'bin', 'm110a_rx'))
+        self.assertEqual(env.get('GALE_M110A_TX_FILE'), str(Path(tmp, 'm110a_tx_file')))
+        self.assertEqual(env.get('GALE_M110A_RX'), os.path.join(harness.REPO, 'local', 'modem-build', 'bin', 'm110a_rx'))
+
+    def named(self, tier, path, **missing):
+        """The program names that the preflight of path names. numpy and scipy are present unless named by missing=."""
+        real = harness.preflight.importlib.util.find_spec
+        with mock.patch.object(harness.preflight, 'binary'), \
+                mock.patch.object(harness.preflight, 'codec2_program', return_value='/codec2'), \
+                mock.patch.object(harness.preflight.importlib.util, 'find_spec',
+                                  lambda name, *a: None if name in missing.values() else
+                                  mock.sentinel.spec if name in ('numpy', 'scipy') else real(name, *a)):
+            return {exe.name for _, exe, _ in harness.preflight.unit(tier, [path])}
+
+    def test_the_voice_file_preflight_names_the_modem_programs_numpy_and_scipy(self):
+        self.assertLessEqual({'m110a_rx', 'm110a_tx_file'}, self.named('unit:voice', 'tests/test_gale_voice.py'))
+        for module in ('numpy', 'scipy'):
+            with self.subTest(module=module), \
+                    self.assertRaisesRegex(harness.preflight.Refusal, f'{module} missing'):
+                self.named('unit:voice', 'tests/test_gale_voice.py', missing=module)
+
+    def test_the_content_serial_file_gets_both_program_folders(self):
+        bins = os.path.join(harness.REPO, 'local', 'modem-build', 'bin')
+        env, _ = self.env_of('tests/test_content_serial.py')
+        self.assertEqual((env.get('M110D_BIN'), env.get('APPC_BIN')), (bins, os.path.join(harness.REPO, 'build')))
+        env, _ = self.env_of('tests/test_content_serial.py', {'GALE_TEST_BUILD': '/test-build'})
+        self.assertEqual((env.get('M110D_BIN'), env.get('APPC_BIN')), (bins, '/test-build'))
+        self.assertLessEqual({'appc_rx', 'appc_tx', 'm110d_rx', 'm110d_tx'},
+                             self.named('unit:rx-offline', 'tests/test_content_serial.py'))
+
+    def test_the_gale_tx_file_gets_the_appendix_c_pair(self):
+        env, _ = self.env_of('tests/test_gale_tx.py', {'GALE_TEST_BUILD': '/test-build'})
+        self.assertEqual((env.get('GALE_APPC_TX'), env.get('GALE_APPC_RX')), ('/test-build/appc_tx', '/test-build/appc_rx'))
+        self.assertLessEqual({'appc_rx', 'appc_tx'}, self.named('unit:keying', 'tests/test_gale_tx.py'))
+
+    def test_the_scanner_lag_file_gets_ale_scan(self):
+        env, _ = self.env_of('tests/test_scanner_lag.py')
+        self.assertEqual(env.get('GALE_ALE_SCAN'), os.path.join(harness.REPO, 'build', 'ale-scan'))
+        self.assertIn('ale-scan', self.named('unit:rx', 'tests/test_scanner_lag.py'))
+
+    def test_the_live_110a_file_gets_the_modem_and_the_wave_maker(self):
+        bins = os.path.join(harness.REPO, 'local', 'modem-build', 'bin')
+        env, _ = self.env_of('tests/test_live_110a.py')
+        self.assertEqual((env.get('LIVE_110A_MODEM'), env.get('LIVE_110A_TXWAV')),
+                         (os.path.join(bins, 'm110_lan'), os.path.join(bins, 'modem_tx_wav')))
+        self.assertLessEqual({'m110_lan', 'modem_tx_wav'}, self.named('unit:modem', 'tests/test_live_110a.py'))
 
     def test_codec2_is_given_when_it_is_there_and_named_when_it_is_not(self):
         with tempfile.TemporaryDirectory() as bindir:
@@ -2204,7 +2248,7 @@ class SkipInputs(unittest.TestCase):
             with mock.patch.dict(os.environ, PATH=bindir):
                 os.environ.pop('GALE_CODEC2_ROOT', None)
                 env, _ = self.env_of('tests/test_gale_rx.py', {'PATH': bindir})
-            self.assertEqual(env['GALE_C2DEC'], str(Path(bindir, 'c2dec')))
+            self.assertEqual(env.get('GALE_C2DEC'), str(Path(bindir, 'c2dec')))
         with tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, PATH=empty):
             for name in ('GALE_C2ENC', 'GALE_C2DEC', 'GALE_CODEC2_ROOT'):
                 os.environ.pop(name, None)

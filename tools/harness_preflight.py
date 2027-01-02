@@ -188,6 +188,8 @@ def unit(tier, files):
         'test_gale_voice.py': [service_bins[1], program('m110a_rx', modem, 'GALE_M110A_RX', 'modem')],
         # Restart skips without the message core.
         'test_operator_setup.py': service_bins[:1],
+        # BurstTest skips without the modem and the wave maker (harness.py gives LIVE_110A_MODEM and LIVE_110A_TXWAV).
+        'test_live_110a.py': [program(n, modem, builder='modem') for n in ('m110_lan', 'modem_tx_wav')],
     }
     for name in ('test_ale_link.py', 'test_s5066_ale.py'):
         required[name] = [program('ale-link', override='ALE_LINK')]
