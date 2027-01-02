@@ -541,6 +541,9 @@ selects the same: unknown impact runs the whole offline suite, `t0`, every unit 
 `--base` and `--head` holds every deleted path and both the old and the new name of a rename
 (`git diff --no-renames`), so a deletion or rename that no rule maps runs the whole offline suite too. Both cases
 add `choice6` only with `--stations`.
+Every unit target then needs its programs (the core, the modem and the Pi programs). A unit target whose
+programs are not built is NOT RUN, so a small change with one unmapped file cannot pass on a computer that has not
+built them.
 The `t0:path-map` check lists every tracked path without a target or an entry in either manifest list and fails
 once if it finds any. A broad check alone does not cover a path. `gate` runs what `select` picks. A change merges when
 `gate --base saga/main` exits 0 (ROADMAP, Landing order, Alex 2026-12-11).
