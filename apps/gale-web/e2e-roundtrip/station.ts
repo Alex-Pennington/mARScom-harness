@@ -3,24 +3,68 @@
 //  - PlaywrightUI: a browser Playwright starts (T1 on a real core --loopback-pair; T2 on a bench);
 //  - RelayUI (relay.ts): the kiosk's own chromium through gale-kiosk-walk-relay (T3), with only the
 //    calls that relay allows.
-// Every screen, key, testid and question word comes from gale-web's own source (screens.ts,
-// keys.ts, testid.ts, text.ts, protected.ts), and every API reply is checked against
-// core-api.json as it arrives, so a field read from the wrong place fails here, by name.
-import { mkdirSync, writeFileSync } from 'node:fs';
+// A key is found by its fixed name in the page's key list (mARScom-contracts v1/key-list.md); the y to a question is
+// that list's own y and is pressed as it stands. The tags, the values the page shows and the core's socket address are
+// the ones mARScom-contracts v1/screen.md promises. The question words still come from gale-web's sheet (sheet.ts).
+// Every API reply is checked against core-api.json as it arrives, by the harness's own reader below, so a field read
+// from the wrong place fails here, by name.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 // ws, not the global: Node 20 (saga) has no global WebSocket; Node 22 does.
 import { WebSocket } from 'ws';
-import { ARM_MS } from '../src/confirm/protected';
-import { CORE_WS_URL } from '../src/core/client';
-import { conform } from '../src/core/contract';
-import type { ContractCommand } from '../src/core/core-api.gen';
-import { screenDef } from '../src/screens';
-import { tid } from '../src/testid';
 import { lead } from './sheet';
 
 export type Reply = Record<string, unknown>;
+
+// ---- what the page promises (mARScom-contracts v1/screen.md) ---------------------------------
+
+/** The page's socket to its core, for every page whatever the address it was loaded from (v1/screen.md, the operator API). */
+export const CORE_WS_URL = 'ws://127.0.0.1:4101/ws';
+
+/** The data-testid names the page promises (v1/screen.md, Tags; v1/key-list.md for key-list). */
+const TESTIDS: ReadonlySet<string> = new Set([
+  'bbs-standing', 'book-ale-link', 'book-ale-pick', 'compose-error', 'compose-send-voice-clip', 'confirm',
+  'confirm-line', 'confirm-question', 'confirm-typed', 'f-payload-mode', 'f-template', 'f-text', 'f-to_station', 'f-tx-to',
+  'f-voice-clip', 'f-voice-profile', 'f-rule-ale', 'f-rule-match', 'f-rule-route', 'ff-to', 'form-gate', 'forms-list',
+  'frame', 'guide-topic-screen', 'help-line', 'inbox', 'layer', 'rail', 'routes-routing', 'routes-standing',
+  'rxlog-list', 'rxlog-mark', 'screen-id', 'shown', 'shown-caption', 'st-core', 'st-counts', 'st-emcon', 'st-idle-cpu',
+  'station', 'status-strip', 'steps', 'view-from', 'view-mark-receipt', 'view-pane', 'view-title', 'view-voice',
+  'key-list',
+]);
+/** The promised names that carry a variable part: `action-<key>`, `bbs-row-<field>`, `bbs-val-<field>`, `routes-row-<n>`,
+ * `radio-audio-<radio>-card|capture|playback`, `screen-<screen>`, `rail-<screen>`, and the prefixes of the rows and status items. */
+const TESTID_PATTERNS: readonly RegExp[] = [
+  /^action-.+$/, /^bbs-row-.+$/, /^bbs-val-.+$/, /^routes-row-\d+$/, /^radio-audio-.+-(card|capture|playback)$/,
+  /^screen-.+$/, /^rail-.+$/, /^outbox-row-.+$/, /^resends-row-.+$/, /^book-row-.+$/, /^st-.+$/,
+];
+
+/** A testid the harness may name: one the page promises. Any other fails at once, and not as a wait on a station. */
+function tid(id: string): string {
+  if (!TESTIDS.has(id) && !TESTID_PATTERNS.some((re) => re.test(id))) throw new Error(`no such testid in the screen contract (v1/screen.md): ${id}`);
+  return id;
+}
+
+/** A list row's data-state: its core_state in lower case; when that is absent or null its state in lower case; else empty. */
+export function rowState(r: object): string {
+  const x = r as { core_state?: unknown; state?: unknown };
+  return String(x.core_state ?? x.state ?? '').toLowerCase();
+}
+
+/** A service's shown name: its display_name as given when it is not empty and its lower case differs from the id trimmed
+ * and put in lower case; else the id as given. The display_name is not trimmed. */
+export function shownName(id: string, displayName: string | undefined): string {
+  return displayName && displayName.toLowerCase() !== id.trim().toLowerCase() ? displayName : id;
+}
+
+/** The suffix of a voice clip's file name by profile (v1/screen.md, Values the page shows). An unknown profile is an error. */
+export function clipSuffix(profile: string): string {
+  const suffix: Record<string, string> = { 'codec2-700c': '.c2', 'melpe-600': '.melpe', 'melpe-1200': '.melpe', 'melpe-2400': '.melpe' };
+  if (!Object.prototype.hasOwnProperty.call(suffix, profile)) throw new Error(`the screen contract names no clip suffix for the voice profile ${profile}`);
+  return suffix[profile];
+}
 
 /** A station's screen: read by evaluating in the page, driven by trusted keys. */
 export interface StationUI {
@@ -37,7 +81,7 @@ export interface StationUI {
 
 /** A station's core: one request on its line API, the reply checked against the contract. */
 export interface StationAPI {
-  call(cmd: ContractCommand, args?: Record<string, string>): Promise<Reply>;
+  call(cmd: string, args?: Record<string, string>): Promise<Reply>;
 }
 
 export interface Station {
@@ -64,8 +108,136 @@ export interface CallLog {
 /** A reply that breaks core-api.json: the run stops on it (T3 run 5's reception was one). */
 export class ContractBreak extends Error {}
 
+// ---- the core's contract (mARScom-contracts v1/core-api.json) --------------------------------
+
+/**
+ * The contract's own copy of core-api.json in the assembled station tree (mARScom-contracts v1/screen.md, "Where a
+ * reader finds core-api.json"): tests/contract/core-api.json, three folders above this file. Never web's copy.
+ */
+export const CORE_API_JSON = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'tests', 'contract', 'core-api.json');
+
+interface TypeSpec { fields?: Record<string, string>; optional?: string[]; open?: unknown }
+interface CommandSpec { reply?: TypeSpec }
+/** core-api.json as the reader uses it: its named types and its commands. */
+export interface CoreContract { types: Record<string, TypeSpec>; commands: Record<string, CommandSpec> }
+
+const own = (o: object, k: string): boolean => Object.hasOwn(o, k);
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** Read core-api.json; a missing or unreadable file stops the run with its path. */
+export function loadContract(path = CORE_API_JSON): CoreContract {
+  let c: unknown;
+  try {
+    c = JSON.parse(readFileSync(path, 'utf8'));
+  } catch (e) {
+    throw new Error(`core-api.json: not read at ${path}, where v1/screen.md says the assembled tree holds it: ${(e as Error).message}`);
+  }
+  if (!isObject(c) || !isObject(c.types) || !isObject(c.commands)) throw new Error(`core-api.json at ${path}: no types and commands`);
+  return c as unknown as CoreContract;
+}
+
+/** The type string without parentheses around all of it; null when its parentheses do not pair. */
+function trimParens(type: string): string | null {
+  let t = type.trim();
+  let d = 0;
+  for (const ch of t) {
+    d += ch === '(' ? 1 : ch === ')' ? -1 : 0;
+    if (d < 0) return null;
+  }
+  if (d !== 0) return null;
+  while (t.startsWith('(') && t.endsWith(')')) {
+    let depth = 0;
+    let whole = true;
+    for (let i = 0; i < t.length; i++) {
+      depth += t[i] === '(' ? 1 : t[i] === ')' ? -1 : 0;
+      if (depth === 0 && i < t.length - 1) whole = false;
+    }
+    if (!whole) break;
+    t = t.slice(1, -1);
+  }
+  return t;
+}
+
+/** The alternatives of T|U at the top level (not inside parentheses). */
+function alternatives(t: string): string[] {
+  const out: string[] = [];
+  let d = 0;
+  let start = 0;
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] === '(') d++;
+    else if (t[i] === ')') d--;
+    else if (t[i] === '|' && d === 0) {
+      out.push(t.slice(start, i));
+      start = i + 1;
+    }
+  }
+  out.push(t.slice(start));
+  return out;
+}
+
+function checkObject(c: CoreContract, v: Record<string, unknown>, spec: TypeSpec, path: string, errs: string[]): void {
+  const fields = isObject(spec.fields) ? (spec.fields as Record<string, string>) : {};
+  const optional = new Set(Array.isArray(spec.optional) ? spec.optional : []);
+  for (const [k, x] of Object.entries(v)) {
+    if (!own(fields, k)) {
+      if (spec.open !== true) errs.push(`${path}.${k}: a field the contract does not declare`);
+      continue;
+    }
+    checkValue(c, x, fields[k], `${path}.${k}`, errs);
+  }
+  for (const k of Object.keys(fields)) if (!optional.has(k) && !own(v, k)) errs.push(`${path}.${k}: required by the contract, missing`);
+}
+
+function checkValue(c: CoreContract, v: unknown, type: string, path: string, errs: string[]): void {
+  if (typeof type !== 'string') return void errs.push(`${path}: the contract gives no type string`);
+  const t = trimParens(type);
+  if (t === null) return void errs.push(`${path}: the contract's type ${type} has parentheses that do not pair`);
+  const alts = alternatives(t);
+  if (alts.length > 1) {
+    let best: string[] | null = null;
+    for (const a of alts) {
+      const e: string[] = [];
+      checkValue(c, v, a, path, e);
+      if (!e.length) return;
+      if (!best || e.length < best.length) best = e;
+    }
+    for (const e of best!) errs.push(`${e} (as one of ${t})`);
+    return;
+  }
+  if (t.endsWith('[]')) {
+    if (!Array.isArray(v)) return void errs.push(`${path}: not a list (${t})`);
+    v.forEach((x, i) => checkValue(c, x, t.slice(0, -2), `${path}[${i}]`, errs));
+    return;
+  }
+  if (t === 'any') return;
+  if (t === 'null') return void (v !== null && errs.push(`${path}: not null`));
+  if (t === 'string') return void (typeof v !== 'string' && errs.push(`${path}: not a string`));
+  if (t === 'number') return void (typeof v !== 'number' && errs.push(`${path}: not a number`));
+  if (t === 'bool') return void (typeof v !== 'boolean' && errs.push(`${path}: not a bool`));
+  if (!own(c.types, t) || !isObject(c.types[t])) return void errs.push(`${path}: the contract names no type ${t}`);
+  if (!isObject(v)) return void errs.push(`${path}: not an object (${t})`);
+  checkObject(c, v, c.types[t], path, errs);
+}
+
+/**
+ * The reply's breaks of core-api.json by the rules of its doc, [] when it conforms or the command declares no reply.
+ * A command the contract does not name is an error, never [].
+ */
+export function conform(c: CoreContract, cmd: string, reply: Record<string, unknown>): string[] {
+  if (!own(c.commands, cmd)) return [`${cmd}: a command core-api.json does not name`];
+  const spec = c.commands[cmd]?.reply;
+  if (spec === undefined) return [];
+  if (!isObject(spec)) return [`${cmd}: core-api.json gives its reply as no object`];
+  if (!isObject(reply)) return [`${cmd}: the reply is not an object`];
+  const errs: string[] = [];
+  checkObject(c, reply, spec, cmd, errs);
+  return errs;
+}
+
 /** The line API at host:port (one JSON object per line, one request per connection). */
 export function lineApi(station: string, port: number, log: CallLog[] = [], host = '127.0.0.1', timeoutMs = 15_000): StationAPI {
+  // Read when the walk makes its client, so a missing contract stops it before its first request.
+  const contract = loadContract();
   const one = (req: Reply) => new Promise<Reply>((resolve, reject) => {
     const s = net.connect(port, host, () => s.write(JSON.stringify(req) + '\n'));
     let buf = '';
@@ -82,11 +254,13 @@ export function lineApi(station: string, port: number, log: CallLog[] = [], host
   });
   return {
     async call(cmd, args = {}) {
+      // A name the contract does not know fails here, before anything is sent (it was a compile error with web's type).
+      if (!own(contract.commands, cmd)) throw new ContractBreak(`${station} ${cmd}: a command core-api.json does not name; nothing sent`);
       const t0 = Date.now();
       const r = await one({ cmd, ...args });
       log.push({ station, cmd, ok: r.ok === true, ms: Date.now() - t0 });
       if (r.ok === true) {
-        const errs = conform(cmd, r);
+        const errs = conform(contract, cmd, r);
         if (errs.length) throw new ContractBreak(`${station} ${cmd}: the reply breaks core-api.json: ${errs.slice(0, 5).join('; ')}`);
       }
       return r;
@@ -131,7 +305,24 @@ export async function until<T>(what: string, check: () => Promise<T | false | nu
 /** The screen id the frame shows. */
 export const screenId = (ui: StationUI) => text(ui, 'screen-id');
 
-/** Go to a screen by its F-key from screens.ts (any screen, either layer), and wait for it. */
+// ---- the page's key list ---------------------------------------------------------------------
+
+const keyAttr = (id: string, attr: string) =>
+  `document.querySelector(${js(`${sel('key-list')} [data-key-id="${id}"]`)})?.getAttribute(${js(attr)}) ?? null`;
+/** The key the page's list gives for an action's fixed name, and whether a press of it does that action now. */
+export const keyExpr = (id: string) => keyAttr(id, 'data-key');
+export const readyExpr = (id: string) => keyAttr(id, 'data-key-ready');
+
+/** Press the key of the action named id, read from the list before each press; it fails when the list never has it. */
+export async function press(ui: StationUI, id: string, timeoutMs = 10_000): Promise<void> {
+  await ui.key(await until(`the key list has ${id}`, () => ui.evaluate<string | null>(keyExpr(id)), timeoutMs, () => screenId(ui)));
+}
+
+/** The screens the walks go to by F-key, and the fixed name of the key that opens each. */
+const OPENS: Record<string, string> = {
+  'MSG-COMPOSE': 'fkeys.compose', 'MSG-INBOX': 'fkeys.inbox', 'MSG-OUTBOX': 'fkeys.outbox', 'BBS-ROUTES': 'fkeys.routes',
+};
+
 /**
  * A screen's rail entry, in the layer that holds it. The new profile draws the rail on MAIN only (PLAN.md, Phase 7,
  * Frame A), so from another screen go to MAIN first (F10); F8 changes the layer when the entry is not shown.
@@ -146,24 +337,46 @@ export async function railEntry(page: Page, id: string): Promise<Locator> {
   return entry;
 }
 
+/** Go to a screen by its F-key (any screen, either layer), and wait for it. */
 export async function goTo(ui: StationUI, id: string): Promise<void> {
-  const fkey = screenDef(id).fkey;
-  if (!fkey) throw new Error(`${id} has no F-key in screens.ts`);
+  const opens = OPENS[id];
+  if (!opens) throw new Error(`no F-key is named here for ${id}`);
   if ((await screenId(ui)) === id) return;
-  await ui.key(fkey);
-  await until(`screen ${id} after ${fkey}`, async () => (await screenId(ui)) === id, 10_000, () => screenId(ui));
+  await press(ui, opens);
+  await until(`screen ${id} after ${opens}`, async () => (await screenId(ui)) === id, 10_000, () => screenId(ui));
 }
 
+/** The sheet entry the open question asks (its data-text-id), or null. */
+export const ASKED_EXPR = `document.querySelector(${js(sel('confirm-question'))})?.getAttribute('data-text-id') ?? null`;
+
 /**
- * Answer the open question yes, as an operator does: the question holds `words`, then a keyboard y
- * after ARM_MS (protected.ts; a y sooner is typed ahead and dropped), then the question is gone.
+ * A keyboard y to the open question, then the question is gone. A y sooner than the panel arms is typed ahead and
+ * dropped, so it waits for the key list to say y is ready, and 150 ms more. The key is v1/key-list.md's y for
+ * confirm.yes, not one read from the list, so a page that uses another key fails. open() says whether the question that
+ * was checked is still the open one: another that replaced it meanwhile is not answered.
  */
-export async function yes(ui: StationUI, words: string): Promise<void> {
+async function answerYes(ui: StationUI, what: string, open: () => Promise<boolean>): Promise<void> {
   const q = () => text(ui, 'confirm');
-  await until(`the question "${words}"`, async () => (await q())?.includes(words), 10_000, q);
-  await new Promise((r) => setTimeout(r, ARM_MS + 150));
+  await until('the key list says y answers the question', async () => (await ui.evaluate<string | null>(readyExpr('confirm.yes'))) === 'true', 10_000, q);
+  await new Promise((r) => setTimeout(r, 150));
+  if (!(await open())) throw new Error(`the question ${what} is no longer the open one, y not pressed; open now ${js(await q())}`);
   await ui.key('y');
   await until('the question to close after y', async () => (await q()) === null, 10_000, q);
+}
+
+/** Answer the open question yes, as an operator does: the question holds `words`, then y. */
+export async function yes(ui: StationUI, words: string): Promise<void> {
+  const q = () => text(ui, 'confirm');
+  const open = async () => (await q())?.includes(words) === true;
+  await until(`the question "${words}"`, open, 10_000, q);
+  await answerYes(ui, `"${words}"`, open);
+}
+
+/** As yes(), the question named by its sheet entry and not by its words. */
+export async function yesTag(ui: StationUI, tag: string): Promise<void> {
+  const open = async () => (await ui.evaluate<string | null>(ASKED_EXPR)) === tag;
+  await until(`the question ${tag}`, open, 10_000, () => text(ui, 'confirm'));
+  await answerYes(ui, tag, open);
 }
 
 /**

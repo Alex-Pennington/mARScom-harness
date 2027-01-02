@@ -13,12 +13,9 @@
 // core's voice_audio, after this walk ends.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { sendQuestion } from '../src/screens/msg/text';
 import { lead, literal, words } from './sheet';
-import { rowState, SCREEN_KEYS } from '../src/screens/msg/keys';
-import { voiceProfile } from '../src/core/voice';
 import { captureBoth, CAP_MS, COMPOSE_READY_EXPR, isViewOf, select, type StepResult } from './roundtrip';
-import { goTo, row, screenId, sel, text, until, yes, type Station, type StationUI } from './station';
+import { clipSuffix, goTo, press, row, rowState, screenId, sel, text, until, yes, type Station, type StationUI } from './station';
 
 /** One send: a direction of the pair (0: A to B, 1: B to A), its profile, the clip file and its decoded id. */
 export interface VoiceCase {
@@ -129,7 +126,7 @@ export const VOICE_STEPS = [
 ] as const;
 
 /** The file name the clip goes in under: never the source's own name (the source clip is a station value). */
-export const clipFileName = (profile: string): string => `source-clip${voiceProfile(profile)?.suffix ?? ''}`;
+export const clipFileName = (profile: string): string => `source-clip${clipSuffix(profile)}`;
 
 const js = (v: unknown) => JSON.stringify(v);
 const COMPOSE = sel('screen-MSG-COMPOSE');
@@ -201,10 +198,11 @@ async function send(a: Station, b: Station, c: VoiceCase, W: number): Promise<{ 
   await tabTo(a.ui, SEND_BUTTON, 'Send voice clip');
   await a.ui.key('Enter');
   const q = () => text(a.ui, 'confirm');
+  const ask = words('send-question');  // by its words: see roundtrip.ts composeSend
   // The kiosk writes the burst (and the core waits for it to be written) before it asks: a longer clip takes longer
   // (the source clip at MELPe 1200, 4.7 KB, took over 10 s on the stand), so the wait is the run's cap.
-  const asked = await until(`${a.name}: the question "${sendQuestion()}"`, async () => {
-    if ((await q())?.includes(sendQuestion())) return q();
+  const asked = await until(`${a.name}: the question "${ask}"`, async () => {
+    if ((await q())?.includes(ask)) return q();
     const help = (await text(a.ui, 'help-line')) ?? '';
     // "failed in the core" is the core's word for a send it could not take.
     if (new RegExp(`failed in the core|^${literal(lead('compose-say-not-sent'))}`).test(help)) throw new Error(`the kiosk asked nothing: ${help}`);
@@ -213,7 +211,7 @@ async function send(a: Station, b: Station, c: VoiceCase, W: number): Promise<{ 
     async () => ({ question: await q(), help: await text(a.ui, 'help-line') }));
   if (!asked?.includes(`${c.name}`) || !asked.includes(words('compose-ask-payload-mode', { mode: c.mode })))
     throw new Error(`the send question does not name ${c.name} on payload mode ${c.mode}`);
-  await yes(a.ui, sendQuestion());
+  await yes(a.ui, ask);
   const at = Date.now();
   const id = await until(`${a.name}: the core has the voice clip out`, async () =>
     (await outRows(a)).find((m) => !before.has(m.id))?.id, W, async () => (await outRows(a)).slice(0, 3).map((m) => m.id));
@@ -263,7 +261,7 @@ async function openClip(b: Station, c: VoiceCase, id: string, W: number): Promis
   await goTo(b.ui, 'MSG-INBOX');
   await until(`${b.name}: MSG-INBOX shows ${id}`, async () => !!(await row(b.ui, 'MSG-INBOX', id)), W, () => row(b.ui, 'MSG-INBOX', id));
   await select(b, 'MSG-INBOX', id);
-  await b.ui.key(SCREEN_KEYS['MSG-INBOX'].read.key);
+  await press(b.ui, 'msg-inbox.read', W);
   const title = () => b.ui.evaluate<string | null>(`document.querySelector(${js(`${sel('screen-MSG-VIEW')} h1`)})?.textContent ?? null`);
   await until(`${b.name}: MSG-VIEW is ${id}'s`, async () => (await screenId(b.ui)) === 'MSG-VIEW' && isViewOf(await title(), id), W, title);
   const shown = await until(`${b.name}: MSG-VIEW shows ${c.name} speech`, async () => {

@@ -11,12 +11,8 @@
 // masked summary still points at them.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { heardHead, receiptQuestion, sendQuestion } from '../src/screens/msg/text';
-import { WRITTEN_WAIT_MS } from '../src/confirm/controller';
-import { rowState, SCREEN_KEYS, VIEW_TABS } from '../src/screens/msg/keys';
-import { goTo, row, screenId, sel, text, until, yes, type CallLog, type Station, type StationUI } from './station';
+import { goTo, press, row, rowState, screenId, sel, text, until, yes, yesTag, type CallLog, type Station, type StationUI } from './station';
 import { literal, pattern, words } from './sheet';
-import { shownName } from '../src/core/services';
 
 export interface RoundTripOptions {
   /** T3 only: snapshot the sender before queuing and once its row went out. */
@@ -92,6 +88,9 @@ export const STEPS = [
 ] as const;
 
 type Msg = Record<string, unknown> & { id: string };
+/** MSG-VIEW's tabs, by view-pane's data-tab: the one get's reception shows on, and the most presses of Next tab. */
+const HEARD_TAB = 'PROPS';
+const TAB_PRESSES = 4;
 const listRow = async (s: Station, dir: 'in' | 'out', id: string): Promise<Msg | undefined> => {
   const l = await s.api.call('list', { dir, include_processed: 'Y', limit: '200' });
   return (l.messages as Msg[]).find((m) => m.id === id);
@@ -204,12 +203,13 @@ export const COMPOSE_READY_EXPR = `document.querySelector(${JSON.stringify(sel('
 export const STILL_LOADING = new RegExp(`^(${[words('compose-say-form-loading'), words('compose-say-lists-loading')].map(literal).join('|')})`);
 
 /**
- * How long a Ctrl+Enter waits for the question: the Confirmer's own wait for the core to write what it queued
- * (WRITTEN_WAIT_MS, said on the help line while it lasts) and 10 s for the rest of its flight. Choice 6, 2026-12-04:
+ * How long a Ctrl+Enter waits for the question: 20 s, the harness's own limit and not a promise of the page
+ * (mARScom-contracts v1/screen.md, Not in this contract). It is the 10 s that the page waited for the core to write
+ * what it queued when this wait was fixed, and 10 s for the rest of its flight. Choice 6, 2026-12-04:
  * Har's core wrote a stage-5 send 16 s after queueing it, while it was receiving; the walk gave up at 10 s with
  * COMPOSE already empty and nothing said.
  */
-export const QUESTION_WAIT_MS = WRITTEN_WAIT_MS + 10_000;
+export const QUESTION_WAIT_MS = 20_000;
 /** The help line when the Confirmer gave up on the core's write: queued, nothing prepared, no question (controller.ts waitWritten). */
 export const WRITE_NOT_CONFIRMED = pattern('confirm.wait-not-confirmed');
 
@@ -227,12 +227,14 @@ export async function composeSend(ui: StationUI, who: string, W: number, asked?:
       return st === 'ready';
     }, W, () => ui.evaluate<string>(COMPOSE_READY_EXPR));
   };
+  // By its words, not its data-text-id: two other sheet entries draw the same words, and the page then names none.
+  const ask = words('send-question');
   let note = '';
   for (let n = 0; ; n++) {
     await ready();
-    await ui.key(SCREEN_KEYS['MSG-COMPOSE'].send.key);
-    const got = await until(`${who}: the question "${sendQuestion()}", or the help line saying the form is still loading`, async () => {
-      if ((await text(ui, 'confirm'))?.includes(sendQuestion())) return 'question';
+    await press(ui, 'compose.send', W);
+    const got = await until(`${who}: the question "${ask}", or the help line saying the form is still loading`, async () => {
+      if ((await text(ui, 'confirm'))?.includes(ask)) return 'question';
       const help = (await text(ui, 'help-line')) ?? '';
       // Queued, and the core never wrote it: the screen's last word, and no question will come.
       if (WRITE_NOT_CONFIRMED.test(help)) throw new Error(`${who}: COMPOSE queued the message and no question came: ${help}`);
@@ -243,7 +245,7 @@ export async function composeSend(ui: StationUI, who: string, W: number, asked?:
     note = '; the first Ctrl+Enter found the form still loading (nothing sent), the second asked';
   }
   if (asked) await asked(); // the question as it shows, read before the y
-  await yes(ui, sendQuestion());
+  await yes(ui, ask);
   return note;
 }
 
@@ -289,7 +291,8 @@ export async function questionNames(a: Station, id: string, asked: AskedLine[]):
   if (!service) throw new Error(`${a.name}: the core's get gives no service for ${id}`);
   const row = ((await a.api.call('services_list')).services as Record<string, unknown>[] | undefined)?.find((r) => r.service === service);
   if (!row) throw new Error(`${a.name}: the core's services_list has no ${service} row`);
-  const named = shownName(service, typeof row.display_name === 'string' ? row.display_name : undefined).toUpperCase();
+  // The table's name, else its id; the question says it in capitals.
+  const named = (typeof row.display_name === 'string' && row.display_name ? row.display_name : service).toUpperCase();
   if (s.service !== named) {
     throw new Error(`${a.name}: the y question names service ${s.service}, and the core has ${id} in ${named}`);
   }
@@ -377,7 +380,7 @@ export async function roundTrip(a: Station, b: Station, o: RoundTripOptions, cal
     },
     'B opens it (MSG-VIEW)': async () => {
       await select(b, 'MSG-INBOX', id!);
-      await b.ui.key(SCREEN_KEYS['MSG-INBOX'].read.key);
+      await press(b.ui, 'msg-inbox.read', W);
       await until(`${b.name}: MSG-VIEW opens`, async () => (await screenId(b.ui)) === 'MSG-VIEW', W, () => screenId(b.ui));
       await until(`${b.name}: MSG-VIEW shows it is from ${a.addr}`, async () => (await text(b.ui, 'view-from'))?.includes(a.addr), W, () => text(b.ui, 'view-from'));
     },
@@ -385,12 +388,13 @@ export async function roundTrip(a: Station, b: Station, o: RoundTripOptions, cal
       const g = await b.api.call('get', { id: id! });
       const heard = !!g.reception && typeof g.reception === 'object';
       const tab = () => b.ui.evaluate<string | null>(`document.querySelector(${JSON.stringify(sel('view-pane'))})?.dataset.tab ?? null`);
-      const last = VIEW_TABS[VIEW_TABS.length - 1];
-      for (let i = 0; i < VIEW_TABS.length && (await tab()) !== last; i++) await b.ui.key(SCREEN_KEYS['MSG-VIEW'].nextTab.key);
-      await until(`${b.name}: MSG-VIEW on its ${last} tab`, async () => (await tab()) === last, W, tab);
+      for (let i = 0; i < TAB_PRESSES && (await tab()) !== HEARD_TAB; i++) await press(b.ui, 'msg-view.nextTab', W);
+      await until(`${b.name}: MSG-VIEW on its ${HEARD_TAB} tab`, async () => (await tab()) === HEARD_TAB, W, tab);
       const pane = () => text(b.ui, 'view-pane');
-      await until(heard ? `${b.name}: the ${last} tab shows "${heardHead()}" (get carries reception)` : `${b.name}: the ${last} tab shows no "${heardHead()}" (get carries none)`,
-        async () => { const p = await pane(); return p !== null && p.includes(heardHead()) === heard; }, W, pane);
+      // The reception block is lines of view-pane's one text: no element of its own has a tag to read.
+      const head = words('view-heard-head');
+      await until(heard ? `${b.name}: the ${HEARD_TAB} tab shows "${head}" (get carries reception)` : `${b.name}: the ${HEARD_TAB} tab shows no "${head}" (get carries none)`,
+        async () => { const p = await pane(); return p !== null && p.includes(head) === heard; }, W, pane);
       return heard ? 'get carries reception, and MSG-VIEW shows it' : 'get carries no reception here (no capture or controller on this core), and MSG-VIEW shows none';
     },
     'B sends the receipt': async () => {
@@ -400,8 +404,8 @@ export async function roundTrip(a: Station, b: Station, o: RoundTripOptions, cal
         receiptId = r.out_id ? String(r.out_id) : null;
         return `queued through the line API as ${String(r.out_id)}`;
       }
-      await b.ui.key(SCREEN_KEYS['MSG-VIEW'].gotItReceipt.key);
-      await yes(b.ui, receiptQuestion());
+      await press(b.ui, 'msg-view.gotItReceipt', W);
+      await yesTag(b.ui, 'receipt-question');
       // The receipt's own out row, as the message names it (receipt_id): its wait below fails at once on it too.
       const kept = await until(`${b.name}: ${id} names its receipt`, async () => (await listRow(b, 'in', id!))?.receipt_id, W, () => listRow(b, 'in', id!));
       receiptId = String(kept);
@@ -440,7 +444,7 @@ export async function roundTrip(a: Station, b: Station, o: RoundTripOptions, cal
       await until(`${a.name}: MSG-OUTBOX row ${id} shows the receipt`, async () => (await row(a.ui, 'MSG-OUTBOX', id!))?.receipted === 'true', W, () => row(a.ui, 'MSG-OUTBOX', id!));
       // A's MSG-VIEW of it names who receipted it and the receipt's row (View.tsx view-mark-receipt, under Arrived?).
       await select(a, 'MSG-OUTBOX', id!);
-      await a.ui.key(SCREEN_KEYS['MSG-OUTBOX'].read.key);
+      await press(a.ui, 'msg-outbox.read', W);
       await until(`${a.name}: MSG-VIEW opens on ${id}`, async () => (await screenId(a.ui)) === 'MSG-VIEW', W, () => screenId(a.ui));
       const shown = () => text(a.ui, 'view-mark-receipt');
       await until(`${a.name}: MSG-VIEW's receipt names ${b.addr} and its row ${rid}`,
@@ -503,7 +507,7 @@ export async function crossingRefused(a: Station, to: string, W: number): Promis
   await a.ui.type('One To line naming two services');
   await until(`${a.name}: COMPOSE has its form and both lists`, async () => (await a.ui.evaluate<string>(COMPOSE_READY_EXPR)) === 'ready', W,
     () => a.ui.evaluate<string>(COMPOSE_READY_EXPR));
-  await a.ui.key(SCREEN_KEYS['MSG-COMPOSE'].send.key);
+  await press(a.ui, 'compose.send', W);
   const asked = async () => {
     const q = await text(a.ui, 'confirm');
     if (q) throw new Error(`${a.name}: a send to two services' addresses drew a question: ${q}`);
@@ -566,14 +570,14 @@ export async function receiptFromScreen(b: Station, a: Station, id: string, W: n
   const got = await until(`${b.name}: the core has ${id} in`, () => listRow(b, 'in', id), W);
   await until(`${b.name}: MSG-INBOX row ${id} shows the core's state`, async () => (await row(b.ui, 'MSG-INBOX', id))?.state === rowState(got), W, () => row(b.ui, 'MSG-INBOX', id));
   await select(b, 'MSG-INBOX', id);
-  await b.ui.key(SCREEN_KEYS['MSG-INBOX'].read.key);
+  await press(b.ui, 'msg-inbox.read', W);
   await until(`${b.name}: MSG-VIEW opens`, async () => (await screenId(b.ui)) === 'MSG-VIEW', W, () => screenId(b.ui));
   // The view is this message's (View.tsx's title names its id), not one an earlier receipt left open.
   const title = () => b.ui.evaluate<string | null>(`document.querySelector(${JSON.stringify(`${sel('screen-MSG-VIEW')} h1`)})?.textContent ?? null`);
   await until(`${b.name}: MSG-VIEW is ${id}'s`, async () => isViewOf(await title(), id), W, title);
   await until(`${b.name}: MSG-VIEW shows it is from ${a.addr}`, async () => (await text(b.ui, 'view-from'))?.includes(a.addr), W, () => text(b.ui, 'view-from'));
-  await b.ui.key(SCREEN_KEYS['MSG-VIEW'].gotItReceipt.key);
-  await yes(b.ui, receiptQuestion());
+  await press(b.ui, 'msg-view.gotItReceipt', W);
+  await yesTag(b.ui, 'receipt-question');
   const kept = await until(`${b.name}: ${id} names its receipt`, async () => (await listRow(b, 'in', id))?.receipt_id, W, () => listRow(b, 'in', id));
   return String(kept);
 }
@@ -603,16 +607,16 @@ export const ARQ_STEPS = [
 
 /** A tab of MSG-VIEW on s's row id in screen, as the operator opens it: the row, Enter, Right to the tab. Its text.
  * MSG-VIEW reads the message once, on opening. */
-export async function viewEvents(s: Station, screen: string, id: string, W: number, want: (typeof VIEW_TABS)[number] = 'EVENTS'): Promise<string | null> {
+export async function viewEvents(s: Station, screen: string, id: string, W: number, want: 'TEXT' | 'EVENTS' = 'EVENTS'): Promise<string | null> {
   if ((await screenId(s.ui)) === 'MSG-VIEW') await goTo(s.ui, screen === 'MSG-OUTBOX' ? 'MSG-INBOX' : 'MSG-OUTBOX');
   await goTo(s.ui, screen);
   await until(`${s.name}: ${screen} shows ${id}`, async () => !!(await row(s.ui, screen, id)), W, () => row(s.ui, screen, id));
   await select(s, screen, id);
-  await s.ui.key(SCREEN_KEYS[screen as 'MSG-OUTBOX'].read.key);
+  await press(s.ui, `${screen.toLowerCase()}.read`, W);
   const title = () => s.ui.evaluate<string | null>(`document.querySelector(${JSON.stringify(`${sel('screen-MSG-VIEW')} h1`)})?.textContent ?? null`);
   await until(`${s.name}: MSG-VIEW opens on ${id}`, async () => (await screenId(s.ui)) === 'MSG-VIEW' && isViewOf(await title(), id), W, title);
   const tab = () => s.ui.evaluate<string | null>(`document.querySelector(${JSON.stringify(sel('view-pane'))})?.dataset.tab ?? null`);
-  for (let i = 0; i < VIEW_TABS.length && (await tab()) !== want; i++) await s.ui.key(SCREEN_KEYS['MSG-VIEW'].nextTab.key);
+  for (let i = 0; i < TAB_PRESSES && (await tab()) !== want; i++) await press(s.ui, 'msg-view.nextTab', W);
   await until(`${s.name}: MSG-VIEW on its ${want} tab`, async () => (await tab()) === want, W, tab);
   return text(s.ui, 'view-pane');
 }

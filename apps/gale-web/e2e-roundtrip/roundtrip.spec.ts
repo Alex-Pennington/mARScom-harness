@@ -19,9 +19,8 @@ import { chromium, expect, test, type Browser, type Page } from '@playwright/tes
 import { KioskRelay, relayMethods, RelayUI } from './relay';
 import { standInRelay } from './standin';
 import { arqTrip, bothWays, capWait, composeTo, keepLink, resultText, roundTrip, STEPS, waitOut, wentOut, type RoundTripOptions, type RoundTripResult } from './roundtrip';
-import { goTo, lineApi, railEntry, PlaywrightUI, releaseEmcon, until, yes, type CallLog, type Station, type StationAPI } from './station';
+import { goTo, lineApi, railEntry, PlaywrightUI, releaseEmcon, shownName, until, yes, type CallLog, type Station, type StationAPI } from './station';
 import { lead, pattern, words } from './sheet';
-import { shownName } from '../src/core/services';
 
 const env = (k: string, d: string) => process.env[k] || d;
 const A0 = env('GALE_A', 'AAM491');
