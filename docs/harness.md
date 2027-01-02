@@ -292,6 +292,60 @@ The runner gives these files the programs of the unit builds, so that their test
 `GALE_APPC_RX`, and `tests/test_scanner_lag.py` gets `GALE_ALE_SCAN`, from the test build. The preflight of each
 file names the same programs.
 
+Also given, each with the preflight naming the same inputs (issue 56): `tests/test_unit_cut.py` gets `DRAWS_PI_BIN`,
+else the folder `../station-core/P/stations/draws-pi/bin` of the assembly (the default of `tests/test_unit_cut_core.py`),
+and the preflight names `draws-send`, `draws-txwav` and `draws-ptt` there; `tests/test_operator_setup.py` gets
+`GALE_REHEARSE_CORE`; `tests/test_gale_voice.py` gets `GALE_M110A_TX_FILE` (the rehearsal build) and `GALE_M110A_RX`
+(`local/modem-build/bin/m110a_rx`); `tests/test_gale_rx.py` gets `GALE_C2DEC` from Codec2. The preflight refuses a run,
+before it starts, when Codec2 (`c2enc` and `c2dec` from `GALE_C2ENC`/`GALE_C2DEC`, `GALE_CODEC2_ROOT` or `PATH`) is
+missing for `tests/test_gale_voice.py` or `tests/test_gale_rx.py`, when `node` is missing for `tests/test_frames_tap.py`
+and `tests/test_frames_record.py`, or `arduino-cli` for `tests/test_gps_pps_firmware.py`.
+
+### Proposal for the first accepted skips (proposal, not approved)
+
+`ACCEPTED_UNIT_SKIPS` in `tools/harness.py` is empty and stays empty until the owner approves a list. This is the list
+that the facts support, read from mARScom-station `integ/c15-0102` (1862123) and the PR text of #73. It is not from a
+run: the exact `Class.method` of each skip and its printed reason need one unit run with `GALE_UNIT_LOGS` set.
+
+| Target | File | Class.method | Reported reason | Why accepted |
+|---|---|---|---|---|
+| `unit:rx` | `tests/test_gale_rx.py:7151` | `Controller.test_live_melpe_clip_is_admitted_and_decoded` | requires the source-built MELPe library | the MELPe library is a licensed coder that no build of the candidate makes |
+| `unit:voice` | `tests/test_gale_voice.py:566` | `VoiceLegEncode.test_a_long_source_is_trimmed_and_fits_each_burst_real` | needs GALE_MELPE_STREAM | the stream comes from the MELPe coder |
+| `unit:voice` | `tests/test_gale_voice.py:583` | `VoiceLegEncode.test_melpe_each_rate_real` | needs GALE_MELPE_STREAM | same |
+| `unit:modem` | `tests/test_m110a_check.py` (modem repo, not read here) | unknown (3 methods named in #73: `test_1200h_matches_coder`, `test_1200h_without_header`, `test_standard_mode_all_rates`; class unknown) | MELPe reference coder not installed | same |
+| `unit:rx` | `tests/test_install_rx_sched.py` (not in station c15; not read) | unknown | MELPe not installed: no third_party/melpe | same |
+| `unit:keying` | `tests/test_setup_never_keys.py:1194,1317,1460` | `StationChain`, `RestartChain`, `CutChain`, all their methods: unknown until a run | the chain of real programs needs GALE_CHAIN_MODEM ... | `unit:keying` runs the whole file; the chain classes need T1's ports, so `unit:keying-chain` and `unit:key-cut` run them with the chain environment. Without an entry or a change of the list of steps, `unit:keying` is always NOT RUN. The owner decides which (the list of steps is his). |
+
+Not proposed, because each is an input to give and the target's preflight names it or the entry is NEEDS:
+
+| Skip | File | State |
+|---|---|---|
+| `DRAWS_PI_BIN` | `tests/test_unit_cut.py:954,1121` (`RealGo`, `RealPrograms`) | Given (default folder of the assembly); preflight names the three programs. |
+| `GALE_REHEARSE_CORE` | `tests/test_operator_setup.py:86` | Given. |
+| `GALE_C2DEC` | `tests/test_gale_rx.py:7122` | Given from Codec2; preflight names `c2enc`, `c2dec`. |
+| Codec2, modem backend | `tests/test_gale_voice.py:320,553` | Given and named as above. |
+| `node`; `arduino-cli` | `tests/test_frames_*.py`; `tests/test_gps_pps_firmware.py:243` | Host programs; named by the preflight. The Arduino core `arduino:renesas_uno` (line 246) is NEEDS: host setup. |
+| `sources/` vectors | `tests/test_cat_audio.py:300,316,601,688` | NEEDS the owner: no recordings in this repo, and where `sources/` comes from is not defined. |
+| Commit history | `tests/test_cat_audio.py:883` (`Plans.test_merge_audio_plans`) | NEEDS a checkout with history (`BASE` commit). |
+| `BIGBRAIN_BIN` | `tests/test_bigbrain.py:315,491` | NEEDS the owner: the real 600S fixture tools and offline receivers are outside this repo. |
+| `GALE_CORE_REPO`, Codec2 debs, `tshark`, `gpgv`, `qemu-aarch64`, `RLSU_*`, `MODE_INTEROP_*` | in #73 only | No test of station c15 reads these. `tests/test_install_gale_term.py` is not in station c15; the modem and other repos were not read. Unknown until a run lists them. |
+| Host conditions | `tests/test_gale_rx.py:1590,4211,5821`, `tests/test_unit_cut.py:727`, `tests/test_rx_events.py:148`, `tests/test_ldg_tuner.py:942`, `tests/test_services.py:219,551` | User systemd, a second file system, ACLs, a short socket path, running as root. Not inputs to give; a run on a fit host does not skip them. Not accepted. |
+| Assembled tree | `tests/test_station_health.py:54`, `tests/test_install_gaps.py:637`, `tests/test_station_values.py:298` | Skip on a partial tree; the assembly has the files. Not accepted. |
+
+## The owner line and the layer check before a merge
+
+GitHub Actions are off, so `.github/workflows/harness.yml` guards no merge. The same two checks run here, with the text
+of the pull request in a file and a checkout of mARScom-contracts:
+
+```sh
+python3 -I tools/harness.py check-change --pr-text PR.txt --contracts DIR (--base REF [--head REF] | --paths FILE...)
+python3 -I tools/harness.py gate --pr-text PR.txt --contracts DIR --base REF ...   # the checks first; a refusal stops the gate
+```
+
+Write the options before `--paths`. Exit 2 when a STEP or MENU file of `DIR/v1/H.layers.json` changed and the text has
+no line `Owner: agreed` (a mark, not a proof that the owner agreed), or when `DIR/check_harness.py` refuses the
+checkout. Exit 0 when both pass. Missing inputs refuse (exit 2); nothing passes unchecked.
+
 ### Pinned station bisect
 
 On saga, prefix one named station run with `GALE_DEPLOY_COMMIT`. For example,
@@ -370,6 +424,11 @@ record stays on its own computer.
 | Another test computer | Set `MARSCOM_RESULTS` to the git address of that repository |
 | Several agents | Set `MARSCOM_AGENT` to a different name for each, for example `agent-2` |
 | No sending | Set `MARSCOM_RESULTS=off` |
+
+Every run that sends, and every run that cannot, prints the run id on its own line (`run record: id RUN (harness, PASS)
+is in the results repository`, or `... is not in the results repository`), so that a candidate text can cite it. A unit
+run sends as T0 does, by the same `run_record.send`; it keeps its record when its command does not set `MARSCOM_RESULTS`
+and the computer has no `/opt/repos/mARScom-results.git` (issue 57).
 
 - **What a record holds:** the kind of run, the times, the exit code, the suite commit, and the id, exit code and
   seconds of each step. The stations are `a` and `b`.

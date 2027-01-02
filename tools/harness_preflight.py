@@ -109,6 +109,23 @@ CHAIN_WEB = 'apps/gale-web/dist'  # what t0:build makes
 CHAIN_UNITS = ('unit:keying-chain', 'unit:key-cut', 'unit:stuck-transmitter', 'unit:emcon-ends-links',
                'unit:cut-chain')  # the stand of real programs (tests/rt_stand.py)
 
+def draws_pi_bin():
+    """The Pi's own programs: DRAWS_PI_BIN, else where the assembly keeps them (as tests/test_unit_cut_core.py reads it)."""
+    return Path(os.environ.get('DRAWS_PI_BIN') or ROOT.parent / 'station-core/P/stations/draws-pi/bin')
+
+
+def codec2_program(name):
+    """The Codec2 coder NAME (c2enc or c2dec) as tools/gale_voice.py finds it: GALE_<NAME>, GALE_CODEC2_ROOT, PATH."""
+    root = os.environ.get('GALE_CODEC2_ROOT')
+    path = os.environ.get('GALE_' + name.upper()) or (os.path.join(root, 'usr', 'bin', name) if root else shutil.which(name))
+    return path if inputs._executable(path) else None
+
+
+# Host programs a unit file's tests skip without, by file. The run refuses before it starts when one is absent.
+HOST_TOOLS = {'test_frames_tap.py': ('node',), 'test_frames_record.py': ('node',), 'test_gps_pps_firmware.py': ('arduino-cli',)}
+CODEC2_FILES = ('test_gale_voice.py', 'test_gale_rx.py')
+
+
 def unit(tier, files):
     """Check unit inputs and return (tier, path, builder) for the plan's build and final check."""
     if tier.startswith('unit:m110-modem-'):
@@ -165,6 +182,12 @@ def unit(tier, files):
         'test_gale_tx.py': [program(n, test_build) for n in ('appc_rx', 'appc_tx')],
         'test_scanner_lag.py': [scan],
         'test_content_check.py': [program('appc_rx', test_build), program('appc_tx', test_build)],
+        # RealGo and RealPrograms skip without the Pi's own programs.
+        'test_unit_cut.py': [program(n, draws_pi_bin()) for n in ('draws-send', 'draws-txwav', 'draws-ptt')],
+        # VoiceLoopback skips without the backend and the decoder of the modem.
+        'test_gale_voice.py': [service_bins[1], program('m110a_rx', modem, 'GALE_M110A_RX', 'modem')],
+        # Restart skips without the message core.
+        'test_operator_setup.py': service_bins[:1],
     }
     for name in ('test_ale_link.py', 'test_s5066_ale.py'):
         required[name] = [program('ale-link', override='ALE_LINK')]
@@ -177,7 +200,7 @@ def unit(tier, files):
                                                 *service_bins,
                                                 *(program(n) for n in ('ale-link', 's5066-node', 's5066-channel')),
                                                 program('m110_lan', modem, builder='modem')]
-        pi = Path(os.environ.get('DRAWS_PI_BIN') or ROOT.parent / 'station-core/P/stations/draws-pi/bin')
+        pi = draws_pi_bin()
         for name in ('draws-send', 'draws-txwav', 'draws-ptt') if tier == 'unit:cut-chain' else ():
             binary(tier, pi / name)
     programs = []
@@ -193,6 +216,15 @@ def unit(tier, files):
             for fixture in fixtures:
                 if not (ROOT / 'tests' / fixture).is_file():
                     raise Refusal(tier, f'tests/{fixture} missing', 'restore the controller fixture')
+        tools(tier, *HOST_TOOLS.get(Path(path).name, ()))
+        if Path(path).name == 'test_gale_voice.py':
+            for name in ('numpy', 'scipy'):   # modem_backends and the speech case skip without them
+                if importlib.util.find_spec(name) is None:
+                    raise Refusal(tier, f'{name} missing', f'install python3-{name} for the harness interpreter')
+        if Path(path).name in CODEC2_FILES:
+            for name in ('c2enc', 'c2dec'):
+                if not codec2_program(name):
+                    raise Refusal(tier, f'{name} not found', 'apt install codec2, or set GALE_CODEC2_ROOT or GALE_' + name.upper())
         for exe, group in required.get(Path(path).name, ()):
             if not group:
                 binary(tier, exe)

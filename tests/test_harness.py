@@ -2042,6 +2042,164 @@ class SkipPolicy(unittest.TestCase):
                     self.assertEqual(len(list(harness.target_passes(self.TARGET))), found)
 
 
+class SkipInputs(unittest.TestCase):
+    """Issue 56. An input a unit file's tests skip without is given to the run, or its preflight names it."""
+    UNIT = 'unit:sample'
+
+    def env_of(self, path, env=None):
+        launch = mock.Mock(return_value=mock.Mock(**{'poll.return_value': 0}))
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(harness, 'local_scratch', return_value=tmp), \
+                mock.patch.object(harness.test_slot, 'start_command', launch), \
+                mock.patch.object(harness.test_slot, 'stop_command'), mock.patch.dict(os.environ):
+            for name in ('DRAWS_PI_BIN', 'GALE_C2DEC', 'GALE_CODEC2_ROOT', 'GALE_M110A_TX_FILE', 'GALE_M110A_RX',
+                         'GALE_REHEARSE_CORE'):
+                os.environ.pop(name, None)
+            harness.Runner({'by_id': {self.UNIT: {}}}, env=dict(env or {}, GALE_REHEARSE_BUILD=tmp)).unit_files(
+                [(self.UNIT, path)])
+            return launch.call_args.kwargs['env'], tmp
+
+    def test_a_child_that_exits_0_with_one_unaccepted_skip_is_not_run(self):
+        # The child is a real Python process running a real unittest file. Before issue 56 the group was PASS.
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp, 'test_skips_one.py')
+            script.write_text('import unittest\n\n\nclass Sample(unittest.TestCase):\n'
+                              '    @unittest.skip("missing input")\n    def test_needs_it(self):\n        pass\n\n'
+                              '    def test_runs(self):\n        pass\n\n\nif __name__ == "__main__":\n    unittest.main()\n')
+            done = subprocess.run([sys.executable, '-I', str(script), '-v'], capture_output=True, text=True, cwd=tmp)
+        self.assertEqual(done.returncode, 0)
+        manifest = {'order': {self.UNIT: 0}, 'by_id': {self.UNIT: {'run': ['tests/test_skips_one.py'], 'kind': 'unit',
+                                                                    'needs': []}}}
+        runner = harness.Runner(manifest, env={}, out=lambda *_: None)
+        finished = {(self.UNIT, 'tests/test_skips_one.py'): (done.returncode, done.stderr + done.stdout, 1, 2)}
+        with mock.patch.object(runner, 'unit_files', return_value=finished):
+            results = runner.run_unit([self.UNIT])
+        self.assertEqual(results[self.UNIT][0], harness.NOT_RUN)
+        self.assertEqual(harness.exit_code(results), 2)
+
+    def test_the_pi_programs_are_given_and_named_for_the_cut_test(self):
+        env, _ = self.env_of('tests/test_unit_cut.py')
+        self.assertEqual(env['DRAWS_PI_BIN'], str(harness.preflight.draws_pi_bin()))
+        self.assertEqual(self.env_of('tests/test_unit_cut.py', {'DRAWS_PI_BIN': '/other'})[0]['DRAWS_PI_BIN'], '/other')
+        with tempfile.TemporaryDirectory() as pi, mock.patch.dict(os.environ, DRAWS_PI_BIN=pi):
+            with self.assertRaisesRegex(harness.preflight.Refusal, 'draws-send'):
+                harness.preflight.unit('unit:radio', ['tests/test_unit_cut.py'])
+            for name in ('draws-send', 'draws-txwav', 'draws-ptt'):
+                Path(pi, name).write_text('')
+                Path(pi, name).chmod(0o755)
+            wanted = {p.name for _, p, _ in harness.preflight.unit('unit:radio', ['tests/test_unit_cut.py'])}
+            self.assertLessEqual({'draws-send', 'draws-txwav', 'draws-ptt'}, wanted)
+
+    def test_the_operator_setup_file_gets_the_rehearsal_core(self):
+        env, tmp = self.env_of('tests/test_operator_setup.py')
+        self.assertEqual(env['GALE_REHEARSE_CORE'], str(Path(tmp, 'appliance-core')))
+        with mock.patch.object(harness.preflight, 'binary'):
+            programs = harness.preflight.unit('unit:core-services', ['tests/test_operator_setup.py'])
+        self.assertTrue(any(exe.name == 'appliance-core' for _, exe, _ in programs))
+
+    def test_the_voice_file_gets_the_modem_backend_and_decoder(self):
+        env, tmp = self.env_of('tests/test_gale_voice.py')
+        self.assertEqual(env['GALE_M110A_TX_FILE'], str(Path(tmp, 'm110a_tx_file')))
+        self.assertEqual(env['GALE_M110A_RX'], os.path.join(harness.REPO, 'local', 'modem-build', 'bin', 'm110a_rx'))
+
+    def test_codec2_is_given_when_it_is_there_and_named_when_it_is_not(self):
+        with tempfile.TemporaryDirectory() as bindir:
+            for name in ('c2enc', 'c2dec'):
+                Path(bindir, name).write_text('')
+                Path(bindir, name).chmod(0o755)
+            with mock.patch.dict(os.environ, GALE_C2ENC=str(Path(bindir, 'c2enc')), GALE_C2DEC=str(Path(bindir, 'c2dec'))):
+                harness.preflight.unit('unit:rx', ['tests/test_gale_rx.py'])
+            with mock.patch.dict(os.environ, PATH=bindir):
+                os.environ.pop('GALE_CODEC2_ROOT', None)
+                env, _ = self.env_of('tests/test_gale_rx.py', {'PATH': bindir})
+            self.assertEqual(env['GALE_C2DEC'], str(Path(bindir, 'c2dec')))
+        with tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, PATH=empty):
+            for name in ('GALE_C2ENC', 'GALE_C2DEC', 'GALE_CODEC2_ROOT'):
+                os.environ.pop(name, None)
+            for path in ('tests/test_gale_rx.py', 'tests/test_gale_voice.py'):
+                with self.assertRaisesRegex(harness.preflight.Refusal, 'c2enc not found'):
+                    harness.preflight.unit('unit:rx', [path])
+
+    def test_host_programs_of_the_skipped_tests_are_named(self):
+        with tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, PATH=empty):
+            for path, name in (('tests/test_frames_tap.py', 'node'), ('tests/test_frames_record.py', 'node'),
+                               ('tests/test_gps_pps_firmware.py', 'arduino-cli')):
+                with self.subTest(path=path), self.assertRaisesRegex(harness.preflight.Refusal, name):
+                    harness.preflight.unit('unit:sample', [path])
+
+
+class ChangeChecks(unittest.TestCase):
+    """Issue 58. The owner line check and the layer check run here, with the text of the pull request, because GitHub
+    Actions are off. The layer program of these tests is a small real script that refuses a tree holding a file named
+    VIOLATION: it tests what this command does with the answer of mARScom-contracts' check_harness.py. The run against
+    the real check_harness.py is in the report of the issue, not in this suite."""
+    CHECKER = ("import sys\nfrom pathlib import Path\n"
+               "bad = sorted(str(p) for p in Path(sys.argv[1]).rglob('VIOLATION'))\n"
+               "print('layer violation: ' + bad[0] if bad else 'layers ok')\nsys.exit(1 if bad else 0)\n")
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.contracts = self.tmp / 'contracts'
+        (self.contracts / 'v1').mkdir(parents=True)
+        (self.contracts / 'v1' / 'H.layers.json').write_text(json.dumps({'modules': {
+            'tools/a_step.py': 'STEP', 'tools/a_menu.sh': 'MENU', 'tools/a_page.py': 'PAGE'}}))
+        (self.contracts / 'check_harness.py').write_text(self.CHECKER)
+        self.lines = []
+        self.enterContext(mock.patch.object(harness, 'REPO', str(self.tmp / 'tree')))
+        (self.tmp / 'tree').mkdir()
+
+    def text(self, body):
+        path = self.tmp / 'pr.txt'
+        path.write_text(body)
+        return str(path)
+
+    def check(self, paths, body, command='check-change'):
+        argv = [command, '--pr-text', self.text(body), '--contracts', str(self.contracts), '--paths', *paths]
+        with mock.patch.object(harness, 'local_scratch', return_value=str(self.tmp)):
+            return harness.main(argv, self.lines.append)
+
+    def test_a_step_file_without_the_owner_line_is_refused(self):
+        for path in ('tools/a_step.py', 'tools/a_menu.sh'):
+            for body in ('A change.\n', 'Owner: agreed by someone\n', 'owner: agreed\n', ''):
+                with self.subTest(path=path, body=body):
+                    self.lines.clear()
+                    self.assertEqual(self.check([path], body), 2)
+                    self.assertTrue(any(line.startswith('REFUSED: owner line') for line in self.lines), self.lines)
+
+    def test_a_step_file_with_the_owner_line_passes(self):
+        for body in ('Text\nOwner: agreed\nmore\n', 'Owner: agreed\r\n'):
+            self.lines.clear()
+            self.assertEqual(self.check(['tools/a_step.py'], body), 0, self.lines)
+            self.assertIn('PASS: owner line', self.lines)
+
+    def test_a_change_of_other_files_needs_no_owner_line(self):
+        self.assertEqual(self.check(['tools/a_page.py', 'tools/other.py'], 'A change.\n'), 0, self.lines)
+
+    def test_a_layer_violation_is_refused_even_with_the_owner_line(self):
+        (self.tmp / 'tree' / 'VIOLATION').write_text('')
+        self.assertEqual(self.check(['tools/a_step.py'], 'Owner: agreed\n'), 2)
+        self.assertTrue(any(line.startswith('REFUSED: layer check') for line in self.lines), self.lines)
+
+    def test_a_correct_change_passes_both(self):
+        self.assertEqual(self.check(['tools/a_page.py'], 'A change.\n'), 0, self.lines)
+        self.assertIn('PASS: owner line', self.lines)
+        self.assertIn('PASS: layer check', self.lines)
+
+    def test_gate_stops_before_any_plan_when_a_check_refuses(self):
+        with mock.patch.object(harness, 'do_run') as run:
+            self.assertEqual(self.check(['tools/a_step.py'], 'A change.\n', command='gate'), 2)
+        run.assert_not_called()
+
+    def test_missing_inputs_refuse_and_never_pass(self):
+        (self.contracts / 'check_harness.py').unlink()
+        with self.assertRaises(harness.UsageError):
+            harness.change_checks(['tools/a_page.py'], '', str(self.contracts), self.lines.append)
+        self.assertEqual(harness.main(['check-change', '--paths', 'x', '--contracts', str(self.contracts)],
+                                      self.lines.append), 2)
+        self.assertTrue(any('go together' in line for line in self.lines), self.lines)
+
+
 class ParallelUnits(unittest.TestCase):
     def setUp(self):
         self.load = self.enterContext(mock.patch.object(harness.os, 'getloadavg', return_value=(0, 0, 0)))

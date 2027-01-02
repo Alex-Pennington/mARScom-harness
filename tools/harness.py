@@ -9,6 +9,7 @@ tools/harness_targets.json; nothing here names a test.
     harness.py preflight NAME... [--chain] [--stations] [--slot gate|worker|choice6] [--remote]
     harness.py run NAME... [--unit-workers N] [--no-reuse] [--no-table] [--chain] [--stations] [--slot gate|worker|choice6] [--remote]
     harness.py select (--base REF [--head REF] | --paths FILE...) [--stations]
+    harness.py check-change (--base REF [--head REF] | --paths FILE...) --pr-text FILE --contracts DIR
     harness.py gate [--unit-workers N] [--no-reuse] (--base REF [--head REF] | --paths FILE...) [--stations] [--slot gate|worker|choice6] [--remote]
 
 A NAME is a target (t0:build, unit:ale, t1:pair, st:ale, t0, t1), a component (ale, modem, ...) or a system
@@ -290,6 +291,39 @@ def check_path_map(m, out=print):
     for path in gaps:
         out(f'unmapped in t1: {path}')
     return int(bool(missing or unit_gaps or gaps))
+
+
+OWNER_LINE = 'Owner: agreed'
+
+
+def change_checks(changed, body, contracts, out):
+    """Issue 58. The two checks that .github/workflows/harness.yml names, run here before a merge because GitHub Actions
+    are off. changed: the paths of the change. body: the text of the pull request. contracts: a checkout of
+    mARScom-contracts (v1/H.layers.json and check_harness.py). 0 when both pass, else 2: a STEP or MENU file
+    changed and the text has no line "Owner: agreed" (a mark, not a proof), or check_harness.py refuses the tree."""
+    layers, checker = Path(contracts) / 'v1' / 'H.layers.json', Path(contracts) / 'check_harness.py'
+    for needed in (layers, checker):
+        if not needed.is_file():
+            raise UsageError(f'check-change: {needed} is not there: --contracts names a checkout of mARScom-contracts')
+    modules = json.loads(layers.read_text(encoding='utf-8'))['modules']
+    marked = sorted(name for name in changed if modules.get(name) in ('STEP', 'MENU'))
+    for name in marked:
+        out(f'{modules[name]} {name}')
+    code = 0
+    if marked and OWNER_LINE not in body.splitlines():
+        out(f'REFUSED: owner line: the change touches STEP or MENU files and the text has no line "{OWNER_LINE}"')
+        code = 2
+    else:
+        out('PASS: owner line')
+    done = subprocess.run([sys.executable, '-IB', str(checker), REPO], capture_output=True, text=True, timeout=900)
+    for line in (done.stdout + done.stderr).splitlines():
+        out(f'layer check: {line}')
+    if done.returncode:
+        out(f'REFUSED: layer check: check_harness.py exited {done.returncode}')
+        code = 2
+    else:
+        out('PASS: layer check')
+    return code
 
 
 def changed_paths(base, head=None):
@@ -610,7 +644,8 @@ class Runner:
                             # gale_tx defaults to an installed backend. Use the unit build on a fresh host.
                             build = env.get('GALE_REHEARSE_BUILD') or Path.home() / '.cache/greybeard-ale/rehearse'
                             env.setdefault('GALE_M110A_TX_FILE', str(Path(build) / 'm110a_tx_file'))
-                        elif key[1] in ('tests/test_core_channels.py', 'tests/test_gale_rx_controller.py'):
+                        elif key[1] in ('tests/test_core_channels.py', 'tests/test_gale_rx_controller.py',
+                                        'tests/test_operator_setup.py'):
                             # They start the real core. Give them the one missing_needs checked.
                             build = env.get('GALE_REHEARSE_BUILD') or Path.home() / '.cache/greybeard-ale/rehearse'
                             env.setdefault('GALE_REHEARSE_CORE', str(Path(build) / 'appliance-core'))
@@ -618,6 +653,19 @@ class Runner:
                             # Its RealCore cases skip without this. Same binary as test_core_channels.
                             build = env.get('GALE_REHEARSE_BUILD') or Path.home() / '.cache/greybeard-ale/rehearse'
                             env.setdefault('PNA_CORE_BIN', str(Path(build) / 'appliance-core'))
+                        elif key[1] == 'tests/test_unit_cut.py':
+                            # RealGo and RealPrograms skip without the Pi's own programs (their preflight names the three).
+                            env.setdefault('DRAWS_PI_BIN', str(preflight.draws_pi_bin()))
+                        elif key[1] == 'tests/test_gale_voice.py':
+                            # VoiceLoopback skips without the modem's backend and decoder (their preflight names both).
+                            build = env.get('GALE_REHEARSE_BUILD') or Path.home() / '.cache/greybeard-ale/rehearse'
+                            env.setdefault('GALE_M110A_TX_FILE', str(Path(build) / 'm110a_tx_file'))
+                            env.setdefault('GALE_M110A_RX', os.path.join(REPO, 'local', 'modem-build', 'bin', 'm110a_rx'))
+                        elif key[1] == 'tests/test_gale_rx.py':
+                            # One case skips unless this names the real Codec2 decoder (the preflight refuses without it).
+                            decoder = preflight.codec2_program('c2dec')
+                            if decoder:
+                                env.setdefault('GALE_C2DEC', decoder)
                         elif key[1] == 'tests/test_m110d_stream.py':
                             # Its loopback cases skip unless this names the unit build's programs.
                             env.setdefault('M110D_BIN', os.path.join(REPO, 'local', 'modem-build', 'bin'))
@@ -1521,7 +1569,7 @@ def parse(argv):
         raise UsageError(__doc__.strip().split('\n\n')[1])
     cmd, rest = argv[0], argv[1:]
     opt = {'chain': False, 'stations': False, 'slot': 'worker', 'base': None, 'head': None, 'paths': None,
-           'names': [], 'json': False}
+           'names': [], 'json': False, 'pr_text': None, 'contracts': None}
     opt['workers'] = None
     opt['no_table'] = cmd == 'gate'
     opt['no_reuse'] = False
@@ -1546,10 +1594,10 @@ def parse(argv):
             opt['stations'] = True
         elif a == '--json':
             opt['json'] = True
-        elif a in ('--slot', '--base', '--head'):
+        elif a in ('--slot', '--base', '--head', '--pr-text', '--contracts'):
             if not rest:
                 raise UsageError(f'{a} takes a value')
-            opt[a[2:]] = rest.pop(0)
+            opt[a[2:].replace('-', '_')] = rest.pop(0)
         elif a == '--paths':
             opt['paths'], rest = rest, []
         elif a.startswith('-'):
@@ -1590,6 +1638,23 @@ def main(argv=None, out=None):
             os.environ.update(dict.fromkeys(previous, scratch))
             tempfile.tempdir = scratch
         m = load()
+        if cmd == 'check-change' or (cmd == 'gate' and (opt['pr_text'] or opt['contracts'])):
+            # The owner line and the layer check guard the merge here, with GitHub Actions off.
+            if not (opt['pr_text'] and opt['contracts']):
+                raise UsageError(f'{cmd}: --pr-text FILE and --contracts DIR go together')
+            if opt['paths'] is not None:
+                changed = opt['paths']
+            elif opt['base']:
+                changed = changed_paths(opt['base'], opt['head'])
+            else:
+                raise UsageError(f'{cmd}: give --base REF or --paths FILE...')
+            try:
+                body = Path(opt['pr_text']).read_text(encoding='utf-8')
+            except (OSError, ValueError) as exc:
+                raise UsageError(f'{cmd}: cannot read the pull request text: {exc}') from None
+            refused = change_checks(changed, body, opt['contracts'], out)
+            if cmd == 'check-change' or refused:
+                return refused
         if cmd == 'check-path-map':
             return check_path_map(m, out)
         if cmd == 'list':
@@ -1666,7 +1731,7 @@ def main(argv=None, out=None):
             return do_run(m, plan, picked, opt['slot'], out, remote=opt['remote'],
                           reuse=not opt['no_reuse'] and opt['head'] in (None, 'HEAD'), notices=notices,
                           no_table=opt['no_table'], workers=opt['workers'])
-        raise UsageError(f'no command {cmd}: list, plan, preflight, run, select, gate, check-path-map')
+        raise UsageError(f'no command {cmd}: list, plan, preflight, run, select, gate, check-change, check-path-map')
     except KeyboardInterrupt as e:
         out('harness: interrupted')
         return 128 + (e.args[0] if e.args else signal.SIGINT)
