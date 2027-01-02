@@ -1,0 +1,19 @@
+# linkstop job, case "cannot be asked": gangleri reaches the VM; har is on a local port where nothing listens.
+Host gangleri
+    HostName 127.0.0.1
+    Port 22130
+    User member
+    IdentityFile /home/rayven/skuld-agents/linkstop/vm30/id_job
+    IdentitiesOnly yes
+    UserKnownHostsFile /home/rayven/skuld-agents/linkstop/vm30/known_hosts
+    StrictHostKeyChecking yes
+    PasswordAuthentication no
+Host har
+    HostName 127.0.0.1
+    Port 22139
+    User member
+    IdentityFile /home/rayven/skuld-agents/linkstop/vm30/id_job
+    IdentitiesOnly yes
+    UserKnownHostsFile /home/rayven/skuld-agents/linkstop/vm30/known_hosts
+    StrictHostKeyChecking yes
+    PasswordAuthentication no

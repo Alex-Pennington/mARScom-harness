@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /usr/bin/ssh -F "${LINKSTOP_SSH_CONFIG:-/home/rayven/skuld-agents/linkstop/vm30/ssh_config}" "$@"

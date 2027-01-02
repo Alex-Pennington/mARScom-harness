@@ -1,0 +1,46 @@
+date (UTC): 2027-01-02 12:20:01Z
+host: munin
+tree: /home/rayven/skuld-agents/linkstop/f1
+sha256 frontend_leg.py: 35744c4744fb11c3305dece964d0fbfa0b60df0b87bb6be06e361d24354764c2
+sha256 station_read.py: 1dbee9ac0f96a79c23170b7ad7e3a18b2d44722601624217c59bc4a7b52c415d
+command: PATH=/home/rayven/skuld-agents/linkstop/vm30/bin:$PATH python3 -c "import sys; sys.dont_write_bytecode = True; sys.path.insert(0, '/home/rayven/skuld-agents/linkstop/f1/station/tools'); import frontend_leg; sys.exit(frontend_leg.check_keyers())"
+exit code: 2
+wall time: 0.3 s
+expected: exit 2 and the refusal line names 'har cannot be asked'
+verdict: PASS
+both station names (gangleri, har) reach the one VM, so each refusal names the unit once per station
+appa unit: rendered by install_modems.sh appa_unit unchanged, appa_wanted true from the input below; no line of the installer changed
+input /etc/greybeard-ale/radios.json: member@testpc:~$ cat /etc/greybeard-ale/radios.json; ls ~/.local/state/marscom-install/radio-side.done; echo "__E24__ $?" {"radios": [{"radio": "vm30radio", "driver": "gale-rx", "ptt": "gale-key", "transmit": true}]}
+input state file: ~/.local/state/marscom-install/radio-side.done (exists)
+input render conf ~/vm30-render-rx.conf: the VM's gale-rx.conf with only its radio line made up (RX_CONF for the render only; gale-rx keeps its own conf): = none /home/member/vm30-render-rx.conf:radio =vm30radio
+unit gale-key-approver: real, installed by scripts/install_gale_key.sh from f1
+unit gale-key: real, installed by scripts/install_gale_key.sh from f1
+unit gale-appa-tx: real, installed by scripts/install_modems.sh (appa_unit, appa_wanted true from the input file above) from f1
+note: sshd packages: ii  openssh-client      1:9.6p1-3ubuntu13.14 amd64        secure shell (SSH) client, for secure access to remote machines | iU  openssh-server      1:9.6p1-3ubuntu13.20 amd64        secure shell (SSH) server, for secure access from remote machines | iU  openssh-sftp-server 1:9.6p1-3ubuntu13.20 amd64        secure shell (SSH) sftp server module, for SFTP access from remote machines
+note: gale-key-approver.service was already in the image before the install
+note: gale-key.service was already in the image before the install
+note: f1 station/tools/gale_key.py sha256 ab85ad1b8549a0932f1a31091b527a6bbef1d0b6d5e08f45bf265c0d5ab3f99a (same on host and in the VM)
+note: f1 station/scripts/install_gale_key.sh sha256 de1c15e7b4478b8f9e2c2c597321e0ce2bd2eb8b78b9898e62dfb2d1d243a2b4 (same on host and in the VM)
+note: f1 station/scripts/install_modems.sh sha256 5d64fc39f6b080bd54ce4965b18270ba286d53c3ea13d9932825eabbd66a6ef5 (same on host and in the VM)
+note: f1 station/scripts/install.sh sha256 d1384444faf322ea887da2ac2fb1112b6bd1fca82725c6df6e817f83026f42d1 (same on host and in the VM)
+note: f1 station/tools/appa_tx.py sha256 a8db16ca9a70230343d1318add4fb9dc8fefe021ee6640054fd188be9b189262 (same on host and in the VM)
+note: install_gale_key.sh exit 0; tail: install_gale_key: backed up /etc/systemd/system/gale-key.service to /var/backups/gale-key/20270102T121952Z-1084/ | install_gale_key: backed up /etc/systemd/system/gale-key-approver.service to /var/backups/gale-key/20270102T121952Z-1084/ | install_gale_key: installed and enabled. Not started now: the service starts at the next plug-in of the SCU-17's USB | cable or the next boot (after gale-rx.service, which install_rx_root_gangleri.sh enables). Do that with the radio on the dummy load, then follow docs/gale-tx.md | (the dummy-load step on the STEPS screen; the bench key and the PTT line step in mARScom Station Setup). | The first on-air key is the first on-air step, on the STEPS screen.
+ssh config for this case only: ssh_config.deadhar (har on 127.0.0.1 port 22139, closed)
+--- name resolution
+/home/rayven/skuld-agents/linkstop/vm30/bin/ssh
+== ssh -G gangleri
+user member
+hostname 127.0.0.1
+port 22130
+stricthostkeychecking true
+userknownhostsfile /home/rayven/skuld-agents/linkstop/vm30/known_hosts
+== ssh -G har
+user member
+hostname 127.0.0.1
+port 22139
+stricthostkeychecking true
+userknownhostsfile /home/rayven/skuld-agents/linkstop/vm30/known_hosts
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+--- the check's output
+refused: transmit services: har cannot be asked.
