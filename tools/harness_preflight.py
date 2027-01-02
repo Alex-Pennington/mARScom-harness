@@ -140,6 +140,7 @@ def unit(tier, files):
         'test_rehearse_sis.py': service_bins,
         'test_harness_services.py': service_bins,
         # Each of these starts the real core.
+        'test_core_client.py': service_bins[:1],
         'test_core_channels.py': service_bins[:1],
         'test_gale_msg.py': service_bins[:1],
         'test_setup_never_keys.py': service_bins[:1],  # the practice case runs the core
@@ -173,6 +174,20 @@ def unit(tier, files):
     for path in sorted(files, key=lambda p: not p.endswith('/test_arq_ctl.py')):
         if not (ROOT / path).is_file():
             raise Refusal(tier, f'{path} missing', 'restore the test file')
+        if path == 'tests/test_core_client.py':
+            if os.environ.get('GALE_REHEARSE_CORE'):
+                # A supplied core bypasses the rehearsal build. Require the same source revision as that build.
+                expected = local_core(tier)
+                actual = os.environ.get('GALE_CORE_COMMIT')
+                if actual != expected:
+                    raise Refusal(tier, f'NOT RUN: expected core {expected}, supplied {actual or "unknown"}',
+                                  'use the candidate build and its full GALE_CORE_COMMIT, or build in rehearsal')
+            directory = ROOT / 'tests/contract'
+            for fixture in ('core-api.json', 'interfaces.json', 'guide-vectors.json'):
+                if not (directory / fixture).is_file():
+                    raise Refusal(tier, f'contract fixture {fixture} missing', 'restore the candidate test inputs')
+            if not any((directory / 'services').glob('*.json')):
+                raise Refusal(tier, 'contract service fixture missing', 'restore the candidate test inputs')
         if Path(path).name == 'test_controller_layers.py':
             fixtures = ['test_gale_rx.py', 'test_gale_key.py', 'rt_stand.py', 'ft897_fake.py',
                         'fixtures/services/test-svc.json']

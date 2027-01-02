@@ -266,12 +266,26 @@ can skip for that missing program.
 | `unit:modem` | `appc_rx`, `appc_tx` and `appc_test` in the test build, and `m110_lan`, `m110a_rx`, `m110d_rx`, `m110d_tx` and `modem_tx_wav` under `local/modem-build/bin/`. |
 | `unit:rx-offline` | `m110d_rx` and `m110d_tx` under `local/modem-build/bin/`, passed to `test_m110d_stream.py` as `M110D_BIN` unless it is set. `BIGBRAIN_BIN` has no default, because its programs come from both builds. Without it two `test_bigbrain.py` cases skip. |
 | `unit:radio`, `unit:scan-clock` | `ale-scan` in the test build. Scan-clock also needs `cat_audio_test` and `ale-rx`. |
+| `unit:contracts-client` | Only `appliance-core` from the rehearsal build. The index stages the independent client and the contract, guide vectors and synthetic service table under `tests/`. |
 | `unit:core-services` | `ale-scan` and `ale-engine` under `build/` and the terminal's `GALE_BUILD` if set, `appc_rx` and `appc_tx` in the test build, and the rehearsal pair. |
 | `unit:m110-modem-*` | CMake, g++, Make, CTest, NumPy and SciPy before the shared build. |
 
 The rehearsal pair is `appliance-core` and `m110a_tx_file` under
 `GALE_REHEARSE_BUILD` (default `~/.cache/greybeard-ale/rehearse`), individually
 overridable with `GALE_REHEARSE_CORE` and `GALE_M110A_TX_FILE`.
+
+### Independent operator client
+
+Run `python3 -IB tools/harness.py run unit:contracts-client --no-reuse` from the assembled tree.
+This offline target belongs to `units` and `core-services`. It starts its own loopback pair and checks the
+operator reads, guide and a rostered call-up through receipt. It takes no live address or radio inputs.
+The station tree alone cannot identify the paired core, so this target always runs again.
+
+The default rehearsal build uses the candidate CI core ref. With a supplied `GALE_REHEARSE_CORE`,
+also give its full source commit as `GALE_CORE_COMMIT`. Preflight compares that declaration with
+the candidate CI ref and refuses missing or different revisions. The supplier is responsible for
+the provenance of an external build. The client always uses the staged test inputs here, even
+when a direct client run would select other contract files or fixtures from the environment.
 
 ### Pinned station bisect
 
